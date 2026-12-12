@@ -18,7 +18,7 @@ actions' Node 24 runtime.
 
 | Module | Owns |
 | --- | --- |
-| `tuba.model` | Materials, sections, nodes, elements, supports, loads, operations, and serialization |
+| `tuba.model`, `tuba.model_io` | Materials, sections, nodes, elements, supports, loads, operations, and downward-only JSON codecs |
 | `tuba.builder` | Cursor-based pipe authoring through `model.pipe(...)` |
 | `tuba.assemblies` | Reusable construction assemblies (`RackRow`, `RackCorner`, `RackBay`, `assemble`) and unit linting |
 | `tuba.sections` | Rolled I-beam catalog (`SectionCatalog`) and geometric section properties (`properties_for_section`) |
@@ -29,16 +29,16 @@ actions' Node 24 runtime.
 | `tuba.routing` | Requests, grid search, expansion candidates, solver-loop review, reports |
 | `tuba.search` | Retained proposals, bounded campaigns, native solver evaluations, decisions, replay and film |
 | `tuba.process` | Typed process graphs, route binding, pandapipes/OpenModelica adapters, verified load mapping and P&ID |
-| `tuba.project`, `tuba.study_review`, `tuba.studio`, `tuba.mcp` | Shared authored project loading, verification, evidence, Studio HTTP/WS server, and MCP adapter |
+| `tuba.project`, `tuba.study_review`, `tuba.studio`, `tuba.mcp` | Shared authored project loading, verification, evidence, Studio server (`server.py`, `ifc_exchange.py`, `process_runner.py`, `review_pipeline.py`), and MCP adapter |
 | `tuba.skills` | Packaged coding-agent skills (`tuba-modeling`, `tuba-structural-frames`) and `tuba-skill` installer |
 | `tuba.solver.aster` | Code_Aster study export, external execution, and result parsing |
 | `tuba.solver.aster_mesh` | `study.mail` mesh generation and mesh provenance |
 | `tuba.solver.aster_comm` | `study.comm` command generation |
 | `tuba.analysis` | Studies, analysis meshes, result states, attestation, derived evaluators (`derived.py`), RMED and artifact import |
 | `tuba.reporting` | Renderer-independent engineering review records, tables, study cards, and isometry SVG/HTML export |
-| `tuba.plotting` | PyVista quick-look and export |
-| `tuba.visualization` | Draft 2020-12 scene JSON Schema (`schema.py`), scene contract builders, bundle writer, and packaged viewer launcher |
-| `viewer/` | Modular Three.js review renderer (`src/renderer/`), UI controllers (`src/app/`), surface CSS (`src/styles/`), and browser Python preview |
+| `tuba.plotting` | PyVista quick-look, route previews (`routes.py`), and PLY/glTF/Blender export |
+| `tuba.visualization` | Draft 2020-12 scene JSON Schema (`schema.py`), binary buffer packer (`buffers.py` -> `geometry/buffers.bin`), scene contract builders, bundle writer, and packaged viewer launcher |
+| `viewer/` | Modular Three.js review renderer (`src/renderer/`), UI controllers (`src/app/`), zero-copy binary buffer hydrator (`src/binaryBuffers.js`), surface CSS (`src/styles/`), and browser Python preview |
 | `tuba.clash`, `tuba.rules` | Geometric clash and rule checks |
 | `tuba.quantities`, `tuba.load_path` | Quantity takeoff and load-path analysis |
 | `tuba.external` | IFC4 export/import and BOM boundaries |
@@ -62,7 +62,7 @@ enforced by `tests/test_architecture_boundaries.py`:
 - **`viewer/src/renderer.js` + `viewer/src/renderer/`** (10 acyclic submodules): bounds, camera, deformation morphing, geometry builders, materials/shaders, picking/highlight, scene graph cache, support glyphs, value labels, and clipping/visibility. Mesh and TUYAU sub-point builders use flat `Float32Array` / `Uint32Array` typed-array fast paths.
 - **`viewer/src/app.js` + `viewer/src/app/`** (9 feature controllers): `uiPrimitives`, `statusAndHeader`, `displayPaletteController`, `resultsPanelController`, `inspectorPanel`, `objectsAndIssues`, `studioCodeController`, `processController`, and `searchReplayController`.
 - **`viewer/src/styles.css` + `viewer/src/styles/`** (6 surface stylesheets): landing/tokens entry plus `app-shell.css`, `review-rail.css`, `studio-code.css`, `dialogs.css`, and `process-search.css`. Vite isolates `three` into its own vendor chunk.
-- **Scene wire contract:** `write_scene_bundle()` validates emitted scenes against Draft 2020-12 `SCENE_SCHEMA_V1` in `tuba/visualization/schema.py`, checked against viewer render formats by `tests/test_visualization_scene_schema.py`.
+- **Scene wire contract & binary buffers:** `write_scene_bundle()` validates emitted scenes against Draft 2020-12 `SCENE_SCHEMA_V1` in `tuba/visualization/schema.py`, checked against viewer render formats by `tests/test_visualization_scene_schema.py`. With `binary_buffers=True`, `tuba/visualization/buffers.py` packs dense numeric arrays into an 8-byte-aligned little-endian `geometry/buffers.bin` slab with SHA-256 deduplication and `buffer_views` descriptors; `viewer/src/binaryBuffers.js` hydrates `{"$buffer_view": "..."}` references directly into zero-copy TypedArray views under `SCENE_LIMITS` (tested by `tests/test_visualization_binary_buffers.py` and `viewer/test/binary-buffers.test.js`).
 
 ## Browser geometry preview
 
@@ -153,14 +153,15 @@ Run the smallest focused test first, then the affected suite:
 
 ```bash
 uv run python -m pytest tests/test_tuba_core.py -q
-uv run python -m pytest tests/test_architecture_boundaries.py tests/test_visualization_scene_schema.py -q
+uv run python -m pytest tests/test_architecture_boundaries.py tests/test_visualization_scene_schema.py tests/test_visualization_binary_buffers.py -q
 uv run python -m pytest tests/test_code_aster_docs.py tests/test_static_site_docs.py tests/test_current_api_docs.py -q
 uv run --group docs zensical build --clean --strict
 ```
 
-CI enforces the architecture boundary ratchets (backend subpackage cycles,
-acyclic viewer renderer/app imports, landing-CSS size budget), scene schema
-compliance, and lint checks in its `quality-gates` job.
+CI enforces the architecture boundary ratchets (backend subpackage cycles
+ratcheted `26 -> 9`, acyclic viewer renderer/app imports, landing-CSS size
+budget), scene schema and binary buffer compliance, and lint checks in its
+`quality-gates` job.
 
 Re-run `tests/test_current_api_docs.py` after the build to check the generated
 API signatures. Docs-only changes need the strict documentation build and

@@ -306,4 +306,5 @@ These outputs describe the model. For dimensioned A3 SVG/HTML review drawings
 and segment/support schedules, see [Isometry export](isometry.md). Operating-state
 checks require imported Code_Aster results. [Retained piping search](piping-search.md)
 records candidate evaluations and decisions; [Process networks](process-networks.md)
-adds hydraulic evidence and its explicit structural load mapping.
+adds hydraulic evidence and its explicit structural load mapping. When a build,
+verification, or solve step fails, see [Troubleshooting](troubleshooting.md).

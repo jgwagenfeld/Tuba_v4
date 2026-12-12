@@ -6,7 +6,7 @@
   <rdf:RDF xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:cc="http://creativecommons.org/ns#" xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">
    <cc:Work>
     <dc:type rdf:resource="http://purl.org/dc/dcmitype/StillImage"/>
-    <dc:date>2026-12-12T16:59:06.577687</dc:date>
+    <dc:date>2026-12-12T17:40:15.018673</dc:date>
     <dc:format>image/svg+xml</dc:format>
     <dc:creator>
      <cc:Agent>
@@ -180,14 +180,14 @@ z
    </g>
    <g id="text_3">
     <text style="font-size: 8.4px; font-family: 'DejaVu Sans'; fill: #5b636d" transform="translate(82.90026 84.280644)">app/ (9 controllers) · renderer/ (10 acyclic)</text>
-    <text style="font-size: 8.4px; font-family: 'DejaVu Sans'; fill: #5b636d" transform="translate(80.597479 94.64421)">styles/ (6 surface sheets) · Pyodide preview</text>
+    <text style="font-size: 8.4px; font-family: 'DejaVu Sans'; fill: #5b636d" transform="translate(75.667729 94.64421)">binaryBuffers.js · styles/ (6) · Pyodide preview</text>
    </g>
    <g id="text_4">
     <text style="font-weight: 700; font-size: 11px; font-family: 'DejaVu Sans'; text-anchor: middle; fill: #16324f" x="455.180702" y="61.940968" transform="rotate(-0 455.180702 61.940968)">Local Studio</text>
    </g>
    <g id="text_5">
-    <text style="font-size: 8.4px; font-family: 'DejaVu Sans'; fill: #5b636d" transform="translate(395.894421 84.280644)">tuba.studio (HTTP/WS, auth,</text>
-    <text style="font-size: 8.4px; font-family: 'DejaVu Sans'; fill: #5b636d" transform="translate(388.877796 94.64421)">mesh jobs, process integration)</text>
+    <text style="font-size: 8.1px; font-family: 'DejaVu Sans'; fill: #5b636d" transform="translate(386.242741 84.157645)">tuba.studio (server, ifc_exchange,</text>
+    <text style="font-size: 8.1px; font-family: 'DejaVu Sans'; fill: #5b636d" transform="translate(364.435389 94.376365)">process_runner, review_pipeline, mesh_jobs)</text>
    </g>
    <g id="text_6">
     <text style="font-weight: 700; font-size: 11px; font-family: 'DejaVu Sans'; text-anchor: middle; fill: #16324f" x="693.414035" y="61.940968" transform="rotate(-0 693.414035 61.940968)">MCP &amp; CLI</text>
@@ -200,15 +200,15 @@ z
     <text style="font-weight: 700; font-size: 11px; font-family: 'DejaVu Sans'; text-anchor: middle; fill: #16324f" x="114.847368" y="155.756857" transform="rotate(-0 114.847368 155.756857)">Web Scene &amp; Schema</text>
    </g>
    <g id="text_9">
-    <text style="font-size: 8.4px; font-family: 'DejaVu Sans'; fill: #5b636d" transform="translate(77.731181 177.35219)">tuba.visualization</text>
-    <text style="font-size: 8.4px; font-family: 'DejaVu Sans'; fill: #5b636d" transform="translate(45.637275 187.715756)">SCENE_SCHEMA_V1 (schema.py)</text>
+    <text style="font-size: 8.3px; font-family: 'DejaVu Sans'; fill: #5b636d" transform="translate(51.293361 177.503097)">tuba.visualization (schema.py,</text>
+    <text style="font-size: 8.3px; font-family: 'DejaVu Sans'; fill: #5b636d" transform="translate(62.253251 187.743287)">buffers.py -&gt; buffers.bin)</text>
    </g>
    <g id="text_10">
     <text style="font-weight: 700; font-size: 11px; font-family: 'DejaVu Sans'; text-anchor: middle; fill: #16324f" x="310.091228" y="155.713889" transform="rotate(-0 310.091228 155.713889)">Reporting &amp; Quick-look</text>
    </g>
    <g id="text_11">
-    <text style="font-size: 8.4px; font-family: 'DejaVu Sans'; fill: #5b636d" transform="translate(241.320822 177.469003)">tuba.reporting (isometry, tables)</text>
-    <text style="font-size: 8.4px; font-family: 'DejaVu Sans'; fill: #5b636d" transform="translate(263.032853 187.832568)">tuba.plotting (PyVista)</text>
+    <text style="font-size: 8.3px; font-family: 'DejaVu Sans'; fill: #5b636d" transform="translate(242.139517 177.503097)">tuba.reporting (isometry, tables)</text>
+    <text style="font-size: 8.3px; font-family: 'DejaVu Sans'; fill: #5b636d" transform="translate(247.830853 187.743287)">tuba.plotting (PyVista, routes)</text>
    </g>
    <g id="text_12">
     <text style="font-weight: 700; font-size: 11px; font-family: 'DejaVu Sans'; text-anchor: middle; fill: #16324f" x="505.335088" y="155.756857" transform="rotate(-0 505.335088 155.756857)">Process &amp; P&amp;ID</text>
@@ -242,8 +242,8 @@ z
     <text style="font-weight: 700; font-size: 11px; font-family: 'DejaVu Sans'; text-anchor: middle; fill: #16324f" x="207.991228" y="344.60073" transform="rotate(-0 207.991228 344.60073)">Model &amp; Geometry Core</text>
    </g>
    <g id="text_21">
-    <text style="font-size: 8.3px; font-family: 'DejaVu Sans'; fill: #5b636d" transform="translate(83.647502 367.645)">tuba.model · tuba.builder · tuba.assemblies · tuba.sampling</text>
-    <text style="font-size: 8.3px; font-family: 'DejaVu Sans'; fill: #5b636d" transform="translate(88.902439 377.88519)">tuba.geometry · tuba.sections · tuba.clash · tuba.schema</text>
+    <text style="font-size: 8.2px; font-family: 'DejaVu Sans'; fill: #5b636d" transform="translate(52.147666 367.565063)">tuba.model · tuba.model_io · tuba.builder · tuba.assemblies · tuba.sampling</text>
+    <text style="font-size: 8.2px; font-family: 'DejaVu Sans'; fill: #5b636d" transform="translate(90.337244 377.90994)">tuba.geometry · tuba.sections · tuba.clash · tuba.schema</text>
    </g>
    <g id="text_22">
     <text style="font-weight: 700; font-size: 11px; font-family: 'DejaVu Sans'; text-anchor: middle; fill: #16324f" x="612.808772" y="344.60073" transform="rotate(-0 612.808772 344.60073)">Analysis Domain &amp; Derived Evaluators</text>
@@ -363,7 +363,7 @@ z
 " clip-path="url(#pa8e2df78e4)" style="fill: #16324f; stroke: #16324f; stroke-width: 1.6; stroke-linecap: round"/>
    </g>
    <g id="text_24">
-    <text style="font-style: italic; font-size: 8.5px; font-family: 'DejaVu Sans'; text-anchor: middle; fill: #16324f" x="195.452632" y="126.092916" transform="rotate(-0 195.452632 126.092916)">SCENE_SCHEMA_V1 JSON</text>
+    <text style="font-style: italic; font-size: 8.5px; font-family: 'DejaVu Sans'; text-anchor: middle; fill: #16324f" x="214.081404" y="126.167955" transform="rotate(-0 214.081404 126.167955)">SCENE_SCHEMA_V1 + buffers.bin</text>
    </g>
   </g>
  </g>

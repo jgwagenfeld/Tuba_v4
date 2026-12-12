@@ -46,12 +46,17 @@ and signals are drawing/model records, not simulated controls. See
 overlays, issues, review records, diagnostics and saved view state.
 `tuba.visualization.schema` defines the Draft 2020-12 `SCENE_SCHEMA_V1`
 (`visualization.scene.v1`) contract validated on bundle write and tested
-against the viewer's supported geometry formats. Ordinary geometry is embedded
-in the manifest; dense stress glyphs use separate payloads, and the Three.js
-renderer consumes mesh and TUYAU sub-point geometry through flat typed-array
-fast paths. Hashes cover geometry in either form, and older bundles with
-individual payload files remain readable. The viewer renders this contract
-without reconstructing engineering meaning from filenames.
+against the viewer's supported geometry formats.
+
+Dense numeric arrays can be packed by `tuba.visualization.buffers` into a single
+8-byte-aligned little-endian `geometry/buffers.bin` slab with content-addressed
+SHA-256 deduplication and `buffer_views` descriptors (`write_scene_bundle(...,
+binary_buffers=True)`). Packed fields become `{"$buffer_view": "<view_id>"}`
+references that `viewer/src/binaryBuffers.js` hydrates into zero-copy TypedArray
+views while enforcing `SCENE_LIMITS`. Ordinary inline geometry and older bundles
+with individual payload files remain readable without changing `visualization.scene.v1`
+compatibility. Hashes cover geometry in every form, and the viewer renders this
+contract without reconstructing engineering meaning from filenames.
 
 | Layer category | Contains |
 | --- | --- |

@@ -30,6 +30,7 @@ nav = [
         { "Native friction qualification" = "engineering/native-friction-qualification.md" },
         { "Piping search qualification" = "engineering/piping-search-qualification.md" },
     ] },
+    { "Troubleshooting" = "troubleshooting.md" },
     { "Developer" = "developer.md" },
     { "Reference" = [
         { "Overview" = "reference/index.md" },

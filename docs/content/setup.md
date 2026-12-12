@@ -320,6 +320,8 @@ Both load preserved Code_Aster artifacts by default. Set a notebook to solve onl
 | Integration test skips | Check `TUBA_RUN_CODE_ASTER_INTEGRATION` | Set it to `1`; the opt-in is deliberate |
 | Study exports but results are absent | Inspect `stdout.wsl.log`, `stderr.wsl.log`, and `study.mess` | Treat the run as failed; export does not prove execution |
 
+For modeling, structural-frame, friction, STEP/Gmsh, Studio, MCP, and process-network diagnostics, see [Troubleshooting](troubleshooting.md).
+
 ## Optional surfaces
 
 The [process-network and P&ID workflow](process-networks.md) needs the `process`

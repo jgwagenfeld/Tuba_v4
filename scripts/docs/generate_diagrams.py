@@ -419,22 +419,22 @@ def generate_architecture_layers() -> Path:
 
     # Row 1 (top): Application surfaces — Viewer aligned directly above Web Scene (zero crossings)
     _box(ax, 0.3, 4.30, 4.15, 0.90, "Modular Three.js Viewer (viewer/src/)",
-         ["app/ (9 controllers) · renderer/ (10 acyclic)", "styles/ (6 surface sheets) · Pyodide preview"],
+         ["app/ (9 controllers) · renderer/ (10 acyclic)", "binaryBuffers.js · styles/ (6) · Pyodide preview"],
          fc=TEAL_BG, ec=NAVY, lw=1.7, body_size=8.4, radius=0.10)
     _box(ax, 4.75, 4.30, 3.15, 0.90, "Local Studio",
-         ["tuba.studio (HTTP/WS, auth,", "mesh jobs, process integration)"],
-         fc=TEAL_BG, ec=TEAL, body_size=8.4, radius=0.10)
+         ["tuba.studio (server, ifc_exchange,", "process_runner, review_pipeline, mesh_jobs)"],
+         fc=TEAL_BG, ec=TEAL, body_size=8.1, radius=0.10)
     _box(ax, 8.20, 4.30, 2.90, 0.90, "MCP & CLI",
          ["tuba.mcp (22 stdio tools)", "tuba.skills · tuba.project CLI"],
          fc=TEAL_BG, ec=TEAL, body_size=8.4, radius=0.10)
 
     # Row 2: Outputs & Workflows
     _box(ax, 0.3, 3.00, 2.55, 0.88, "Web Scene & Schema",
-         ["tuba.visualization", "SCENE_SCHEMA_V1 (schema.py)"],
-         fc=SOFT_BG, ec=STEEL, body_size=8.4, radius=0.10)
+         ["tuba.visualization (schema.py,", "buffers.py -> buffers.bin)"],
+         fc=SOFT_BG, ec=STEEL, body_size=8.3, radius=0.10)
     _box(ax, 3.05, 3.00, 2.50, 0.88, "Reporting & Quick-look",
-         ["tuba.reporting (isometry, tables)", "tuba.plotting (PyVista)"],
-         fc=SOFT_BG, ec=STEEL, body_size=8.4, radius=0.10)
+         ["tuba.reporting (isometry, tables)", "tuba.plotting (PyVista, routes)"],
+         fc=SOFT_BG, ec=STEEL, body_size=8.3, radius=0.10)
     _box(ax, 5.75, 3.00, 2.55, 0.88, "Process & P&ID",
          ["tuba.process (pandapipes,", "DEXPI 2.0.1, P&ID graph)"],
          fc=SOFT_BG, ec=STEEL, body_size=8.4, radius=0.10)
@@ -454,9 +454,9 @@ def generate_architecture_layers() -> Path:
 
     # Row 4 (bottom): Core domain
     _box(ax, 0.3, 0.32, 5.15, 0.92, "Model & Geometry Core",
-         ["tuba.model · tuba.builder · tuba.assemblies · tuba.sampling",
+         ["tuba.model · tuba.model_io · tuba.builder · tuba.assemblies · tuba.sampling",
           "tuba.geometry · tuba.sections · tuba.clash · tuba.schema"],
-         fc="#eef3f8", ec=NAVY, lw=1.6, body_size=8.3, radius=0.10)
+         fc="#eef3f8", ec=NAVY, lw=1.6, body_size=8.2, radius=0.10)
     _box(ax, 5.95, 0.32, 5.15, 0.92, "Analysis Domain & Derived Evaluators",
          ["tuba.analysis (study, mesh, result_state, attestation, provenance)",
           "tuba.analysis.derived · tuba.analysis.rmed · tuba.analysis.tuyau"],
@@ -464,7 +464,7 @@ def generate_architecture_layers() -> Path:
 
     # Clean orthogonal downward arrows (zero crossings)
     _arrow(ax, (1.58, 4.30), (1.58, 3.88), color=NAVY, lw=1.4, ls="--",
-           label="SCENE_SCHEMA_V1 JSON", label_offset=(1.12, 0.0), label_color=NAVY)
+           label="SCENE_SCHEMA_V1 + buffers.bin", label_offset=(1.38, 0.0), label_color=NAVY)
     _arrow(ax, (6.32, 4.30), (6.32, 3.88), color=TEAL)
     _arrow(ax, (9.65, 4.30), (9.65, 3.88), color=TEAL)
 
