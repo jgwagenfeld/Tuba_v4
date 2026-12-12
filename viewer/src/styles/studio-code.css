@@ -433,12 +433,63 @@ body[data-studio="false"] .code-mesh-toggle { margin-left: 0.5rem; }
   background: transparent;
   color: var(--chrome-text);
   font: inherit;
-  padding: 0.625rem 0.75rem 0.625rem 0;
+  padding: 0.625rem 0.75rem 0.625rem 0.35rem;
   resize: none;
   scrollbar-color: var(--graphite-line) var(--graphite);
   tab-size: 4;
   white-space: pre;
 }
+
+/* Syntax-highlighted mirror behind the live textarea: exact same typography,
+   padding and scroll offsets so native selection, undo and Playwright .fill()
+   remain untouched while Python tokens carry crisp visual hierarchy. */
+.code-highlight {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  overflow: hidden;
+  padding: 0.625rem 0.75rem 0.625rem 0.35rem;
+  color: var(--chrome-text);
+  font: inherit;
+  line-height: inherit;
+  tab-size: 4;
+  white-space: pre;
+  pointer-events: none;
+  user-select: none;
+}
+
+.code-body.has-highlight textarea {
+  color: transparent;
+  -webkit-text-fill-color: transparent;
+  caret-color: var(--chrome-text);
+}
+
+.code-body.has-highlight textarea::selection {
+  background: rgb(94 216 229 / 28%);
+  color: transparent;
+  -webkit-text-fill-color: transparent;
+}
+
+.code-editor[data-wrap="true"] .code-gutter {
+  display: none;
+}
+
+.code-editor[data-wrap="true"] .code-highlight,
+.code-editor[data-wrap="true"] .code-body textarea {
+  padding-left: 0.75rem;
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+}
+
+/* WCAG AA+ syntax token palette on --graphite (#151c22). */
+.tok-kw { color: #7dd3fc; font-weight: 500; }
+.tok-fn { color: #5ed8e5; }
+.tok-op { color: #fbbf24; font-weight: 600; }
+.tok-str { color: #86efac; }
+.tok-num { color: #f9a8d4; }
+.tok-arg { color: #cbd5e1; }
+.tok-dec { color: #c4b5fd; }
+.tok-com { color: #7f919e; font-style: italic; }
 
 .code-body textarea:focus-visible {
   outline: 2px solid var(--focus-on-dark);
@@ -643,6 +694,42 @@ body[data-studio="false"] .code-mesh-toggle { margin-left: 0.5rem; }
   font-family: var(--font-mono);
   font-size: 0.6875rem;
   padding: 0 0.85rem;
+}
+
+.code-foot-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex: 0 0 auto;
+}
+
+.code-foot-link {
+  color: var(--accent);
+}
+
+.code-wrap-toggle {
+  width: auto;
+  min-height: 1.25rem;
+  padding: 0.05rem 0.38rem;
+  border: 1px solid var(--graphite-line);
+  border-radius: 0.18rem;
+  background: transparent;
+  color: var(--chrome-text-2);
+  font-family: var(--font-mono);
+  font-size: 0.64rem;
+  line-height: 1.2;
+  cursor: pointer;
+}
+
+.code-wrap-toggle:hover {
+  border-color: var(--focus-on-dark);
+  color: var(--chrome-text);
+}
+
+.code-wrap-toggle[aria-pressed="true"] {
+  border-color: var(--accent);
+  background: #153b43;
+  color: var(--accent);
 }
 
 /* Full-height handles stay outside the panes so scrolling cannot move them. */

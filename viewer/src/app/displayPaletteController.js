@@ -33,7 +33,8 @@ import {
 import { categorizeLayers } from "../sceneLoader.js";
 import { distance } from "../selection.js";
 import { SUPPORT_PART_LABELS, supportPartColors, visibleSupportParts } from "../supportGlyphs.js";
-import { displayUnit, formatQuantity, getUnitSystem } from "../units.js";
+import { displayUnit, formatQuantity, getUnitSystem, isConvertible, toDisplay, toStored } from "../units.js";
+import { isRangeOverridden, niceBounds } from "../legendScale.js";
 import { cutViewMode, sectionBoxAroundSelection, sectionBoxDefaults } from "../controls.js";
 import { colorChannelOf, isBuildHydraulicField, sceneStage } from "../workflowState.js";
 import {
@@ -279,6 +280,21 @@ export function createDisplayPaletteController(ctx) {
     }
     for (const body of bodies) {
       dom.bodyList.append(bodyRow(body));
+    }
+    if (!ctx.isBuildMode() && colorChannelOf(currentState) === "results" && getScalarLegend(currentState)) {
+      const contourRow = document.createElement("label");
+      contourRow.className = "contour-mode-toggle";
+      const cb = document.createElement("input");
+      cb.type = "checkbox";
+      cb.checked = currentState.continuousPipeContours !== false;
+      cb.dataset.focusKey = "display:continuous-contours";
+      cb.addEventListener("change", () => {
+        ctx.dispatch({ type: "setContinuousPipeContours", enabled: cb.checked });
+        ctx.render();
+      });
+      contourRow.append(cb, " Smooth pipe contours");
+      contourRow.title = "Interpolate nodal displacements, section end forces, and TUYAU axial stations smoothly along pipes instead of flat element maxima";
+      dom.bodyList.append(contourRow);
     }
   }
 
@@ -813,6 +829,46 @@ export function createDisplayPaletteController(ctx) {
         ...scaleReadout(legend, currentState, fullArchiveRange),
         ...unstressedNote(legend, currentState)
       );
+      if (!currentState.embed) {
+        const legendBar = document.createElement("div");
+        legendBar.className = "legend-quick-actions";
+        const system = getUnitSystem(currentState);
+        const unit = legend.unit ?? "";
+        const minDisp = toDisplay(legend.range?.min ?? 0, unit, system);
+        const maxDisp = toDisplay(legend.range?.max ?? 0, unit, system);
+        const roundBtn = document.createElement("button");
+        roundBtn.type = "button";
+        roundBtn.className = "legend-action-chip";
+        roundBtn.dataset.focusKey = "viewport-legend:round";
+        roundBtn.textContent = "Round";
+        roundBtn.title = "Snap legend bounds to round numbers";
+        roundBtn.addEventListener("click", () => {
+          const snapped = niceBounds(minDisp, maxDisp, Number(currentState.legendBands ?? 0));
+          ctx.dispatch({
+            type: "setLegendRange",
+            range: {
+              min: isConvertible(unit) ? toStored(snapped.min, unit, system) : snapped.min,
+              max: isConvertible(unit) ? toStored(snapped.max, unit, system) : snapped.max
+            }
+          });
+          ctx.render();
+        });
+        legendBar.append(roundBtn);
+        if (isRangeOverridden(legend) || Number(currentState.legendBands ?? 0) > 0) {
+          const resetBtn = document.createElement("button");
+          resetBtn.type = "button";
+          resetBtn.className = "legend-action-chip";
+          resetBtn.dataset.focusKey = "viewport-legend:reset";
+          resetBtn.textContent = "Auto";
+          resetBtn.title = "Restore automatic continuous range";
+          resetBtn.addEventListener("click", () => {
+            ctx.dispatch({ type: "resetLegendScale" });
+            ctx.render();
+          });
+          legendBar.append(resetBtn);
+        }
+        dom.viewportLegend.append(legendBar);
+      }
       renderComplianceNotice(dom.viewportLegend, currentState);
     }
 

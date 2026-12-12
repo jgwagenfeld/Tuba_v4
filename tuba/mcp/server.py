@@ -54,7 +54,7 @@ except ImportError as _error:
     mcp = _MissingMCP()
 
 
-from tuba.mcp import building as _building, inspection as _inspection, units as _units
+from tuba.mcp import building as _building, candidates as _candidates, inspection as _inspection, units as _units
 from tuba.model import TubaModel
 from tuba.project import load_project, run_model_script
 from tuba.project.script import (
@@ -930,6 +930,151 @@ def export_python_script(output_path: str = "generated_pipeline.py") -> Dict[str
         except Exception as exc:  # the script is already written; report why this deck is missing
             decks[lc_name] = {"error": f"{type(exc).__name__}: {exc}"}
     return {"status": "success", "file": str(target), "code_aster_inputs": decks}
+
+
+@_tool()
+def start_design_task(
+    requirements: Optional[Dict[str, Any]] = None,
+    session_dir: Optional[str] = None,
+    max_solver_calls: int = 20,
+    title: Optional[str] = None,
+    evaluate_baseline: bool = False,
+) -> Dict[str, Any]:
+    """Initialize a frozen-requirements agentic design session for the bound project.
+
+    Freezes engineering limits (nozzle reaction force/moment limits, displacement,
+    FE Von Mises stress, cold/operating clearance, centerline bounds, fixed endpoints)
+    in an append-only archive outside the project folder so candidates cannot relax
+    requirements. Writes a local pointer so Studio automatically streams live candidates.
+    """
+    return _candidates.start_design_task_action(
+        active_path=_ACTIVE_PATH,
+        requirements=requirements,
+        session_dir=session_dir,
+        max_solver_calls=max_solver_calls,
+        title=title,
+        evaluate_baseline=evaluate_baseline,
+        studio_hint_fn=_studio_hint,
+    )
+
+
+@_tool()
+def evaluate_candidate(
+    candidate_id: str,
+    intent: str,
+    model_code: Optional[str] = None,
+    parent_id: Optional[str] = None,
+    dependencies: Optional[List[str]] = None,
+    session_dir: Optional[str] = None,
+    write_review: bool = True,
+) -> Dict[str, Any]:
+    """Evaluate a candidate model.py in an isolated attempt with real Code_Aster and diagnosis.
+
+    Never overwrites the workspace model.py. Snapshots *model_code* (or the current
+    project model.py when omitted), runs cold verification, optional pandapipes
+    hydraulics, and native Code_Aster solving with exact-identity evidence reuse,
+    checks every frozen requirement, emits a 3D Studio review bundle, and returns
+    deterministic physics diagnosis plus active engineer steering notes.
+    """
+    return _candidates.evaluate_candidate_action(
+        active_path=_ACTIVE_PATH,
+        candidate_id=candidate_id,
+        intent=intent,
+        model_code=model_code,
+        parent_id=parent_id,
+        dependencies=dependencies,
+        session_dir=session_dir,
+        write_review=write_review,
+        studio_hint_fn=_studio_hint,
+    )
+
+
+@_tool()
+def diagnose_candidate(
+    candidate_id: Optional[str] = None,
+    evaluation_id: Optional[str] = None,
+    session_dir: Optional[str] = None,
+) -> Dict[str, Any]:
+    """Return a deterministic physics diagnosis packet from verified solver results.
+
+    Attributes failing reactions to dominant axes, thermal growth alignment, and
+    interior support restraints; ranks peak stressed elements with model.py line
+    numbers; computes obstacle/bound corridor headroom; and lists concrete
+    hypotheses to test next. Works on any session candidate or current project evidence.
+    """
+    return _candidates.diagnose_candidate_action(
+        active_path=_ACTIVE_PATH,
+        fresh_namespace_fn=_fresh_namespace,
+        candidate_id=candidate_id,
+        evaluation_id=evaluation_id,
+        session_dir=session_dir,
+    )
+
+
+@_tool()
+def compare_candidates(
+    candidate_a: str,
+    candidate_b: str,
+    session_dir: Optional[str] = None,
+) -> Dict[str, Any]:
+    """Compare two evaluated candidates across checks, objectives, peak metrics, and model.py diff."""
+    return _candidates.compare_candidates_action(
+        active_path=_ACTIVE_PATH,
+        candidate_a=candidate_a,
+        candidate_b=candidate_b,
+        session_dir=session_dir,
+    )
+
+
+@_tool()
+def list_candidates(session_dir: Optional[str] = None) -> Dict[str, Any]:
+    """Inspect the active design session's candidate matrix, budget, and engineer steering notes."""
+    return _candidates.list_candidates_action(
+        active_path=_ACTIVE_PATH,
+        session_dir=session_dir,
+        studio_hint_fn=_studio_hint,
+    )
+
+
+@_tool()
+def add_steering_note(
+    message: str,
+    author: str = "engineer",
+    entity_ref: Optional[str] = None,
+    constraint_id: Optional[str] = None,
+    candidate_id: Optional[str] = None,
+    session_dir: Optional[str] = None,
+) -> Dict[str, Any]:
+    """Record a persistent human-in-the-loop steering note in the active design session."""
+    return _candidates.add_steering_note_action(
+        active_path=_ACTIVE_PATH,
+        message=message,
+        author=author,
+        entity_ref=entity_ref,
+        constraint_id=constraint_id,
+        candidate_id=candidate_id,
+        session_dir=session_dir,
+    )
+
+
+@_tool()
+def promote_candidate(
+    candidate_id: str,
+    force: bool = False,
+    session_dir: Optional[str] = None,
+) -> Dict[str, Any]:
+    """Promote a feasible candidate's archived model.py into the active project folder.
+
+    Refuses non-feasible candidates unless force=True. Reloads the MCP session so
+    subsequent inspection and Studio live preview immediately reflect the promoted model.
+    """
+    return _candidates.promote_candidate_action(
+        active_path=_ACTIVE_PATH,
+        candidate_id=candidate_id,
+        force=force,
+        session_dir=session_dir,
+        reload_session_fn=lambda path: init_session(file_path=str(path), load_existing=True),
+    )
 
 
 if __name__ == "__main__":

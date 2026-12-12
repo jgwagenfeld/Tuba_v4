@@ -1,8 +1,11 @@
 import * as THREE from "three";
 import { tubeTessellation } from "../sceneBudget.js";
 import { subpointPassesThreshold } from "../bodies.js";
+import { getActiveComponent, getColoringField, scalarFor } from "../coloring.js";
+import { colorForScalarValue, getScalarLegend } from "../resultReview.js";
 import { isSupportConfig } from "../supports.js";
 import { memberCornerEdges, splitSurfaceCreases } from "../surfaceGeometry.js";
+import { colorChannelOf } from "../workflowState.js";
 import {
   MEMBER_SURFACE_SOURCES,
   PICK_PRIORITY_ANNOTATION,
@@ -30,8 +33,10 @@ import {
   colorForAsset,
   colorForSubpointValue,
   materialForAsset,
+  memberCornerEdgeMaterial,
   meshEdgeMaterial,
   prepareAssetRenderConfig,
+  resolveViewportBackdrop,
   shadeAsBall,
   subpointLegend
 } from "./materialsShaders.js";
@@ -80,7 +85,7 @@ export function createRenderableForAsset(asset, payload, state) {
 
 function createPreparedRenderable(asset, payload, state, format, config) {
   if (format === "tube" || format === "tube_envelope") {
-    return createTube(asset, config, format);
+    return createTube(asset, config, format, state);
   }
   if (format === "polyline" || format === "line") {
     return createPolyline(asset, config, format);
@@ -112,8 +117,8 @@ function createPreparedRenderable(asset, payload, state, format, config) {
   return invalidAsset(asset, `No renderer for geometry format '${asset.format}'.`);
 }
 
-function createTube(asset, config, format) {
-  const { tubularSegments, radialSegments } = tubeTessellation(config);
+function createTube(asset, config, format, state = {}) {
+  const tess = tubeTessellation(config);
   const points = readPoints(config.points);
   if (points.length < 2) {
     return invalidAsset(asset, "Tube assets require at least two points.");
@@ -128,14 +133,23 @@ function createTube(asset, config, format) {
   const basePoints = readPoints(config.base_points);
   const frameCurve = basePoints.length === points.length ? new THREE.CatmullRomCurve3(basePoints) : curve;
   if (frameCurve !== curve) curve.computeFrenetFrames = (segments, closed) => frameCurve.computeFrenetFrames(segments, closed);
-  // Faceting comes from the bundle, which owns the section and states the budget
-  // it swept to. The fallback matches that budget so a tube with no config - a
-  // deformed envelope, a hand-built fixture - is not drawn at a different
-  // resolution than a real one.
-  const outer = new THREE.Mesh(
-    new THREE.TubeGeometry(curve, tubularSegments, radius, radialSegments, false),
-    materialForAsset(asset, config, { transparent: format === "tube_envelope" && config.envelope_type !== "insulation" })
-  );
+
+  // Continuous axial scalar contour along pipes when real Code_Aster multi-station
+  // values exist (nodal displacements, EFGE_ELNO end forces, or TUYAU axial wall stations).
+  const axialContour = format === "tube" ? resolveTubeAxialContour(asset, config, state, frameCurve) : null;
+  const tubularSegments = axialContour ? Math.max(tess.tubularSegments, 16) : tess.tubularSegments;
+  const radialSegments = tess.radialSegments;
+
+  const outerGeometry = new THREE.TubeGeometry(curve, tubularSegments, radius, radialSegments, false);
+  const outerMaterial = materialForAsset(asset, config, {
+    transparent: format === "tube_envelope" && config.envelope_type !== "insulation"
+  });
+  if (axialContour) {
+    paintTubeVertexColors(outerGeometry, tubularSegments, radialSegments, axialContour.samples, axialContour.legend);
+    outerMaterial.vertexColors = true;
+    outerMaterial.color.set(0xffffff);
+  }
+  const outer = new THREE.Mesh(outerGeometry, outerMaterial);
   const innerRadius = positiveNumber(config.inner_radius_m);
   if (!innerRadius || innerRadius >= radius) {
     outer.name = asset.id;
@@ -143,15 +157,25 @@ function createTube(asset, config, format) {
   }
 
   const pipe = new THREE.Group();
+  const innerGeometry = new THREE.TubeGeometry(curve, tubularSegments, innerRadius, radialSegments, false);
   const innerMaterial = materialForAsset(asset, config);
   innerMaterial.side = THREE.BackSide;
-  pipe.add(outer, new THREE.Mesh(new THREE.TubeGeometry(curve, tubularSegments, innerRadius, radialSegments, false), innerMaterial));
+  if (axialContour) {
+    paintTubeVertexColors(innerGeometry, tubularSegments, radialSegments, axialContour.samples, axialContour.legend);
+    innerMaterial.vertexColors = true;
+    innerMaterial.color.set(0xffffff);
+  }
+  pipe.add(outer, new THREE.Mesh(innerGeometry, innerMaterial));
 
-  const capMaterial = materialForAsset(asset, config);
-  capMaterial.side = THREE.DoubleSide;
   const normal = new THREE.Vector3(0, 0, 1);
   for (const position of [0, 1]) {
     // Morph targets interpolate vertices, so caps must share the tube's coordinates.
+    const capMaterial = materialForAsset(asset, config);
+    capMaterial.side = THREE.DoubleSide;
+    if (axialContour) {
+      const capColor = colorForScalarValue(sampleAxialValue(axialContour.samples, position), axialContour.legend);
+      if (capColor !== null) capMaterial.color.set(capColor);
+    }
     const capGeometry = new THREE.RingGeometry(innerRadius, radius, radialSegments * 2);
     capGeometry.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(normal, frameCurve.getTangent(position).normalize()));
     capGeometry.translate(...curve.getPoint(position).toArray());
@@ -159,6 +183,164 @@ function createTube(asset, config, format) {
   }
   pipe.name = asset.id;
   return { format, object: pipe };
+}
+
+function getTuyauSubpointIndex(state) {
+  if (!state) return null;
+  if (Object.hasOwn(state, "_tuyauAxialIndex")) return state._tuyauAxialIndex;
+  const activeResultStateId = state.activeResultStateId ?? null;
+  const activeLoadCase = state.activeLoadCase ?? null;
+  const payloadsByAssetId = new Map((state.geometryPayloads ?? []).map((p) => [p.asset_id, p]));
+  const byElement = new Map();
+  for (const asset of state.geometryAssets ?? []) {
+    if (String(asset.format ?? "").toLowerCase() !== "tuyau_subpoint_glyphs") continue;
+    const payload = payloadsByAssetId.get(asset.id) ?? {};
+    const cfg = { ...(payload.generation_config ?? {}), ...(asset.generation_config ?? {}) };
+    if (activeResultStateId && cfg.result_state_id && cfg.result_state_id !== activeResultStateId) continue;
+    if (activeLoadCase && cfg.load_case && cfg.load_case !== activeLoadCase) continue;
+    const elementIds = cfg.element_ids;
+    const values = cfg.values;
+    const positions = cfg.display_positions ?? cfg.starts;
+    if (!Array.isArray(elementIds) || !values || !positions) continue;
+    const flatPos = isNumericView(positions);
+    const count = Math.min(elementIds.length, values.length, flatPos ? Math.floor(positions.length / 3) : positions.length);
+    for (let i = 0; i < count; i += 1) {
+      const val = Number(values[i]);
+      const eid = elementIds[i];
+      if (!eid || !Number.isFinite(val)) continue;
+      const pt = flatPos
+        ? [positions[i * 3], positions[i * 3 + 1], positions[i * 3 + 2]]
+        : positions[i];
+      if (!Array.isArray(pt) || pt.length < 3 || !Number.isFinite(pt[0])) continue;
+      let list = byElement.get(eid);
+      if (!list) {
+        list = [];
+        byElement.set(eid, list);
+      }
+      list.push({ point: pt, value: val });
+    }
+  }
+  state._tuyauAxialIndex = byElement.size > 0 ? byElement : null;
+  return state._tuyauAxialIndex;
+}
+
+function resolveTubeAxialContour(asset, config, state, frameCurve) {
+  if (state?.continuousPipeContours !== true || config.reference_geometry || config.no_result) return null;
+  if (colorChannelOf(state) !== "results") return null;
+  const legend = getScalarLegend(state);
+  const field = getColoringField(state);
+  if (!legend || !field) return null;
+
+  const objectId = asset.object_ids?.[0] ?? null;
+  const sceneObject = objectId ? (state.objects ?? []).find((obj) => obj.id === objectId) : null;
+  const elementId = config.element_id
+    ?? (String(sceneObject?.entity_ref ?? "").startsWith("element:") ? sceneObject.entity_ref.slice(8) : null)
+    ?? (String(objectId ?? "").startsWith("object:element:") ? objectId.slice(15) : null);
+  const resultType = field.resultType ?? field.overlay?.data?.result_type ?? null;
+  let samples = null;
+
+  if (resultType === "displacement") {
+    const nodeIds = (Array.isArray(config.source_mesh_nodes) && config.source_mesh_nodes.length >= 2 ? config.source_mesh_nodes : null)
+      ?? (Array.isArray(config.node_ids) && config.node_ids.length >= 2 ? config.node_ids : null)
+      ?? (Array.isArray(sceneObject?.metadata?.nodes) && sceneObject.metadata.nodes.length >= 2 ? sceneObject.metadata.nodes : null);
+    if (nodeIds) {
+      const raw = nodeIds.map((nid, idx) => ({
+        u: nodeIds.length > 1 ? idx / (nodeIds.length - 1) : 0,
+        value: Number(field.values?.[nid])
+      })).filter((entry) => Number.isFinite(entry.value));
+      if (raw.length >= 2) samples = raw;
+    }
+  } else if (resultType === "internal_forces") {
+    const component = getActiveComponent(state);
+    const key = objectId && field.overlay?.data?.element_results?.[objectId]
+      ? objectId
+      : (elementId ? `object:element:${elementId}` : null);
+    const entry = key ? field.overlay?.data?.element_results?.[key] : null;
+    if (entry && Array.isArray(entry.forces_n1) && Array.isArray(entry.forces_n2)) {
+      const v1 = scalarFor(entry.forces_n1, component);
+      const v2 = scalarFor(entry.forces_n2, component);
+      if (Number.isFinite(v1) && Number.isFinite(v2)) {
+        samples = [{ u: 0, value: v1 }, { u: 1, value: v2 }];
+      }
+    }
+  } else if (resultType === "tuyau_subpoints" || resultType === "stress") {
+    const index = elementId ? getTuyauSubpointIndex(state) : null;
+    const rows = index?.get(elementId);
+    if (rows && rows.length >= 2) {
+      // Sample the undeformed curve into 24 stations and project each real
+      // Code_Aster TUYAU sub-point onto its closest axial station.
+      const curvePts = frameCurve.getPoints(24);
+      const buckets = new Map();
+      const scratch = new THREE.Vector3();
+      for (const row of rows) {
+        scratch.set(row.point[0], row.point[1], row.point[2]);
+        let bestIdx = 0;
+        let bestD2 = Infinity;
+        for (let k = 0; k < curvePts.length; k += 1) {
+          const d2 = scratch.distanceToSquared(curvePts[k]);
+          if (d2 < bestD2) {
+            bestD2 = d2;
+            bestIdx = k;
+          }
+        }
+        const prev = buckets.get(bestIdx);
+        if (prev === undefined || row.value > prev) buckets.set(bestIdx, row.value);
+      }
+      const ordered = [...buckets.entries()]
+        .sort(([a], [b]) => a - b)
+        .map(([idx, value]) => ({ u: idx / (curvePts.length - 1), value }));
+      if (ordered.length >= 2) samples = ordered;
+    }
+  }
+
+  if (!samples || samples.length < 2) return null;
+  let minV = Infinity;
+  let maxV = -Infinity;
+  for (const s of samples) {
+    minV = Math.min(minV, s.value);
+    maxV = Math.max(maxV, s.value);
+  }
+  // Only switch to vertex colours when there is an actual gradient along the pipe.
+  if (!(maxV - minV > 1e-12 * Math.max(1, Math.abs(maxV)))) return null;
+  return { samples, legend };
+}
+
+function sampleAxialValue(samples, u) {
+  if (u <= samples[0].u) return samples[0].value;
+  const last = samples[samples.length - 1];
+  if (u >= last.u) return last.value;
+  for (let i = 0; i < samples.length - 1; i += 1) {
+    const a = samples[i];
+    const b = samples[i + 1];
+    if (u >= a.u && u <= b.u) {
+      const span = b.u - a.u;
+      const t = span > 1e-9 ? (u - a.u) / span : 0;
+      return a.value + (b.value - a.value) * t;
+    }
+  }
+  return last.value;
+}
+
+function paintTubeVertexColors(geometry, tubularSegments, radialSegments, samples, legend) {
+  const pos = geometry.getAttribute("position");
+  if (!pos) return;
+  const ringStride = radialSegments + 1;
+  const colors = new Float32Array(pos.count * 3);
+  const scratch = new THREE.Color();
+  for (let i = 0; i <= tubularSegments; i += 1) {
+    const u = tubularSegments > 0 ? i / tubularSegments : 0;
+    const scalar = sampleAxialValue(samples, u);
+    const hex = colorForScalarValue(scalar, legend);
+    scratch.set(hex ?? 0x9ca3af);
+    for (let j = 0; j < ringStride; j += 1) {
+      const idx = i * ringStride + j;
+      if (idx >= pos.count) break;
+      colors[idx * 3] = scratch.r;
+      colors[idx * 3 + 1] = scratch.g;
+      colors[idx * 3 + 2] = scratch.b;
+    }
+  }
+  geometry.setAttribute("color", new THREE.Float32BufferAttribute(colors, 3));
 }
 
 function createPolyline(asset, config, format) {
@@ -365,9 +547,24 @@ function createVector(asset, config, format, state) {
 
     const axis = new THREE.ArrowHelper(localAxis, new THREE.Vector3(), length, color, headLength, headWidth);
     axis.name = "moment-axis";
+    const axisShaftLen = Math.max(length - headLength, 1e-4);
+    const axisShaftRadius = THREE.MathUtils.clamp(headWidth * 0.16, 0.003, 0.016);
+    const axisShaft = new THREE.Mesh(
+      new THREE.CylinderGeometry(axisShaftRadius, axisShaftRadius, axisShaftLen, 10),
+      new THREE.MeshStandardMaterial({ color, roughness: 0.36, metalness: 0.14, envMapIntensity: 0.5 })
+    );
+    axisShaft.name = "moment-axis-shaft";
+    axisShaft.position.y = axisShaftLen / 2;
+    axis.add(axisShaft);
 
     const arcRadius = length * (config.reaction_display ? 0.38 : 0.22);
-    const [arc, arcHead] = rotationArc(arcRadius, length * 0.012, length * 0.045, length * 0.12, new THREE.MeshBasicMaterial({ color }));
+    const [arc, arcHead] = rotationArc(
+      arcRadius,
+      Math.max(length * 0.014, 0.0035),
+      Math.max(length * 0.048, 0.012),
+      Math.max(length * 0.125, 0.03),
+      new THREE.MeshStandardMaterial({ color, roughness: 0.36, metalness: 0.14, envMapIntensity: 0.5 })
+    );
     arc.name = "moment-rotation-arc";
     arcHead.name = "moment-rotation-head";
 
@@ -390,17 +587,18 @@ function createVector(asset, config, format, state) {
     const group = new THREE.Group(); group.position.copy(start);
     group.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), unitDirection);
     const tipLength = length * 0.25;
+    const mat = new THREE.MeshStandardMaterial({ color, roughness: 0.34, metalness: 0.14, envMapIntensity: 0.5 });
     const shaft = new THREE.Mesh(new THREE.CylinderGeometry(length * 0.018, length * 0.018,
-      length - tipLength, 10), new THREE.MeshBasicMaterial({ color }));
+      length - tipLength, 12), mat);
     shaft.name = 'reaction-force-shaft'; shaft.position.y = (length - tipLength) / 2;
-    const head = new THREE.Mesh(new THREE.ConeGeometry(length * 0.09, tipLength, 16),
-      new THREE.MeshBasicMaterial({ color }));
+    const head = new THREE.Mesh(new THREE.ConeGeometry(length * 0.09, tipLength, 16), mat);
     head.name = 'reaction-force-head'; head.position.y = length - tipLength / 2;
     group.add(shaft, head); group.name = asset.id;
+    group.line = shaft; group.cone = head;
     makeReadableReaction(group, config, 'force');
     return { format, object: group };
   }
-  const arrow = new THREE.ArrowHelper(
+  const arrow = createShadedArrow(
     unitDirection,
     start,
     length,
@@ -461,13 +659,14 @@ function createLineLoadComb(asset, config, format, state) {
     const unitDirection = direction.normalize();
     const headLength = Math.min(length * 0.28, 0.18);
     const headWidth = Math.min(length * 0.14, 0.09);
-    const arrow = new THREE.ArrowHelper(
+    const arrow = createShadedArrow(
       unitDirection,
       start,
       length,
       color,
       headLength,
-      headWidth
+      headWidth,
+      { shaftScale: 0.16 }
     );
     arrow.name = "line-load-arrow";
     combGroup.add(arrow);
@@ -665,10 +864,9 @@ function createMesh(asset, config, payload, format, state) {
     const edgeGeometry = new THREE.BufferGeometry();
     edgeGeometry.setAttribute("position", geometry.getAttribute("position"));
     edgeGeometry.setIndex(cornerEdges);
-    // Twice the member's opacity: a greyed member (32%) is exactly where a
-    // square tube reads as a pipe, so its corners must still show, and dimming
-    // a body still dims them.
-    const corners = new THREE.LineSegments(edgeGeometry, meshEdgeMaterial(asset, meshConfig, Math.min(1, material.opacity * 2)));
+    // Twice the member's opacity on active bodies; softened on ghosted/no-result
+    // structural frames so non-participating steel recedes cleanly behind results.
+    const corners = new THREE.LineSegments(edgeGeometry, memberCornerEdgeMaterial(asset, meshConfig, Math.min(1, material.opacity * 2)));
     corners.userData.memberCorners = true;
     // Shares the mesh's positions, which deformation rewrites; its own bounding
     // sphere stays where it was first drawn and would cull the lines.
@@ -690,13 +888,53 @@ function createMesh(asset, config, payload, format, state) {
   return { format, object: mesh };
 }
 
-export function addReferenceHelpers(scene, bounds, gridVisible = true) {
+function createShadedArrow(unitDirection, origin, length, color, headLength, headWidth, options = {}) {
+  const group = new THREE.Group();
+  group.position.copy(origin);
+  const quat = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), unitDirection);
+  const shaftRadius = THREE.MathUtils.clamp(
+    Math.min(headWidth * (options.shaftScale ?? 0.22), length * 0.015),
+    0.004,
+    0.024
+  );
+  const shaftLength = Math.max(length - headLength, 1e-4);
+  const material = new THREE.MeshStandardMaterial({
+    color,
+    roughness: 0.36,
+    metalness: 0.14,
+    envMapIntensity: 0.5
+  });
+  const shaftGeom = new THREE.CylinderGeometry(shaftRadius, shaftRadius, shaftLength, 10)
+    .translate(0, shaftLength / 2, 0)
+    .applyQuaternion(quat);
+  const shaft = new THREE.Mesh(shaftGeom, material);
+  shaft.name = "arrow-shaft";
+  const headGeom = new THREE.ConeGeometry(Math.max(headWidth * 0.5, shaftRadius * 2.1), headLength, 14)
+    .translate(0, shaftLength + headLength / 2, 0)
+    .applyQuaternion(quat);
+  const head = new THREE.Mesh(headGeom, material);
+  head.name = "arrow-head";
+  // Invisible centreline keeps the arrow effortless to pick within the 6 px
+  // line tolerance even when zoomed far out on a large rack.
+  const pickLine = new THREE.Line(
+    new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), unitDirection.clone().multiplyScalar(length)]),
+    new THREE.LineBasicMaterial({ color, transparent: true, opacity: 0, depthWrite: false })
+  );
+  pickLine.name = "arrow-pick-axis";
+  group.add(shaft, head, pickLine);
+  group.line = shaft;
+  group.cone = head;
+  return group;
+}
+
+export function addReferenceHelpers(scene, bounds, gridVisible = true, backdropId = "light") {
   const size = sizeOfBounds(bounds);
   const span = Math.max(size.x, size.y, size.z, 1);
   const center = centerOfBounds(bounds);
+  const theme = resolveViewportBackdrop(backdropId);
 
-  scene.add(new THREE.HemisphereLight(0xffffff, 0x8b94a3, 2.1));
-  const directional = new THREE.DirectionalLight(0xffffff, 2.4);
+  scene.add(new THREE.HemisphereLight(0xffffff, 0x8b94a3, 2.0));
+  const directional = new THREE.DirectionalLight(0xffffff, 2.3);
   directional.position.set(center.x + span, center.y - span, center.z + span);
   scene.add(directional);
 
@@ -706,11 +944,14 @@ export function addReferenceHelpers(scene, bounds, gridVisible = true) {
   // Toggled from the Ground grid row in the Overlays band. The lights above
   // are not optional - they are how anything is visible at all - so only the
   // grid answers to it. Always built; updateSceneGraphVisibility flips it.
-  const grid = new THREE.GridHelper(span * 1.05, 10, 0xb8c2d0, 0xe1e7ef);
+  const grid = new THREE.GridHelper(span * 1.05, 10, theme.gridCenter, theme.gridMinor);
   grid.name = "reference-grid";
   grid.rotation.x = Math.PI / 2;
   grid.position.set(center.x, center.y, bounds[2] - span * 0.03);
   grid.visible = gridVisible;
+  grid.userData.gridSpan = span * 1.05;
+  grid.userData.gridDivisions = 10;
+  grid.userData.backdropId = theme.id;
   scene.add(grid);
 
   // No axes helper. It drew a second orientation indicator floating at the
@@ -718,6 +959,28 @@ export function addReferenceHelpers(scene, bounds, gridVisible = true) {
   // geometry - and the interactive view gizmo in the corner already says which
   // way X, Y and Z point.
   return grid;
+}
+
+export function applyReferenceGridBackdrop(grid, backdropId = "light") {
+  if (!grid?.geometry?.getAttribute) return;
+  const theme = resolveViewportBackdrop(backdropId);
+  if (grid.userData.backdropId === theme.id) return;
+  grid.userData.backdropId = theme.id;
+  const colorAttr = grid.geometry.getAttribute("color");
+  if (!colorAttr) return;
+  const divisions = grid.userData.gridDivisions ?? 10;
+  const centerIndex = divisions / 2;
+  const cCenter = new THREE.Color(theme.gridCenter);
+  const cMinor = new THREE.Color(theme.gridMinor);
+  let cursor = 0;
+  for (let i = 0; i <= divisions; i += 1) {
+    const col = i === centerIndex ? cCenter : cMinor;
+    // GridHelper emits two perpendicular lines (4 vertices) per division step.
+    for (let v = 0; v < 4 && cursor < colorAttr.count; v += 1, cursor += 1) {
+      colorAttr.setXYZ(cursor, col.r, col.g, col.b);
+    }
+  }
+  colorAttr.needsUpdate = true;
 }
 
 export function setRenderMetadata(object, asset, format) {

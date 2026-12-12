@@ -332,14 +332,18 @@ export function createSupportGlyph(asset, config, format, point, state) {
   return { format, object: glyph };
 }
 
-// 85% opaque: at 50% the dark neutral came out a washed-out grey that read as
-// disabled. Pipe-sized glyphs hide little of the pipe, so they can be solid.
+// Shaded 3D support hardware so cones, anchor blocks, coils and ground plates
+// read with real volume rather than flat unlit silhouettes, while keeping
+// semi-transparency so the pipe node stays readable inside the glyph.
 function supportMaterial(color, { part = null, transparent = true, opacity = 0.85, wireframe = false } = {}) {
-  return new THREE.MeshBasicMaterial({
+  return new THREE.MeshStandardMaterial({
     color,
     depthTest: true,
     depthWrite: false,
+    envMapIntensity: 0.5,
+    metalness: 0.16,
     opacity,
+    roughness: 0.42,
     transparent,
     wireframe,
     // applySupportStage recolours by this when the stage moves without a rebuild.
@@ -434,10 +438,33 @@ export function addContactMarkers(root, state) {
     for (const [quantity, vector, color] of [["normal", contact.normal.map((v) => v * contact.normal_force), 0x2563eb], ["tangential", contact.tangential_force, 0x0f766e]]) {
       const direction = new THREE.Vector3(...vector); const force = direction.length();
       if (state.contactArrows?.[quantity] === false || !(force > 0) || !(maxima[quantity] > 0)) continue;
-      const arrow = new THREE.ArrowHelper(direction.normalize(), new THREE.Vector3(), size * 8 * force / maxima[quantity], color);
+      // Capped length with a shaded 3D shaft + cone so normal/tangential forces
+      // remain legible without 1px WebGL hairlines or arrows shooting off-frame.
+      const arrowLength = size * (0.7 + 4.8 * (force / maxima[quantity]));
+      const arrow = createContactForceArrow(direction.normalize(), arrowLength, color, size);
       arrow.userData.contactForce = quantity; group.add(arrow);
     }
     group.traverse((child) => { child.userData.objectIds = [objectId]; child.userData.primaryObjectId = objectId; child.userData.pickPriority = PICK_PRIORITY_ANNOTATION; child.renderOrder = 30; });
     root.add(group);
   }
+}
+
+function createContactForceArrow(unitDirection, length, color, refSize) {
+  const group = new THREE.Group();
+  const body = new THREE.Group();
+  body.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), unitDirection);
+  const headLength = Math.min(length * 0.28, refSize * 1.15);
+  const headRadius = Math.min(headLength * 0.36, refSize * 0.34);
+  const shaftRadius = Math.max(headRadius * 0.28, refSize * 0.075);
+  const shaftLength = Math.max(length - headLength, 1e-4);
+  const mat = new THREE.MeshStandardMaterial({ color, roughness: 0.38, metalness: 0.14, envMapIntensity: 0.5 });
+  const shaft = new THREE.Mesh(new THREE.CylinderGeometry(shaftRadius, shaftRadius, shaftLength, 10), mat);
+  shaft.position.y = shaftLength / 2;
+  const head = new THREE.Mesh(new THREE.ConeGeometry(headRadius, headLength, 14), mat);
+  head.position.y = shaftLength + headLength / 2;
+  body.add(shaft, head);
+  group.add(body);
+  group.line = shaft;
+  group.cone = head;
+  return group;
 }

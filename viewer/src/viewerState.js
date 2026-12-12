@@ -80,6 +80,14 @@ export function reduceViewerState(state, action) {
     // renderer hides the sprites it already built, so no graph rebuild.
     case "setValueLabelsVisible":
       return { ...state, valueLabelsVisible: Boolean(action.visible) };
+    case "setViewportBackdrop":
+      return { ...state, viewportBackdrop: ["light", "slate", "dark"].includes(action.backdrop) ? action.backdrop : "light" };
+    case "setCameraProjection":
+      return { ...state, cameraProjection: action.projection === "perspective" ? "perspective" : "ortho" };
+    case "setContinuousPipeContours":
+      return { ...state, continuousPipeContours: Boolean(action.enabled) };
+    case "setMaxMinCalloutsVisible":
+      return { ...state, maxMinCalloutsVisible: Boolean(action.visible) };
     case "setInterfaceMappingsVisible":
       return withVisibility({ ...state, interfaceMappingsVisible: Boolean(action.visible) });
     case "hideSelected":
@@ -266,6 +274,10 @@ export function preserveViewerStateForReload(previousState, nextState, { reviewD
     bodyOpacity: previousState.bodyOpacity ?? nextState.bodyOpacity,
     referenceGridVisible: previousState.referenceGridVisible ?? nextState.referenceGridVisible,
     valueLabelsVisible: previousState.valueLabelsVisible ?? nextState.valueLabelsVisible,
+    viewportBackdrop: previousState.viewportBackdrop ?? nextState.viewportBackdrop ?? "light",
+    cameraProjection: previousState.cameraProjection ?? nextState.cameraProjection ?? "ortho",
+    continuousPipeContours: previousState.continuousPipeContours ?? nextState.continuousPipeContours ?? true,
+    maxMinCalloutsVisible: previousState.maxMinCalloutsVisible ?? nextState.maxMinCalloutsVisible ?? false,
     unitSystem: previousState.unitSystem ?? nextState.unitSystem,
     modelColorBy: reviewDefaultColor ? nextState.modelColorBy : previousState.modelColorBy ?? nextState.modelColorBy ?? "default",
     // Which channel tints the scene is the reader's choice, so a reload keeps it.

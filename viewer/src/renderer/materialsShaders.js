@@ -37,11 +37,44 @@ const GMSH_CAROUSEL = [0xff7800, 0x00ff84, 0xffa000, 0x00ffc0, 0xffc800, 0x00d8f
 
 export const GMSH_COLORED_SOURCES = new Set(["tuba.analysis_mesh.node", "tuba.analysis_mesh.element"]);
 
-// Diagonal stripes in screen space over a body the active field has no value
-// for. Every colour the scale can produce is a flat shade, so a pattern cannot
-// be read as one - the scale's grey middle and a grey "nothing here" could.
-// Screen space needs no UVs, so tubes, profiles and imported meshes all get it.
-const NO_RESULT_HATCH = Object.freeze({ period: 9, width: 2, color: [0.39, 0.45, 0.55], alpha: 0.7 });
+// Subtle architectural diagonal hatch in screen space over a body the active
+// field has no value for. Kept light and widely spaced so structural frames
+// recede behind stressed pipes instead of competing with moiré.
+const NO_RESULT_HATCH = Object.freeze({ period: 14, width: 1.5, color: [0.56, 0.63, 0.72], alpha: 0.28 });
+
+// Curated engineering viewport backdrops. "light" is the print-ready default;
+// "slate" gives high contrast to BOTH ends of cividis (dark navy and bright
+// yellow); "dark" matches the graphite shell for prolonged CAD review.
+export const VIEWPORT_BACKDROPS = Object.freeze({
+  light: Object.freeze({
+    id: "light",
+    label: "Light",
+    background: 0xf8fafc,
+    gridCenter: 0xb8c2d0,
+    gridMinor: 0xe1e7ef,
+    outlineStrength: 2
+  }),
+  slate: Object.freeze({
+    id: "slate",
+    label: "Slate",
+    background: 0xdce3ec,
+    gridCenter: 0x9aa8ba,
+    gridMinor: 0xc5d0de,
+    outlineStrength: 2.2
+  }),
+  dark: Object.freeze({
+    id: "dark",
+    label: "Dark",
+    background: 0x131a21,
+    gridCenter: 0x324252,
+    gridMinor: 0x202b36,
+    outlineStrength: 2.6
+  })
+});
+
+export function resolveViewportBackdrop(backdropId) {
+  return VIEWPORT_BACKDROPS[backdropId] ?? VIEWPORT_BACKDROPS.light;
+}
 
 export function prepareAssetRenderConfig(asset, payload = {}, state = {}) {
   const config = {
@@ -145,17 +178,19 @@ function subpointDisplayConfig(asset, config, state) {
 export function materialForAsset(asset, config, options = {}) {
   const opacity = opacityForConfig(config, options.transparent ? 0.48 : 1);
   const transparent = opacity < 1;
+  const isReference = Boolean(config.reference_geometry);
   const material = new THREE.MeshStandardMaterial({
     color: colorForAsset(asset, config),
     depthWrite: !transparent,
-    metalness: 0.05,
+    envMapIntensity: isReference ? 0.28 : 0.62,
+    metalness: isReference ? 0.04 : 0.14,
     opacity,
-    roughness: 0.68,
+    roughness: isReference ? 0.72 : 0.46,
     transparent,
     // Reference geometry yields the depth test to anything coincident with it,
     // so where the deformed body has barely moved the coloured surface wins
     // cleanly and the grey shows only where the shape has moved away.
-    ...(config.reference_geometry ? { polygonOffset: true, polygonOffsetFactor: 2, polygonOffsetUnits: 4 } : {})
+    ...(isReference ? { polygonOffset: true, polygonOffsetFactor: 2, polygonOffsetUnits: 4 } : {})
   });
   if (config.no_result) hatchNoResult(material);
   return material;
@@ -167,6 +202,19 @@ export function meshEdgeMaterial(asset, config, opacity = opacityForConfig(confi
     depthWrite: false,
     opacity,
     transparent: opacity < 1
+  });
+}
+
+// Softer crease lines for ghosted / non-result structural profiles so frame
+// members stay legible without forming a dark wireframe cage over stressed runs.
+export function memberCornerEdgeMaterial(asset, config, opacity = opacityForConfig(config, 1)) {
+  const quiet = Boolean(config.reference_geometry || config.no_result);
+  const effectiveOpacity = quiet ? Math.min(0.45, opacity * 0.75) : opacity;
+  return new THREE.LineBasicMaterial({
+    color: quiet ? 0x64748b : 0x1f2937,
+    depthWrite: false,
+    opacity: effectiveOpacity,
+    transparent: effectiveOpacity < 1
   });
 }
 

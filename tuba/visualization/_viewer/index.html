@@ -33,8 +33,8 @@
         "url": "https://jgwagenfeld.github.io/Tuba_v4/"
       }
     </script>
-    <script type="module" crossorigin src="./assets/index-BJU6PicI.js"></script>
-    <link rel="stylesheet" crossorigin href="./assets/index-0CkfJHkp.css">
+    <script type="module" crossorigin src="./assets/index-DCQPZWYs.js"></script>
+    <link rel="stylesheet" crossorigin href="./assets/index-S9IqH28v.css">
   </head>
   <body>
     <!-- The landing gallery. Rendered instead of the review shell when no
@@ -153,6 +153,7 @@
               <div class="code-mark code-mark-reveal" data-code-mark="reveal" hidden></div>
               <div class="code-mark" data-code-mark="selection" hidden></div>
               <div class="code-mark code-mark-error" data-code-mark="error" hidden></div>
+              <pre class="code-highlight" data-code-highlight aria-hidden="true"></pre>
               <textarea
                 data-code-text
                 wrap="off"
@@ -177,6 +178,10 @@
         <aside id="review-controls" class="cockpit-rail" data-task-rail hidden>
           <div class="display-strip" data-display-strip>
             <div class="rail-pane" data-bodies-pane>
+              <details class="review-section candidate-decision-section" data-candidates-section open hidden>
+                <summary>Design candidates</summary>
+                <div data-candidates-panel></div>
+              </details>
               <details class="review-section search-replay-section" data-search-section open hidden>
                 <summary>Search history</summary>
                 <div data-search-replay></div>
@@ -269,6 +274,7 @@
               <button type="button" role="menuitem" data-selection-action="isolateSelection">Isolate selection</button>
               <button type="button" role="menuitem" data-selection-action="hideSelected">Hide selection</button>
               <button type="button" role="menuitem" data-selection-action="cut">Cut view around selection</button>
+              <button type="button" role="menuitem" data-selection-action="pinCallout">Pin callout</button>
               <button type="button" role="menuitem" data-selection-action="restoreVisibility">Restore view</button>
               <button type="button" role="menuitem" data-selection-action="find">Find component</button>
             </div>
@@ -281,6 +287,9 @@
             width="1280"
             height="800"
           ></canvas>
+          <div class="viewport-callouts" data-viewport-callouts></div>
+          <div class="candidate-compare-strip" data-candidate-compare-strip hidden></div>
+          <div class="viewport-probe" data-viewport-probe hidden aria-hidden="true"></div>
           <div class="camera-controls" role="group" aria-label="Standard camera views" data-camera-controls></div>
           <button class="reset-view" type="button" data-reset-view aria-label="Reset 3D view">Reset view</button>
           <div class="viewport-legend" data-viewport-legend></div>

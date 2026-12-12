@@ -1,14 +1,14 @@
 import { getBodies, withDefaultBodyOpacity } from "../bodies.js";
 import { browserSceneBundle, runBrowserModel } from "../browserPreview.js";
 import { deriveBundleSource } from "../bundleSource.js";
+import { highlightComm, highlightPython } from "../codeHighlight.js";
 import {
   lineAtOffset,
   lineCount,
   lineStartOffset,
   replaceScriptLine,
-  runLengthLiteral,
   scriptLine,
-  withRunLength
+  scriptParamEditors
 } from "../codeLink.js";
 import { download } from "../exchange.js";
 import { bundleKey } from "../gallery.js";
@@ -56,6 +56,8 @@ export function createStudioCodeController(ctx) {
   let browserProgress = "";
   let profileSourceCode = null;
   let profileSourceGeneration = 0;
+  let softWrap = false;
+  let cursorHighlightObjectId = null;
   // A Code_Aster solve runs for minutes and the server emits solve_started and
   // solve_finished with nothing in between, so the header said the same three
   // words for the whole run: a solve in progress and a hung solve were the same
@@ -181,6 +183,10 @@ export function createStudioCodeController(ctx) {
       }
       return;
     }
+    if (message.type === "candidates_updated") {
+      ctx.onCandidatesUpdated?.();
+      return;
+    }
     if (message.type === "mesh_status") {
       await meshClient.refresh();
       if (studio.available) await refreshStudioProject();
@@ -267,6 +273,7 @@ export function createStudioCodeController(ctx) {
       }
     }
     studio.hasReview = Boolean(info.has_review);
+    studio.hasCandidates = Boolean(info.has_candidates);
     studio.reviewStale = Boolean(info.review_stale);
     studio.solving = Boolean(info.solving);
     studio.preparing = Boolean(info.preparing_review);
@@ -278,6 +285,7 @@ export function createStudioCodeController(ctx) {
     if (!info?.ok) return;
     studio.project = info;
     studio.hasReview = Boolean(info.has_review);
+    studio.hasCandidates = Boolean(info.has_candidates);
     studio.reviewStale = Boolean(info.review_stale);
     studio.processRunning = info.process?.status === "running";
     const currentState = ctx.getState();
@@ -309,6 +317,7 @@ export function createStudioCodeController(ctx) {
     // Issues otherwise - so nothing here claims a task. This decides which stage
     // opens, not what the rail opens on.
     render();
+    ctx.onCandidatesUpdated?.();
   }
 
   function sameHostPreviewSocketUrl() {
@@ -342,6 +351,7 @@ export function createStudioCodeController(ctx) {
     if (draft) {
       dom.codeText.value = draft.code;
       renderGutter();
+      renderCodeHighlight();
     }
     renderCodeFoot();
   }
@@ -548,11 +558,17 @@ export function createStudioCodeController(ctx) {
     if (request !== studio.commRequest || tab !== studio.codeTab) return;
     const { scrollTop } = dom.commText;
     dom.commText.dataset.state = result.ok ? "ready" : "error";
-    dom.commText.textContent = result.ok
-      ? result.code
-      : studio.available
+    if (result.ok) {
+      if ("innerHTML" in dom.commText) {
+        dom.commText.innerHTML = highlightComm(result.code);
+      } else {
+        dom.commText.textContent = result.code;
+      }
+    } else {
+      dom.commText.textContent = studio.available
         ? `${tab}.comm could not be generated.\n\n${result.error ?? ""}`
         : `${tab}.comm is not part of this review.\n\n${result.error ?? ""}`;
+    }
     dom.commText.scrollTop = scrollTop;
   }
 
@@ -609,7 +625,7 @@ export function createStudioCodeController(ctx) {
       if (dom.solveGuidance && guidance) button.setAttribute("aria-describedby", "solve-guidance");
       else button.removeAttribute("aria-describedby");
     }
-    dom.reviewEmpty.hidden = !(project && ctx.currentStage() === "review" && !studio.hasReview);
+    dom.reviewEmpty.hidden = !(project && ctx.currentStage() === "review" && !studio.hasReview && !studio.hasCandidates);
     dom.reviewEmptyText.textContent = studio.preparing
       ? "Importing the review…"
       : studio.solving
@@ -767,6 +783,7 @@ export function createStudioCodeController(ctx) {
     studio.ranCode = dom.codeText.value;
     studio.revealLine = null;
     renderGutter();
+    renderCodeHighlight();
     renderCodeFoot();
   }
 
@@ -959,8 +976,67 @@ export function createStudioCodeController(ctx) {
     dom.codeGutter.textContent = Array.from({ length: count }, (_, index) => index + 1).join("\n");
   }
 
+  function renderCodeHighlight() {
+    if (!dom.codeHighlight || !dom.codeText) return;
+    dom.codeHighlight.innerHTML = highlightPython(dom.codeText.value);
+    dom.codeHighlight.scrollTop = dom.codeText.scrollTop;
+    dom.codeHighlight.scrollLeft = dom.codeText.scrollLeft;
+    dom.codeText.parentElement?.classList?.add("has-highlight");
+  }
+
+  function applySoftWrap() {
+    if (!dom.codeText) return;
+    dom.codeText.wrap = softWrap ? "soft" : "off";
+    const editor = dom.codeText.parentElement?.parentElement;
+    if (editor?.dataset) editor.dataset.wrap = String(softWrap);
+    renderCodeHighlight();
+    renderCodeMarks();
+  }
+
+  function objectAtScriptLine(line) {
+    if (!ctx.isBuildMode?.() || studio.codeTab !== null || scriptLinesMoved()) return null;
+    const objects = ctx.getState?.()?.objects;
+    if (!Array.isArray(objects)) return null;
+    return objects.find((candidate) => Number(candidate?.metadata?.source_line) === line)
+      ?? objects.find((candidate) => Number(candidate?.metadata?.source_call_line) === line)
+      ?? null;
+  }
+
+  function syncCursorHighlight() {
+    if (!dom.codeText || !ctx.highlightCursorObject) return;
+    const line = lineAtOffset(dom.codeText.value, dom.codeText.selectionStart ?? 0);
+    const linked = objectAtScriptLine(line);
+    const nextId = linked?.id ?? null;
+    if (nextId !== cursorHighlightObjectId) {
+      cursorHighlightObjectId = nextId;
+      ctx.highlightCursorObject(nextId);
+    }
+  }
+
+  function makeWrapButton(doc) {
+    const button = doc.createElement("button");
+    button.type = "button";
+    button.className = "code-wrap-toggle";
+    button.textContent = "Wrap";
+    button.title = softWrap ? "Disable soft line wrap (restores line numbers)" : "Wrap long lines inside the editor";
+    button.setAttribute("aria-pressed", String(softWrap));
+    button.addEventListener("click", () => {
+      softWrap = !softWrap;
+      applySoftWrap();
+      renderCodeFoot();
+    });
+    return button;
+  }
+
   function renderCodeFoot() {
     const doc = getDocument();
+    const text = dom.codeText;
+    const currentLine = lineAtOffset(text.value, text.selectionStart ?? 0);
+    const linkedObj = dom.codeHighlight ? objectAtScriptLine(currentLine) : null;
+    const posLabel = linkedObj
+      ? `Ln ${currentLine} · ${linkedObj.name || linkedObj.entity_ref || linkedObj.id}`
+      : `Ln ${currentLine}`;
+
     if (!studio.available) {
       const note = doc.createElement("span");
       note.textContent = studio.codeTab === null
@@ -969,7 +1045,17 @@ export function createStudioCodeController(ctx) {
       note.title = studio.codeTab === null
         ? "Update geometry runs Python in your browser. Review uses published Code_Aster results. Save edits with Tools & files → Files & export → Download model.py."
         : "This published .comm is not regenerated from your draft model.py.";
-      dom.codeFoot.replaceChildren(note);
+      if (studio.codeTab === null && dom.codeHighlight) {
+        const right = doc.createElement("span");
+        right.className = "code-foot-right";
+        const pos = doc.createElement("span");
+        pos.className = linkedObj ? "code-foot-link" : "";
+        pos.textContent = posLabel;
+        right.append(pos, makeWrapButton(doc));
+        dom.codeFoot.replaceChildren(note, right);
+      } else {
+        dom.codeFoot.replaceChildren(note);
+      }
       return;
     }
     if (studio.codeTab !== null) {
@@ -978,7 +1064,6 @@ export function createStudioCodeController(ctx) {
       dom.codeFoot.replaceChildren(note);
       return;
     }
-    const text = dom.codeText;
     const saved = doc.createElement("span");
     const savedOnDisk = editorSource(text.value) === editorSource(studio.diskCode);
     saved.textContent = savedOnDisk
@@ -988,8 +1073,17 @@ export function createStudioCodeController(ctx) {
       ? "The editor text is saved to model.py. Geometry updates after Python executes successfully."
       : "Update geometry saves model.py and executes your Python script.";
     const position = doc.createElement("span");
-    position.textContent = `Ln ${lineAtOffset(text.value, text.selectionStart ?? 0)}`;
-    const foot = [saved, position];
+    position.textContent = posLabel;
+    if (linkedObj) position.className = "code-foot-link";
+    const foot = [saved];
+    if (dom.codeHighlight) {
+      const right = doc.createElement("span");
+      right.className = "code-foot-right";
+      right.append(position, makeWrapButton(doc));
+      foot.push(right);
+    } else {
+      foot.push(position);
+    }
     if (studio.available && (studio.project?.load_cases ?? []).length === 0) {
       // Model-only project: a single model.py tab with no .comm beside it. Say why,
       // instead of leaving the missing tabs unexplained.
@@ -1027,8 +1121,8 @@ export function createStudioCodeController(ctx) {
   }
 
   function placeCodeMark(mark, line) {
-    mark.hidden = !line;
-    if (!line) return;
+    mark.hidden = !line || softWrap;
+    if (!line || softWrap) return;
     const style = getComputedStyle(dom.codeText);
     const top = parseFloat(style.paddingTop) + (line - 1) * parseFloat(style.lineHeight) - dom.codeText.scrollTop;
     mark.style.transform = `translateY(${top}px)`;
@@ -1042,6 +1136,10 @@ export function createStudioCodeController(ctx) {
       text.scrollTop = Math.max(0, top - text.clientHeight / 3);
     }
     dom.codeGutter.scrollTop = text.scrollTop;
+    if (dom.codeHighlight) {
+      dom.codeHighlight.scrollTop = text.scrollTop;
+      dom.codeHighlight.scrollLeft = text.scrollLeft;
+    }
     if (focus) {
       const offset = lineStartOffset(text.value, line) + /^\s*/.exec(scriptLine(text.value, line))[0].length;
       text.focus({ preventScroll: true });
@@ -1081,43 +1179,46 @@ export function createStudioCodeController(ctx) {
 
     if (!studio.available && !sourceView.available) return section;
 
-    const length = runLengthLiteral(source);
-    if (length === null) return section;
-    const row = doc.createElement("label");
-    row.className = "script-link-param";
-    const name = doc.createElement("span");
-    name.textContent = "Length";
-    const input = doc.createElement("input");
-    input.type = "number";
-    input.step = "any";
-    input.value = String(length);
-    input.dataset.focusKey = "script-link-length";
-    const unit = doc.createElement("span");
-    unit.className = "script-link-unit";
-    unit.textContent = "m";
-    input.addEventListener("change", () => {
-      const next = Number(input.value);
-      if (input.value === "" || !Number.isFinite(next) || next === length) {
-        input.value = String(length);
-        return;
-      }
-      // The inspector was drawn against these line numbers; typing in the
-      // editor since may have moved them.
-      if (scriptLinesMoved() || scriptLine(dom.codeText.value, line) !== source) {
-        render();
-        return;
-      }
-      dom.codeText.value = replaceScriptLine(dom.codeText.value, line, withRunLength(source, next));
-      dom.codeText.dispatchEvent(new Event("input", { bubbles: true }));
-      void runScript();
-    });
-    row.append(name, input, unit);
+    const editors = scriptParamEditors(source);
+    if (editors.length === 0) return section;
+    for (const editor of editors) {
+      const row = doc.createElement("label");
+      row.className = "script-link-param";
+      const name = doc.createElement("span");
+      name.textContent = editor.label;
+      const input = doc.createElement("input");
+      input.type = "number";
+      input.step = "any";
+      input.value = String(editor.value);
+      input.dataset.focusKey = editor.focusKey;
+      const unit = doc.createElement("span");
+      unit.className = "script-link-unit";
+      unit.textContent = editor.unit;
+      input.addEventListener("change", () => {
+        const next = Number(input.value);
+        if (input.value === "" || !Number.isFinite(next) || next === editor.value) {
+          input.value = String(editor.value);
+          return;
+        }
+        // The inspector was drawn against these line numbers; typing in the
+        // editor since may have moved them.
+        if (scriptLinesMoved() || scriptLine(dom.codeText.value, line) !== source) {
+          render();
+          return;
+        }
+        dom.codeText.value = replaceScriptLine(dom.codeText.value, line, editor.apply(next));
+        dom.codeText.dispatchEvent(new Event("input", { bubbles: true }));
+        void runScript();
+      });
+      row.append(name, input, unit);
+      section.append(row);
+    }
     const note = doc.createElement("p");
     note.className = "script-link-note";
     note.textContent = studio.available
       ? "Changing it rewrites this line and runs model.py."
       : "Changing it runs a geometry preview in your browser. Engineering results require a new Code_Aster solve.";
-    section.append(row, note);
+    section.append(note);
     return section;
   }
 
@@ -1233,6 +1334,7 @@ export function createStudioCodeController(ctx) {
           text.dispatchEvent(new Event("input", { bubbles: true }));
         }
         renderGutter();
+        renderCodeHighlight();
         renderCodeFoot();
       }
     });
@@ -1292,25 +1394,49 @@ export function createStudioCodeController(ctx) {
         renderCaseInputs();
       }
       renderGutter();
+      renderCodeHighlight();
       renderCodeFoot();
       renderSolveControls();
       // Redraw the inspector when its script links stop (or start again) matching the lines.
       if (scriptLinesMoved() !== studio.linesMoved) render();
       renderScriptSelection();
+      syncCursorHighlight();
     });
 
     dom.codeText.addEventListener("scroll", () => {
       dom.codeGutter.scrollTop = dom.codeText.scrollTop;
+      if (dom.codeHighlight) {
+        dom.codeHighlight.scrollTop = dom.codeText.scrollTop;
+        dom.codeHighlight.scrollLeft = dom.codeText.scrollLeft;
+      }
       renderCodeMarks();
     });
 
     for (const type of ["click", "keyup"]) {
-      dom.codeText.addEventListener(type, renderCodeFoot);
+      dom.codeText.addEventListener(type, () => {
+        renderCodeFoot();
+        syncCursorHighlight();
+      });
     }
 
     dom.codeText.addEventListener("focus", () => {
       studio.tabLeavesEditor = false;
+      syncCursorHighlight();
     });
+
+    dom.codeText.addEventListener("blur", () => {
+      if (cursorHighlightObjectId !== null) {
+        cursorHighlightObjectId = null;
+        ctx.highlightCursorObject?.(null);
+      }
+    });
+
+    function replaceEditorSpan(replacement, start, end, selectionMode = "end") {
+      dom.codeText.setSelectionRange(start, end);
+      if (selectionMode === "end" && doc.execCommand?.("insertText", false, replacement)) return;
+      dom.codeText.setRangeText(replacement, start, end, selectionMode);
+      dom.codeText.dispatchEvent(new Event("input", { bubbles: true }));
+    }
 
     dom.codeText.addEventListener("keydown", (event) => {
       const modifier = event.ctrlKey || event.metaKey;
@@ -1330,13 +1456,48 @@ export function createStudioCodeController(ctx) {
         dom.codeMeshToggle?.click();
         return;
       }
+      if (dom.codeText.readOnly) return;
+      if (event.key === "Enter" && !modifier && !event.altKey && !event.shiftKey) {
+        const start = dom.codeText.selectionStart ?? 0;
+        const end = dom.codeText.selectionEnd ?? start;
+        const val = dom.codeText.value;
+        const lineStart = val.lastIndexOf("\n", start - 1) + 1;
+        const beforeCursor = val.slice(lineStart, start);
+        const indent = /^[ \t]*/.exec(beforeCursor)?.[0] ?? "";
+        const codePart = beforeCursor.replace(/#.*$/, "").trimEnd();
+        const extra = codePart.endsWith(":") ? "    " : "";
+        event.preventDefault();
+        replaceEditorSpan(`\n${indent}${extra}`, start, end);
+        return;
+      }
+      if (event.key === "Tab" && event.shiftKey && !modifier && !event.altKey && !studio.tabLeavesEditor) {
+        event.preventDefault();
+        const val = dom.codeText.value;
+        const start = dom.codeText.selectionStart ?? 0;
+        const end = dom.codeText.selectionEnd ?? start;
+        const blockStart = val.lastIndexOf("\n", start - 1) + 1;
+        const lineEndIdx = val.indexOf("\n", end);
+        const blockEnd = lineEndIdx === -1 ? val.length : lineEndIdx;
+        const block = val.slice(blockStart, blockEnd);
+        const lines = block.split("\n");
+        let firstRemoved = 0;
+        let totalRemoved = 0;
+        const nextLines = lines.map((ln, idx) => {
+          const m = /^(?: {1,4}|\t)/.exec(ln);
+          const removed = m ? m[0].length : 0;
+          if (idx === 0) firstRemoved = removed;
+          totalRemoved += removed;
+          return ln.slice(removed);
+        });
+        if (totalRemoved === 0) return;
+        replaceEditorSpan(nextLines.join("\n"), blockStart, blockEnd, "preserve");
+        dom.codeText.setSelectionRange(Math.max(blockStart, start - firstRemoved), Math.max(blockStart, end - totalRemoved));
+        return;
+      }
       if (event.key !== "Tab" || event.shiftKey || modifier || event.altKey || studio.tabLeavesEditor) return;
       event.preventDefault();
       // insertText keeps the browser's undo history; setRangeText is the fallback.
-      if (!doc.execCommand("insertText", false, "    ")) {
-        dom.codeText.setRangeText("    ", dom.codeText.selectionStart, dom.codeText.selectionEnd, "end");
-        dom.codeText.dispatchEvent(new Event("input", { bubbles: true }));
-      }
+      replaceEditorSpan("    ", dom.codeText.selectionStart, dom.codeText.selectionEnd);
     });
   }
 

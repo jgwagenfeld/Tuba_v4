@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { ViewHelper } from "three/examples/jsm/helpers/ViewHelper.js";
+import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { EffectComposer } from "three/examples/jsm/postprocessing/EffectComposer.js";
 import { RenderPass } from "three/examples/jsm/postprocessing/RenderPass.js";
 import { OutlinePass } from "three/examples/jsm/postprocessing/OutlinePass.js";
@@ -10,6 +11,7 @@ import { validateSceneBudget, validateSceneCounts } from "./sceneBudget.js";
 import { relatedSelectionIds, selectionKey } from "./reviewSelection.js";
 import { getVisualDeformationDisplayScale } from "./resultReview.js";
 import { TransparencyRenderer } from "./transparencyRenderer.js";
+import { updateCandidateGhostGroup } from "./renderer/candidateDiffOverlay.js";
 
 import {
   HOVER_HIGHLIGHT,
@@ -27,12 +29,14 @@ import {
 import {
   createCameraFitController,
   createEngineeringCamera,
+  createPerspectiveEngineeringCamera,
   fitCameraToBounds,
   getViewportInsets,
   orbitCameraBy,
   renderedSceneBounds,
   resizeCameraViewport,
   setCameraToStandardView,
+  syncCameraProjection,
   upVectorForView,
   updateCameraDepthRange,
   updateSceneGraphBounds,
@@ -40,6 +44,7 @@ import {
 } from "./renderer/camera.js";
 import {
   applyVisualDeformationScale,
+  canLive3DMorph,
   canSetDeformationPreview,
   createDeformationOverlay,
   createVisualDeformationPreview,
@@ -71,19 +76,35 @@ import {
 } from "./renderer/pickingHighlight.js";
 import {
   applyValueLabelVisibility,
+  createHudOverlay,
+  declutterValueLabels,
+  drawHudLeaderLines,
   scaleValueLabels
 } from "./renderer/valueLabels.js";
-import { prepareAssetRenderConfig } from "./renderer/materialsShaders.js";
+import {
+  VIEWPORT_BACKDROPS,
+  prepareAssetRenderConfig,
+  resolveViewportBackdrop
+} from "./renderer/materialsShaders.js";
 import { addContactMarkers, applySupportStage } from "./renderer/supportGlyphBuilder.js";
 import {
   addReferenceHelpers,
+  applyReferenceGridBackdrop,
   createRenderableForAsset,
   setRenderMetadata
 } from "./renderer/geometryBuilders.js";
+import {
+  buildHoverProbe,
+  computeMaxMinCallouts,
+  formatMeasurementSummary,
+  updateMeasurementSceneGroup,
+  updateStationMarkerGroup
+} from "./renderer/viewportOverlays.js";
 
 export {
   STANDARD_VIEW_DIRECTIONS,
   SUPPORTED_RENDER_FORMATS,
+  VIEWPORT_BACKDROPS,
   WEBGL2_UNAVAILABLE,
   applyFocusSelection,
   applyHoverHighlight,
@@ -92,12 +113,17 @@ export {
   applySupportStage,
   applyValueLabelVisibility,
   applyVisualDeformationScale,
+  buildHoverProbe,
+  canLive3DMorph,
   canSetDeformationPreview,
+  computeMaxMinCallouts,
   createCameraFitController,
   createSceneGraphCache,
+  declutterValueLabels,
   disposeThreeObject,
   disposeThreeSceneGraph,
   fitCameraToBounds,
+  formatMeasurementSummary,
   getViewportInsets,
   orbitCameraBy,
   pickRenderedObject,
@@ -133,8 +159,9 @@ export function createThreeSceneGraph(sceneState, options = {}) {
     isAssetVisible(asset, visibleIds) &&
     assetMatchesActiveGeometryState(asset, payloadsByAssetId.get(asset.id) ?? {}, state.activeGeometryStateId));
   validateSceneBudget(state, renderAssets);
+  const theme = resolveViewportBackdrop(state.viewportBackdrop ?? options.viewportBackdrop);
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color(options.backgroundColor ?? 0xf8fafc);
+  scene.background = new THREE.Color(options.backgroundColor ?? theme.background);
 
   const root = new THREE.Group();
   root.name = "TubaSceneRoot";
@@ -231,7 +258,7 @@ export function createThreeSceneGraph(sceneState, options = {}) {
   const renderableObjects = [...root.children];
   const deformationPreview = createVisualDeformationPreview(root);
   if (deformationPreview) root.add(deformationPreview);
-  const referenceGrid = addReferenceHelpers(scene, bounds, state.referenceGridVisible !== false);
+  const referenceGrid = addReferenceHelpers(scene, bounds, state.referenceGridVisible !== false, theme.id);
 
   return {
     bounds,
@@ -267,13 +294,29 @@ export function createThreeCanvasRenderer(canvas, options = {}) {
     context,
     preserveDrawingBuffer: true
   });
-  renderer.setClearColor(options.backgroundColor ?? 0xf8fafc, 1);
+  const initialTheme = resolveViewportBackdrop(options.viewportBackdrop);
+  renderer.setClearColor(options.backgroundColor ?? initialTheme.background, 1);
   renderer.setPixelRatio(Math.min(globalThis.devicePixelRatio ?? 1, 2));
   renderer.localClippingEnabled = true;
+  // Subtle procedural studio IBL gives pipes, bends, and support hardware crisp
+  // metallic specular form without adding scene lights or external HDR assets.
+  let studioEnvironmentTarget = null;
+  try {
+    const pmrem = new THREE.PMREMGenerator(renderer);
+    studioEnvironmentTarget = pmrem.fromScene(new RoomEnvironment(), 0.04);
+    pmrem.dispose();
+  } catch {
+    studioEnvironmentTarget = null;
+  }
   const transparencyRenderer = new TransparencyRenderer(renderer);
   const deformationOverlay = createDeformationOverlay(canvas);
+  const hudOverlay = createHudOverlay(canvas);
 
-  const camera = createEngineeringCamera(1);
+  const orthoCamera = createEngineeringCamera(1);
+  const perspCamera = createPerspectiveEngineeringCamera(1);
+  let camera = orthoCamera;
+  let currentProjection = "ortho";
+  let currentBackdropId = initialTheme.id;
 
   const controls = new OrbitControls(camera, canvas);
   controls.enableDamping = false;
@@ -281,15 +324,19 @@ export function createThreeCanvasRenderer(canvas, options = {}) {
   // Orientation gizmo. ViewHelper draws itself into a corner viewport on top of the
   // scene, so the main pass must not auto-clear underneath it.
   renderer.autoClear = false;
-  const viewHelper = new ViewHelper(camera, canvas);
+  let viewHelper = new ViewHelper(camera, canvas);
   viewHelper.setLabels("X", "Y", "Z");
 
   let currentGraph = null;
   let currentState = null;
+  let currentMeasurementPoints = [];
+  let currentStationPoint = null;
+  let currentCandidateGhost = null;
   let highlightComposer = null;
   let highlightRenderPass = null;
   const outlinePasses = [];
   let deformationInteractionActive = false;
+  let deformationLive3DActive = false;
   let redrawFrameId = null;
   const cameraDirection = new THREE.Vector3();
   // Rendering is on-demand, so nothing re-reads the canvas box between state
@@ -313,6 +360,42 @@ export function createThreeCanvasRenderer(canvas, options = {}) {
     highlightComposer?.setSize(width, height);
     return true;
   };
+  const applyBackdropToGraph = (graph, backdropId) => {
+    const theme = resolveViewportBackdrop(backdropId);
+    currentBackdropId = theme.id;
+    const bgHex = options.backgroundColor ?? theme.background;
+    renderer.setClearColor(bgHex, 1);
+    if (graph?.scene) {
+      if (!graph.scene.background) graph.scene.background = new THREE.Color(bgHex);
+      else graph.scene.background.setHex(bgHex);
+      if (studioEnvironmentTarget?.texture) graph.scene.environment = studioEnvironmentTarget.texture;
+      applyReferenceGridBackdrop(graph.referenceGrid, theme.id);
+    }
+    outlinePasses.forEach((pass) => {
+      pass.edgeStrength = theme.outlineStrength;
+    });
+  };
+
+  const applyProjectionMode = (mode) => {
+    const targetMode = mode === "perspective" ? "perspective" : "ortho";
+    if (targetMode === currentProjection) return false;
+    const nextCamera = targetMode === "perspective" ? perspCamera : orthoCamera;
+    syncCameraProjection(camera, nextCamera, controls.target);
+    camera = nextCamera;
+    currentProjection = targetMode;
+    controls.object = camera;
+    controls.update();
+    viewHelper.dispose?.();
+    viewHelper = new ViewHelper(camera, canvas);
+    viewHelper.setLabels("X", "Y", "Z");
+    if (highlightRenderPass) highlightRenderPass.camera = camera;
+    outlinePasses.forEach((pass) => {
+      pass.renderCamera = camera;
+    });
+    if (currentGraph) currentGraph.camera = camera;
+    return true;
+  };
+
   const drawFrame = (graph) => {
     // Camera updates can queue a redraw during a synchronous state render.
     // This frame already includes that update; do not draw it again next tick.
@@ -320,11 +403,15 @@ export function createThreeCanvasRenderer(canvas, options = {}) {
       cancelAnimationFrame(redrawFrameId);
       redrawFrameId = null;
     }
+    if (studioEnvironmentTarget?.texture && graph.scene && !graph.scene.environment) {
+      graph.scene.environment = studioEnvironmentTarget.texture;
+    }
     // This is shared by mouse/keyboard orbit, the gizmo, resize and state draws.
     // A fit may frame a tiny selection, but depth must still include the scene.
     updateCameraDepthRange(camera, graph.depthBounds ?? graph.bounds);
     // Every zoom, fit, view change and resize redraws through here.
     scaleValueLabels(graph, camera.userData.viewportSize);
+    const leaders = declutterValueLabels(graph, camera, camera.userData.viewportSize);
     renderer.clear();
     const surfaces = graph.renderableObjects.filter(object => object.visible && object.userData.outlineSurface);
     const selected = surfaces.filter(object => object.userData.selected && !object.userData.hovered);
@@ -337,6 +424,7 @@ export function createThreeCanvasRenderer(canvas, options = {}) {
           transparencyRenderer.render(highlightRenderPass.scene, camera, readBuffer);
         };
         highlightComposer.addPass(highlightRenderPass);
+        const outlineStrength = resolveViewportBackdrop(currentBackdropId).outlineStrength;
         for (const color of [SELECT_HIGHLIGHT, HOVER_HIGHLIGHT]) {
           const pass = new OutlinePass(renderer.getSize(new THREE.Vector2()), graph.scene, camera);
           pass.visibleEdgeColor.setHex(color);
@@ -346,15 +434,17 @@ export function createThreeCanvasRenderer(canvas, options = {}) {
           pass.overlayMaterial.premultipliedAlpha = true;
           // The outline is the whole selection cue now that nothing is
           // repainted; at strength 1 it was a pale glow beside a support.
-          pass.edgeStrength = 2;
+          pass.edgeStrength = outlineStrength;
           outlinePasses.push(pass);
           highlightComposer.addPass(pass);
         }
         highlightComposer.addPass(new OutputPass());
       }
       highlightRenderPass.scene = graph.scene;
+      highlightRenderPass.camera = camera;
       outlinePasses.forEach((pass, index) => {
         pass.renderScene = graph.scene;
+        pass.renderCamera = camera;
         pass.selectedObjects = index === 0 ? selected : hovered;
         pass.enabled = pass.selectedObjects.length > 0;
       });
@@ -363,13 +453,16 @@ export function createThreeCanvasRenderer(canvas, options = {}) {
       transparencyRenderer.render(graph.scene, camera);
     }
     viewHelper.render(renderer);
+    drawHudLeaderLines(hudOverlay, leaders, currentBackdropId);
     options.onViewChange?.();
-    if (deformationInteractionActive) drawDeformationOverlay(deformationOverlay, graph.deformationPreview, camera);
+    if (deformationInteractionActive && !deformationLive3DActive) drawDeformationOverlay(deformationOverlay, graph.deformationPreview, camera);
     canvas.dataset.cameraDirection = camera
       .getWorldDirection(cameraDirection)
       .toArray()
       .map((value) => value.toFixed(3))
       .join(",");
+    canvas.dataset.cameraProjection = currentProjection;
+    canvas.dataset.viewportBackdrop = currentBackdropId;
   };
   const redrawScene = () => {
     if (redrawFrameId !== null) return;
@@ -422,17 +515,21 @@ export function createThreeCanvasRenderer(canvas, options = {}) {
     disposeThreeSceneGraph,
     2
   );
-  const cameraFitController = createCameraFitController(camera, controls);
+  const cameraFitController = createCameraFitController(() => camera, controls);
 
   return {
     render(state) {
+      if (state.cameraProjection && state.cameraProjection !== currentProjection) {
+        applyProjectionMode(state.cameraProjection);
+      }
       syncCanvasSize();
 
       const graph = graphCache.get(state, candidate => hasAllVisibleAssets(candidate, state));
+      applyBackdropToGraph(graph, state.viewportBackdrop ?? currentBackdropId);
       applySupportStage(graph, sceneStage(state));
-      applyVisualDeformationScale(graph.root, state, { previewOnly: deformationInteractionActive });
+      applyVisualDeformationScale(graph.root, state, { previewOnly: deformationInteractionActive && !deformationLive3DActive });
       updateSceneGraphVisibility(graph, state);
-      if (deformationInteractionActive) setDeformationPreviewMode(graph, true);
+      if (deformationInteractionActive && !deformationLive3DActive) setDeformationPreviewMode(graph, true);
       updateSceneGraphBounds(graph, state);
       applySectionBoxClipping(graph, state.sectionBox);
       applyValueLabelVisibility(graph, state.valueLabelsVisible !== false);
@@ -441,6 +538,9 @@ export function createThreeCanvasRenderer(canvas, options = {}) {
       controls.update();
       graph.camera = camera;
       applySelectionHighlight(graph, state.selectedObjectIds ?? []);
+      updateMeasurementSceneGroup(graph, currentMeasurementPoints);
+      updateStationMarkerGroup(graph, currentStationPoint);
+      updateCandidateGhostGroup(graph, currentCandidateGhost, getVisualDeformationDisplayScale(state));
       drawFrame(graph);
       currentGraph = graph;
       currentState = state;
@@ -463,16 +563,44 @@ export function createThreeCanvasRenderer(canvas, options = {}) {
       redrawScene();
     },
     setDeformationInteraction(active) {
-      if (deformationInteractionActive === active || !canSetDeformationPreview(currentGraph, active)) return false;
-      deformationInteractionActive = active;
-      if (currentGraph) setDeformationPreviewMode(currentGraph, active);
-      if (deformationOverlay.canvas) deformationOverlay.canvas.hidden = !active;
-      if (active) drawFrame(currentGraph);
-      else deformationOverlay.context?.clearRect(0, 0, deformationOverlay.canvas.width, deformationOverlay.canvas.height);
+      if (deformationInteractionActive === active) return false;
+      if (active) {
+        if (canLive3DMorph(currentGraph)) {
+          deformationInteractionActive = true;
+          deformationLive3DActive = true;
+          return true;
+        }
+        if (!canSetDeformationPreview(currentGraph, true)) return false;
+        deformationInteractionActive = true;
+        deformationLive3DActive = false;
+        if (currentGraph) setDeformationPreviewMode(currentGraph, true);
+        if (deformationOverlay.canvas) deformationOverlay.canvas.hidden = false;
+        drawFrame(currentGraph);
+        return true;
+      }
+      const wasLive3D = deformationLive3DActive;
+      deformationInteractionActive = false;
+      deformationLive3DActive = false;
+      if (!wasLive3D) {
+        if (currentGraph) setDeformationPreviewMode(currentGraph, false);
+        if (deformationOverlay.canvas) deformationOverlay.canvas.hidden = true;
+        deformationOverlay.context?.clearRect(0, 0, deformationOverlay.canvas.width, deformationOverlay.canvas.height);
+      }
       return true;
     },
     renderDeformation(state) {
-      if (!deformationInteractionActive || !currentGraph?.deformationPreview) return false;
+      if (!deformationInteractionActive || !currentGraph) return false;
+      if (deformationLive3DActive) {
+        applyVisualDeformationScale(currentGraph.root, state);
+        if (currentCandidateGhost) {
+          updateCandidateGhostGroup(currentGraph, currentCandidateGhost, getVisualDeformationDisplayScale(state));
+        }
+        updateSceneGraphBounds(currentGraph, state);
+        updateCameraDepthRange(camera, currentGraph.depthBounds);
+        drawFrame(currentGraph);
+        return true;
+      }
+      if (!currentGraph.deformationPreview) return false;
       applyVisualDeformationScale(currentGraph.root, state, { previewOnly: true });
       updateSceneGraphBounds(currentGraph, state);
       updateCameraDepthRange(camera, currentGraph.depthBounds);
@@ -527,6 +655,41 @@ export function createThreeCanvasRenderer(canvas, options = {}) {
           return { object_ids: object.userData.objectIds, materials };
         });
     },
+    setProjection(mode) {
+      if (!applyProjectionMode(mode)) return;
+      syncCanvasSize();
+      if (currentGraph) drawFrame(currentGraph);
+    },
+    setBackdrop(backdropId) {
+      if (currentGraph) {
+        applyBackdropToGraph(currentGraph, backdropId);
+        drawFrame(currentGraph);
+      } else {
+        applyBackdropToGraph(null, backdropId);
+      }
+    },
+    setMeasurementPoints(points = []) {
+      currentMeasurementPoints = Array.isArray(points) ? points : [];
+      if (currentGraph) {
+        updateMeasurementSceneGroup(currentGraph, currentMeasurementPoints);
+        drawFrame(currentGraph);
+      }
+    },
+    setStationMarker(point3d = null) {
+      currentStationPoint = point3d;
+      if (currentGraph) {
+        updateStationMarkerGroup(currentGraph, currentStationPoint);
+        drawFrame(currentGraph);
+      }
+    },
+    setCandidateGhost(geometryA = null) {
+      currentCandidateGhost = geometryA;
+      if (currentGraph) {
+        const scale = currentState ? getVisualDeformationDisplayScale(currentState) : 0;
+        updateCandidateGhostGroup(currentGraph, currentCandidateGhost, scale);
+        drawFrame(currentGraph);
+      }
+    },
     setStandardView(viewId) {
       if (!currentGraph) return;
       syncCanvasSize();
@@ -534,7 +697,8 @@ export function createThreeCanvasRenderer(canvas, options = {}) {
       drawFrame(currentGraph);
     },
     zoomBy(factor) {
-      if (!zoomCameraBy(camera, factor)) return;
+      if (!zoomCameraBy(camera, factor, controls.target)) return;
+      controls.update();
       if (currentGraph) drawFrame(currentGraph);
     },
     orbitBy(deltaAzimuth, deltaPolar) {
@@ -559,7 +723,10 @@ export function createThreeCanvasRenderer(canvas, options = {}) {
       highlightComposer = null;
       highlightRenderPass = null;
       transparencyRenderer.dispose?.();
+      studioEnvironmentTarget?.dispose?.();
+      studioEnvironmentTarget = null;
       deformationOverlay.canvas?.remove?.();
+      hudOverlay.canvas?.remove?.();
       renderer.dispose();
     }
   };

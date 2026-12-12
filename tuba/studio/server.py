@@ -15,7 +15,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from tuba.model import TubaModel
-from tuba.studio import ifc_exchange, process_runner, review_pipeline
+from tuba.studio import candidates as studio_candidates, ifc_exchange, process_runner, review_pipeline
 from tuba.studio.transport import PreviewServer, file_fingerprint
 from tuba.visualization.viewer import MAX_SCENE_BYTES
 from tuba.visualization.web_export import write_scene_bundle
@@ -101,6 +101,7 @@ class ProjectStudioServer(PreviewServer):
         self.unverified: tuple[str, ...] = ()
         self._studio_session: dict[str, Any] | None = None
         self._evidence_signature = self._external_evidence_signature()
+        self._candidates_signature = studio_candidates.session_signature(self)
         self._executed_fingerprint = None
         from tuba.studio.mesh_jobs import MeshJobManager
 
@@ -231,12 +232,19 @@ class ProjectStudioServer(PreviewServer):
 
     def poll_review(self) -> None:
         """Import completed CLI/MCP evidence; receipts are promoted last under the solve claim."""
+        studio_candidates.poll_candidates(self)
         if not self._script_lock.acquire(blocking=False):
             return
         try:
             self._poll_review_locked()
         finally:
             self._script_lock.release()
+
+    def candidates_get(self, subpath: str, query: dict[str, list[str]]) -> tuple[int, Any]:
+        return studio_candidates.handle_candidates_get(self, subpath, query)
+
+    def candidates_post(self, subpath: str, payload: Any) -> tuple[int, dict[str, Any]]:
+        return studio_candidates.handle_candidates_post(self, subpath, payload)
 
     def _poll_review_locked(self) -> None:
         return review_pipeline.poll_review_locked(self)
@@ -557,6 +565,7 @@ class ProjectStudioServer(PreviewServer):
             "geometry": {"available": True, "formats": ["STL", "STEP", "STP"],
                          "max_upload_bytes": 16 * 1024 * 1024, "scale_required": True},
             "package": {"available": True},
+            "has_candidates": studio_candidates.active_session_dir(self) is not None,
         }
 
     def package_preview(self, include_results=False):

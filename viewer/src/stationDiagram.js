@@ -227,8 +227,8 @@ export function buildDiagram(state, run, componentId, overlay = null) {
       continue;
     }
     const ends = [
-      { station: axis.stations[start], value: n1, elementId, end: "n1" },
-      { station: axis.stations[end], value: n2, elementId, end: "n2" }
+      { station: axis.stations[start], value: n1, elementId, end: "n1", point: axis.points[start] },
+      { station: axis.stations[end], value: n2, elementId, end: "n2", point: axis.points[end] }
     ].sort((left, right) => left.station - right.station);
     if (breakBefore) ends[0].breakBefore = true;
     points.push(...ends);
@@ -244,12 +244,58 @@ export function buildDiagram(state, run, componentId, overlay = null) {
     component,
     unit: component.unit,
     points,
+    axis,
     missing,
     extent: {
       station: { min: axis.stations[0], max: axis.totalLength },
       value: { min: Math.min(0, ...values), max: Math.max(0, ...values) }
     }
   };
+}
+
+// Interpolate the 3D centerline coordinate and diagram value at any station along the run.
+export function sampleDiagramAtStation(diagram, station) {
+  if (!diagram?.axis?.stations?.length || !Number.isFinite(station)) return null;
+  const { stations, points } = diagram.axis;
+  const clamped = Math.max(stations[0], Math.min(stations[stations.length - 1], station));
+  let point3d = points[0];
+  for (let i = 0; i < stations.length - 1; i += 1) {
+    if (clamped >= stations[i] && clamped <= stations[i + 1]) {
+      const span = stations[i + 1] - stations[i];
+      const t = span > 1e-9 ? (clamped - stations[i]) / span : 0;
+      const a = points[i];
+      const b = points[i + 1];
+      point3d = [
+        a[0] + (b[0] - a[0]) * t,
+        a[1] + (b[1] - a[1]) * t,
+        a[2] + (b[2] - a[2]) * t
+      ];
+      break;
+    }
+  }
+  let value = null;
+  let elementId = null;
+  const ordinates = diagram.points ?? [];
+  for (let i = 0; i < ordinates.length - 1; i += 1) {
+    const left = ordinates[i];
+    const right = ordinates[i + 1];
+    if (right.breakBefore) continue;
+    if (clamped >= left.station && clamped <= right.station) {
+      const span = right.station - left.station;
+      const t = span > 1e-9 ? (clamped - left.station) / span : 0;
+      value = left.value + (right.value - left.value) * t;
+      elementId = left.elementId;
+      break;
+    }
+  }
+  if (value === null && ordinates.length) {
+    const nearest = ordinates.reduce((best, pt) =>
+      Math.abs(pt.station - clamped) < Math.abs(best.station - clamped) ? pt : best
+    );
+    value = nearest.value;
+    elementId = nearest.elementId;
+  }
+  return { station: clamped, point: point3d, value, elementId };
 }
 
 export function diagramComponentsFor(state, run) {
@@ -317,13 +363,14 @@ export function diagramSvg(diagram, options = {}) {
     + `peak ${formatUnits(Math.max(Math.abs(value.min), Math.abs(value.max)), diagram.unit)}.`;
 
   const ordinates = diagram.points
-    .map((point) => `<circle class="diagram-ordinate" cx="${x(point.station).toFixed(2)}" cy="${y(point.value).toFixed(2)}" r="2.4">`
+    .map((point) => `<circle class="diagram-ordinate" cx="${x(point.station).toFixed(2)}" cy="${y(point.value).toFixed(2)}" r="2.8" `
+      + `data-element-id="${escapeXml(point.elementId)}" data-station="${point.station.toFixed(6)}" data-value="${point.value}">`
       + `<title>${escapeXml(`${point.elementId} ${point.end} at ${formatStation(point.station)} m: ${formatUnits(point.value, diagram.unit)}`)}</title>`
       + `</circle>`)
     .join("");
 
   return [
-    `<svg class="station-diagram" viewBox="0 0 ${width} ${height}" role="img" aria-label="${escapeXml(label)}" preserveAspectRatio="none">`,
+    `<svg class="station-diagram" viewBox="0 0 ${width} ${height}" data-plot-left="${padding.left}" data-plot-width="${plotWidth}" data-station-min="${station.min}" data-station-max="${station.max}" role="img" aria-label="${escapeXml(label)}" preserveAspectRatio="none">`,
     // The zero line, because every one of these components is signed and a
     // diagram without one cannot tell a reversal from a rise.
     `<line class="diagram-zero" x1="${padding.left}" y1="${y(0).toFixed(2)}" x2="${(width - padding.right).toFixed(2)}" y2="${y(0).toFixed(2)}" />`,
@@ -333,6 +380,7 @@ export function diagramSvg(diagram, options = {}) {
     ].join("")),
     `<line class="diagram-grid" x1="${padding.left}" y1="${(padding.top + plotHeight).toFixed(2)}" x2="${(width - padding.right).toFixed(2)}" y2="${(padding.top + plotHeight).toFixed(2)}" />`,
     `<path class="diagram-path" d="${path}" />`,
+    `<line class="diagram-cursor" x1="${padding.left}" y1="${padding.top}" x2="${padding.left}" y2="${(padding.top + plotHeight).toFixed(2)}" hidden />`,
     ordinates,
     `<text class="diagram-axis" x="${(padding.left + plotWidth / 2).toFixed(2)}" y="${(height - 6).toFixed(2)}" text-anchor="middle">Station along run (m)</text>`,
     `</svg>`

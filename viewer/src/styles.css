@@ -114,6 +114,14 @@ textarea,
   outline-color: var(--focus-on-dark);
 }
 
+.camera-controls :focus-visible,
+.viewport-legend :focus-visible,
+.viewport-callouts :focus-visible,
+.candidate-compare-strip :focus-visible,
+.legend-toggle:focus-visible {
+  outline-color: var(--focus-on-dark);
+}
+
 .visually-hidden {
   position: absolute;
   width: 1px;

@@ -281,6 +281,31 @@ export function applyVisualDeformationScale(root, state, options = {}) {
 // graph rebuilt between pointerdown and pointerup carries no preview, and making
 // the exit depend on one stranded the flag set, so every later render re-hid the
 // undeformed reference geometry for good.
+// Live GPU morphing keeps the full 3D pipes, contours, and ghosted undeformed
+// reference visible during deformation scrubbing and animation for interactive
+// scenes (<= 250k triangles), falling back to the 2D polyline preview only for
+// massive meshes.
+const LIVE_3D_MORPH_TRIANGLE_BUDGET = 250_000;
+
+export function canLive3DMorph(graph) {
+  if (!graph?.root) return false;
+  let hasMorphable = false;
+  let triangles = 0;
+  graph.root.traverse((object) => {
+    if (!object.visible) return;
+    if (object.userData?.visualDeformationSourceScale || object.userData?.sectionDeformation) {
+      hasMorphable = true;
+    }
+    if (object.isMesh && object.geometry) {
+      const idx = object.geometry.index;
+      const pos = object.geometry.getAttribute("position");
+      const count = idx ? idx.count / 3 : (pos ? pos.count / 3 : 0);
+      triangles += object.isInstancedMesh ? count * (object.count ?? 1) : count;
+    }
+  });
+  return hasMorphable && triangles <= LIVE_3D_MORPH_TRIANGLE_BUDGET;
+}
+
 export function canSetDeformationPreview(graph, active) {
   if (!active) return true;
   return (
@@ -315,16 +340,16 @@ function objectHasVisualDeformation(object) {
 export function createDeformationOverlay(canvas) {
   const overlay = canvas.ownerDocument?.createElement?.("canvas");
   const context = overlay?.getContext?.("2d");
-  if (!overlay || !context || !canvas.parentElement) return { canvas: null, context: null };
+  if (!overlay || !context || !canvas.parentElement) return { canvas: null, context: null, sourceCanvas: null };
   overlay.dataset.deformationPreview = "";
   overlay.hidden = true;
   canvas.insertAdjacentElement("afterend", overlay);
-  return { canvas: overlay, context };
+  return { canvas: overlay, context, sourceCanvas: canvas };
 }
 
 export function drawDeformationOverlay(overlay, preview, camera) {
   if (!overlay?.canvas || !overlay.context || overlay.canvas.hidden || !preview) return;
-  const sourceCanvas = overlay.canvas.previousElementSibling;
+  const sourceCanvas = overlay.sourceCanvas ?? overlay.canvas.previousElementSibling;
   if (!sourceCanvas) return;
   if (overlay.canvas.width !== sourceCanvas.width || overlay.canvas.height !== sourceCanvas.height) {
     overlay.canvas.width = sourceCanvas.width;

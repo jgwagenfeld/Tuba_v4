@@ -22,7 +22,7 @@ import {
   stepFinding
 } from "../resultReview.js";
 import { dispositionFor, findingAddress, findingSubjectId, reviewStatus } from "../reviewRecord.js";
-import { buildDiagram, diagramComponentsFor, diagramSvg, findRuns, runForElement } from "../stationDiagram.js";
+import { buildDiagram, diagramComponentsFor, diagramSvg, findRuns, runForElement, sampleDiagramAtStation } from "../stationDiagram.js";
 import { getAveragingBasis } from "../trustFacts.js";
 import {
   displayUnit,
@@ -708,9 +708,55 @@ export function createResultsPanelController(ctx) {
     chart.innerHTML = diagramSvg(diagram, { width: 720, height: 220 });
     body.append(chart);
 
+    const liveReadout = document.createElement("p");
+    liveReadout.className = "diagram-hover-readout";
+    liveReadout.textContent = "Hover plot to trace station in 3D · click ordinate to select member";
+    body.append(liveReadout);
+
+    const svg = chart.querySelector("svg.station-diagram");
+    const cursorLine = svg?.querySelector(".diagram-cursor");
+    const system = getUnitSystem(currentState);
+    if (svg) {
+      const plotLeft = Number(svg.dataset.plotLeft) || 62;
+      const plotWidth = Number(svg.dataset.plotWidth) || 646;
+      const sMin = Number(svg.dataset.stationMin) || 0;
+      const sMax = Number(svg.dataset.stationMax) || 1;
+      svg.addEventListener("pointermove", (event) => {
+        const rect = svg.getBoundingClientRect();
+        if (!(rect.width > 0)) return;
+        const svgX = ((event.clientX - rect.left) / rect.width) * 720;
+        const frac = Math.max(0, Math.min(1, (svgX - plotLeft) / Math.max(plotWidth, 1)));
+        const station = sMin + frac * (sMax - sMin);
+        const sample = sampleDiagramAtStation(diagram, station);
+        if (!sample) return;
+        if (cursorLine) {
+          const cx = (plotLeft + frac * plotWidth).toFixed(2);
+          cursorLine.setAttribute("x1", cx);
+          cursorLine.setAttribute("x2", cx);
+          cursorLine.removeAttribute("hidden");
+        }
+        ctx.setStationMarker?.(sample.point);
+        liveReadout.textContent = `s = ${formatQuantity(sample.station, "m", system)} · `
+          + `${diagram.component.id} = ${formatQuantity(sample.value, diagram.unit, system)}`
+          + (sample.elementId ? ` · ${sample.elementId}` : "");
+      });
+      svg.addEventListener("pointerleave", () => {
+        cursorLine?.setAttribute("hidden", "");
+        ctx.setStationMarker?.(null);
+        liveReadout.textContent = "Hover plot to trace station in 3D · click ordinate to select member";
+      });
+      svg.addEventListener("click", (event) => {
+        const circle = event.target?.closest?.(".diagram-ordinate");
+        const elementId = circle?.dataset?.elementId;
+        if (!elementId) return;
+        ctx.setSelectedObjectId(elementId);
+        ctx.dispatch({ type: "selectObject", objectId: elementId });
+        ctx.render();
+      });
+    }
+
     const facts = document.createElement("p");
     facts.className = "diagram-facts";
-    const system = getUnitSystem(currentState);
     const peak = diagram.points.reduce((worst, point) => (Math.abs(point.value) > Math.abs(worst.value) ? point : worst));
     facts.textContent =
       `${diagram.points.length} ordinates over ${formatQuantity(diagram.extent.station.max, "m", system)} of run. `

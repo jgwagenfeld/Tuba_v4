@@ -24,7 +24,8 @@ const SCENE_GRAPH_STATE_KEYS = [
   "subpointMode",
   "subpointThreshold",
   "contactArrows",
-  "contactNeutral"
+  "contactNeutral",
+  "continuousPipeContours"
   // Not referenceGridVisible: the grid is always built and the visibility pass
   // shows or hides it, so the toggle never rebuilds a large skin. Not
   // unitSystem either: only a prescribed-displacement badge is drawn in display

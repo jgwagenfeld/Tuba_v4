@@ -9,6 +9,7 @@ import {
   sourceIdentity
 } from "./app/uiPrimitives.js";
 import { createSearchReplayController } from "./app/searchReplayController.js";
+import { createCandidateDecisionController } from "./app/candidateDecisionController.js";
 import { createProcessController } from "./app/processController.js";
 import { createInspectorPanel } from "./app/inspectorPanel.js";
 import { createObjectsAndIssuesController } from "./app/objectsAndIssues.js";
@@ -24,12 +25,16 @@ import {
   WEBGL2_UNAVAILABLE,
   applySelectionHighlight,
   applyHoverHighlight,
+  buildHoverProbe,
+  computeMaxMinCallouts,
   createThreeCanvasRenderer,
+  formatMeasurementSummary,
   getViewportInsets,
   pickRenderedObject,
   pickRenderedPoint,
   pickRenderedPoints
 } from "./renderer.js";
+import { getUnitSystem } from "./units.js";
 import { withDefaultBodyOpacity } from "./bodies.js";
 import {
   getFindings,
@@ -142,6 +147,11 @@ const dom = {
   resetView: document.querySelector("[data-reset-view]"),
   cameraControls: document.querySelector("[data-camera-controls]"),
   canvas: document.querySelector("[data-canvas]"),
+  viewportProbe: document.querySelector("[data-viewport-probe]"),
+  viewportCallouts: document.querySelector("[data-viewport-callouts]"),
+  candidatesSection: document.querySelector("[data-candidates-section]"),
+  candidatesPanel: document.querySelector("[data-candidates-panel]"),
+  candidateCompareStrip: document.querySelector("[data-candidate-compare-strip]"),
   workspace: document.querySelector("[data-viewer-workspace]"),
   viewport: document.querySelector(".viewport"),
   gallery: document.querySelector("[data-gallery]"),
@@ -167,6 +177,7 @@ const dom = {
   codeDownload: document.querySelector("[data-code-download]"),
   codeReset: document.querySelector("[data-code-reset]"),
   codeGutter: document.querySelector("[data-code-gutter]"),
+  codeHighlight: document.querySelector("[data-code-highlight]"),
   codeText: document.querySelector("[data-code-text]"),
   codeSelectionMark: document.querySelector('[data-code-mark="selection"]'),
   codeErrorMark: document.querySelector('[data-code-mark="error"]'),
@@ -212,6 +223,7 @@ function dispatch(action) {
     "hideSelected", "isolateSelection", "resetLayerVisibility", "restoreViewState"].includes(action.type)) {
     measurementPoints = [];
     measuring = false;
+    viewportRenderer?.setMeasurementPoints?.([]);
   }
   currentState = reduceViewerState(currentState, action);
   if (action.type === "setActiveLoadCase" && studio.codeTab !== null) {
@@ -251,6 +263,9 @@ let pointerDownPoint = null;
 let suppressNextCanvasClick = false;
 let measuring = false;
 let measurementPoints = [];
+let pinnedCallouts = [];
+let lastHoverHit = null;
+const BACKDROP_ORDER = ["light", "slate", "dark"];
 const bootId = globalThis.__tubaViewerBootId ?? `boot:${Date.now()}:${Math.random().toString(16).slice(2)}`;
 globalThis.__tubaViewerBootId = bootId;
 
@@ -277,6 +292,7 @@ const studio = {
   // live model, and can solve. Its /api/project answer; null outside a studio.
   project: null,
   hasReview: false,
+  hasCandidates: false,
   reviewStale: false,
   solving: false,
   processRunning: false,
@@ -432,7 +448,8 @@ const resultsPanelController = createResultsPanelController({
   render: () => render(),
   reviewTallyLabel: () => objectsAndIssuesController.reviewTallyLabel(),
   stopDeformationAnimation: () => displayPaletteController.stopDeformationAnimation(),
-  deformationControl: () => displayPaletteController.deformationControl()
+  deformationControl: () => displayPaletteController.deformationControl(),
+  setStationMarker: (point) => viewportRenderer?.setStationMarker?.(point)
 });
 
 const objectsAndIssuesController = createObjectsAndIssuesController({
@@ -463,7 +480,7 @@ const displayPaletteController = createDisplayPaletteController({
   getMeasuring: () => measuring,
   setMeasuring: (value) => { measuring = value; },
   getMeasurementPoints: () => measurementPoints,
-  clearMeasurementPoints: () => { measurementPoints = []; },
+  clearMeasurementPoints: () => { measurementPoints = []; viewportRenderer?.setMeasurementPoints?.([]); },
   renderAveragingNote: (legend) => resultsPanelController.renderAveragingNote(legend),
   renderReferenceNote: () => resultsPanelController.renderReferenceNote(),
   renderEnvelopeNote: (legend) => resultsPanelController.renderEnvelopeNote(legend),
@@ -521,10 +538,27 @@ const studioCodeController = createStudioCodeController({
   dispatch: (action) => dispatch(action),
   render: () => render(),
   renderStatusChip: () => statusAndHeaderController.renderStatusChip(),
+  highlightCursorObject: (objectId) => previewPick(objectId),
+  onCandidatesUpdated: () => void candidateDecisionController.refresh(),
   setStatus: (message, severity) => setStatus(message, severity),
   setErrorStatus: (error, context) => setErrorStatus(error, context)
 });
 studioCodeController.bindEvents();
+
+const candidateDecisionController = createCandidateDecisionController({
+  dom,
+  studio,
+  getState: () => currentState,
+  getSelectedObjectId: () => selectedObjectId,
+  setSelectedObjectId: (id) => { selectedObjectId = id; },
+  loadBundle: (url, options) => loadBundle(url, options),
+  dispatch: (action) => dispatch(action),
+  render: () => render(),
+  setStatus: (message, severity) => setStatus(message, severity),
+  setErrorStatus: (error, context) => setErrorStatus(error, context),
+  setCandidateGhost: (geometryA) => viewportRenderer?.setCandidateGhost?.(geometryA),
+  shouldAutoLoadCandidate: () => studio.available && !studio.hasReview && currentStage() === "review"
+});
 
 const inspectorPanel = createInspectorPanel({
   dom,
@@ -671,6 +705,9 @@ async function loadBundle(bundleUrl, options = {}) {
   }
   measurementPoints = [];
   measuring = false;
+  pinnedCallouts = [];
+  viewportRenderer?.setMeasurementPoints?.([]);
+  viewportRenderer?.setStationMarker?.(null);
   // Load takes the scene as the bundle declared it. Arrival used to have to
   // resist a task preset deliberately; there is no task any more, so this is the
   // rule everywhere: changing stage or section changes the lens, never the
@@ -793,7 +830,12 @@ dom.selectionTools.addEventListener("click", event => {
     return;
   }
   if (action === "focus") dispatch({ type: "setFocusSelection", enabled: !currentState.focusSelection });
-  else if (action === "cut") {
+  else if (action === "pinCallout") {
+    pinCurrentSelectionCallout();
+    closeSelectOther();
+    renderViewportCallouts();
+    return;
+  } else if (action === "cut") {
     const box = sectionBoxAroundSelection(currentState);
     if (!box) return;
     dispatch({ type: "applySectionBox", sectionBox: box });
@@ -853,6 +895,63 @@ function renderCameraControls() {
   for (const spec of CAMERA_ZOOMS) zooms.append(button(spec));
   dom.cameraControls.append(views, zooms);
 
+  if (!currentState?.embed) {
+    const tools = group("Viewport tools");
+    const isPersp = currentState?.cameraProjection === "perspective";
+    const projBtn = document.createElement("button");
+    projBtn.type = "button";
+    projBtn.className = "camera-tool-wide";
+    projBtn.textContent = isPersp ? "Persp" : "Ortho";
+    projBtn.title = "Toggle Orthographic / Perspective camera (P)";
+    projBtn.setAttribute("aria-label", isPersp ? "Perspective camera — switch to orthographic" : "Orthographic camera — switch to perspective");
+    projBtn.setAttribute("aria-pressed", String(isPersp));
+    projBtn.dataset.focusKey = "camera:projection";
+    projBtn.addEventListener("click", toggleCameraProjection);
+    tools.append(projBtn);
+
+    const backdrop = currentState?.viewportBackdrop ?? "light";
+    const backdropLabels = { light: "Light", slate: "Slate", dark: "Dark" };
+    const themeBtn = document.createElement("button");
+    themeBtn.type = "button";
+    themeBtn.className = "camera-tool-wide";
+    themeBtn.textContent = backdropLabels[backdrop] ?? "Light";
+    themeBtn.title = `Viewport backdrop: ${backdropLabels[backdrop] ?? "Light"} — click to switch (Light / Slate / Dark)`;
+    themeBtn.setAttribute("aria-label", `Viewport backdrop ${backdropLabels[backdrop] ?? "Light"}, click to cycle`);
+    themeBtn.dataset.focusKey = "camera:backdrop";
+    themeBtn.addEventListener("click", cycleViewportBackdrop);
+    tools.append(themeBtn);
+
+    const measureBtn = document.createElement("button");
+    measureBtn.type = "button";
+    measureBtn.className = "camera-tool-wide";
+    measureBtn.textContent = measuring ? "Pick…" : "Dist";
+    measureBtn.title = measuring ? "Click two points on 3D geometry (M to cancel)" : "Measure 3D distance and ΔX/ΔY/ΔZ clearances (M)";
+    measureBtn.setAttribute("aria-label", measuring ? "Cancel 3D distance measurement" : "Measure 3D distance between two points");
+    measureBtn.setAttribute("aria-pressed", String(measuring));
+    measureBtn.dataset.focusKey = "camera:measure";
+    measureBtn.addEventListener("click", toggleMeasurementMode);
+    tools.append(measureBtn);
+
+    if (!isBuildMode() && getScalarLegend(currentState)) {
+      const peaksOn = Boolean(currentState?.maxMinCalloutsVisible);
+      const peaksBtn = document.createElement("button");
+      peaksBtn.type = "button";
+      peaksBtn.className = "camera-tool-wide";
+      peaksBtn.textContent = "Peaks";
+      peaksBtn.title = "Show or hide 3D Max / Min value flags on the model";
+      peaksBtn.setAttribute("aria-label", peaksOn ? "Hide 3D Max and Min flags" : "Show 3D Max and Min flags");
+      peaksBtn.setAttribute("aria-pressed", String(peaksOn));
+      peaksBtn.dataset.focusKey = "camera:peaks";
+      peaksBtn.addEventListener("click", () => {
+        dispatch({ type: "setMaxMinCalloutsVisible", visible: !peaksOn });
+        render();
+      });
+      tools.append(peaksBtn);
+    }
+    dom.cameraControls.append(tools);
+  }
+  if (dom.canvas) dom.canvas.dataset.measuring = String(measuring);
+
   // Moved in beside them: one column of view controls reads as one control,
   // where a separate floating button read as a second, unrelated one. The
   // accessible name stays "Reset 3D view" - only the visible label shortens.
@@ -869,7 +968,10 @@ function renderCanvas() {
   }
   try {
     viewportRenderer ??= createThreeCanvasRenderer(dom.canvas, {
-      onViewChange: () => searchReplayController.redrawSearchAnnotations(),
+      onViewChange: () => {
+        searchReplayController.redrawSearchAnnotations();
+        renderViewportCallouts();
+      },
       viewportInsets: () => getViewportInsets(dom.canvas, { right: dom.inspector }),
       resizeTargets: [dom.inspector]
     });
@@ -1000,6 +1102,7 @@ dom.canvas.addEventListener("click", (event) => {
     if (hit) {
       measurementPoints.push(hit);
       if (measurementPoints.length === 2) measuring = false;
+      viewportRenderer?.setMeasurementPoints?.(measurementPoints);
       render();
     }
     return;
@@ -1169,6 +1272,7 @@ document.addEventListener("pointerdown", (event) => {
 
 dom.canvas.addEventListener("pointerdown", (event) => {
   closeSelectOther();
+  hideHoverProbe();
   orbiting = true;
   pointerDownPoint = { x: event.clientX, y: event.clientY };
   suppressNextCanvasClick = false;
@@ -1214,12 +1318,16 @@ dom.canvas.addEventListener("mousemove", (event) => {
     }
     lastHoverPickTime = performance.now();
     const rect = dom.canvas.getBoundingClientRect();
-    const objectId = pickRenderedObject(
+    const hit = pickRenderedPoint(
       lastRenderGraph,
       { x: pendingHoverPoint.x - rect.left, y: pendingHoverPoint.y - rect.top },
       { width: rect.width, height: rect.height }
     );
+    const objectId = hit?.objectId ?? null;
+    const pointer = pendingHoverPoint;
     pendingHoverPoint = null;
+    lastHoverHit = hit;
+    renderHoverProbe(hit, pointer, rect);
     if (objectId === hoveredObjectId) return;
     hoveredObjectId = objectId;
     dom.canvas.dataset.hoverObjectId = objectId ?? "";
@@ -1234,12 +1342,185 @@ dom.canvas.addEventListener("mousemove", (event) => {
 // or the last object hovered stayed tinted after the cursor left the canvas.
 dom.canvas.addEventListener("mouseleave", () => {
   pendingHoverPoint = null;
+  lastHoverHit = null;
+  hideHoverProbe();
   if (hoveredObjectId === null) return;
   hoveredObjectId = null;
   dom.canvas.dataset.hoverObjectId = "";
   if (lastRenderGraph) applyHoverHighlight(lastRenderGraph, null);
   viewportRenderer?.redraw();
 });
+
+function hideHoverProbe() {
+  if (dom.viewportProbe) dom.viewportProbe.hidden = true;
+}
+
+function renderHoverProbe(hit, pointer, canvasRect) {
+  if (!dom.viewportProbe) return;
+  if (!hit || !currentState || currentState.embed) {
+    dom.viewportProbe.hidden = true;
+    return;
+  }
+  const probe = buildHoverProbe(currentState, hit);
+  if (!probe) {
+    dom.viewportProbe.hidden = true;
+    return;
+  }
+  dom.viewportProbe.replaceChildren();
+  const head = document.createElement("div");
+  head.className = "probe-head";
+  const title = document.createElement("strong");
+  title.className = "probe-title";
+  title.textContent = probe.title;
+  head.append(title);
+  if (probe.badge) {
+    const badge = document.createElement("span");
+    badge.className = "probe-badge";
+    badge.textContent = probe.badge;
+    head.append(badge);
+  }
+  dom.viewportProbe.append(head);
+  if (probe.subtitle) {
+    const sub = document.createElement("div");
+    sub.className = "probe-sub";
+    sub.textContent = probe.subtitle;
+    dom.viewportProbe.append(sub);
+  }
+  if (probe.metric) {
+    const metric = document.createElement("div");
+    metric.className = "probe-metric";
+    metric.textContent = probe.metric;
+    dom.viewportProbe.append(metric);
+  }
+  if (probe.coords) {
+    const coords = document.createElement("div");
+    coords.className = "probe-coords";
+    coords.textContent = `(${probe.coords})`;
+    dom.viewportProbe.append(coords);
+  }
+  dom.viewportProbe.hidden = false;
+  const vpRect = dom.viewport.getBoundingClientRect();
+  const probeW = dom.viewportProbe.offsetWidth || 200;
+  const probeH = dom.viewportProbe.offsetHeight || 54;
+  let x = (pointer.x - vpRect.left) + 14;
+  let y = (pointer.y - vpRect.top) + 14;
+  if (x + probeW > vpRect.width - 10) x = Math.max(10, (pointer.x - vpRect.left) - probeW - 14);
+  if (y + probeH > vpRect.height - 10) y = Math.max(10, (pointer.y - vpRect.top) - probeH - 14);
+  dom.viewportProbe.style.transform = `translate3d(${Math.round(x)}px, ${Math.round(y)}px, 0)`;
+}
+
+function pinCurrentSelectionCallout() {
+  if (!currentState) return;
+  const objectId = selectedObjectId ?? lastHoverHit?.objectId;
+  if (!objectId) return;
+  const hitPoint = lastHoverHit?.objectId === objectId ? lastHoverHit.point : null;
+  let anchor = hitPoint;
+  if (!anchor && lastRenderGraph) {
+    const obj3d = lastRenderGraph.objectsByObjectId?.get(objectId);
+    if (obj3d) {
+      const bounds = obj3d.userData?.bounds;
+      if (Array.isArray(bounds) && bounds.length === 6) {
+        anchor = [(bounds[0] + bounds[3]) / 2, (bounds[1] + bounds[4]) / 2, (bounds[2] + bounds[5]) / 2];
+      }
+    }
+  }
+  if (!anchor) {
+    const sceneObj = currentState.objects?.find((o) => o.id === objectId);
+    const asset = currentState.geometryAssets?.find((a) => a.id === sceneObj?.geometry_asset_id);
+    if (Array.isArray(asset?.bounds) && asset.bounds.length === 6) {
+      anchor = [(asset.bounds[0] + asset.bounds[3]) / 2, (asset.bounds[1] + asset.bounds[4]) / 2, (asset.bounds[2] + asset.bounds[5]) / 2];
+    }
+  }
+  if (!anchor) return;
+  const id = `pin:${objectId}:${pinnedCallouts.length + 1}`;
+  if (!pinnedCallouts.some((c) => c.objectId === objectId)) {
+    pinnedCallouts.push({ id, objectId, anchor });
+  }
+}
+
+function renderViewportCallouts() {
+  if (!dom.viewportCallouts || !viewportRenderer || !currentState || !lastRenderGraph) return;
+  dom.viewportCallouts.replaceChildren();
+  if (currentState.embed) return;
+  const vpRect = dom.viewport.getBoundingClientRect();
+  const items = [];
+  const measureSummary = formatMeasurementSummary(measurementPoints, getUnitSystem(currentState));
+  if (measureSummary) {
+    items.push({
+      id: "measure:active",
+      kind: "measure",
+      tag: "DIST",
+      title: measureSummary.primary,
+      value: measureSummary.detail,
+      anchor: measureSummary.anchor,
+      dismissible: true,
+      onDismiss: () => {
+        measurementPoints = [];
+        measuring = false;
+        viewportRenderer?.setMeasurementPoints?.([]);
+        render();
+      }
+    });
+  }
+  for (const auto of computeMaxMinCallouts(currentState, lastRenderGraph)) {
+    items.push(auto);
+  }
+  for (const pin of pinnedCallouts) {
+    const probe = buildHoverProbe(currentState, { objectId: pin.objectId, point: pin.anchor });
+    if (!probe) continue;
+    items.push({
+      id: pin.id,
+      kind: "pin",
+      tag: "PIN",
+      title: probe.title,
+      value: probe.metric || probe.subtitle || probe.coords || "",
+      anchor: pin.anchor,
+      objectId: pin.objectId,
+      dismissible: true,
+      onDismiss: () => {
+        pinnedCallouts = pinnedCallouts.filter((entry) => entry.id !== pin.id);
+        renderViewportCallouts();
+      }
+    });
+  }
+  for (const item of items) {
+    const projected = viewportRenderer.projectPoint(item.anchor);
+    if (!projected || !projected.visible) continue;
+    const x = projected.x - vpRect.left;
+    const y = projected.y - vpRect.top;
+    const card = document.createElement("div");
+    card.className = `viewport-callout viewport-callout-${item.kind}`;
+    card.style.transform = `translate3d(${Math.round(x)}px, ${Math.round(y)}px, 0)`;
+    const tag = document.createElement("span");
+    tag.className = "callout-tag";
+    tag.textContent = item.tag;
+    const body = document.createElement("span");
+    body.className = "callout-body";
+    const strong = document.createElement("strong");
+    strong.textContent = item.title;
+    body.append(strong);
+    if (item.value) {
+      const val = document.createElement("span");
+      val.className = "callout-value";
+      val.textContent = item.value;
+      body.append(val);
+    }
+    card.append(tag, body);
+    if (item.dismissible && item.onDismiss) {
+      const close = document.createElement("button");
+      close.type = "button";
+      close.className = "callout-dismiss";
+      close.textContent = "×";
+      close.setAttribute("aria-label", `Remove ${item.title} callout`);
+      close.addEventListener("click", (e) => {
+        e.stopPropagation();
+        item.onDismiss();
+      });
+      card.append(close);
+    }
+    dom.viewportCallouts.append(card);
+  }
+}
 
 // Severity is three-valued, not two. It was a boolean, so a render warning had
 // to pass `true` and came out in the error treatment: a red-bordered chip that
@@ -1355,10 +1636,32 @@ const SHORTCUTS = [
   ["n", "Next finding", () => resultsPanelController.stepFindingBy(1), () => getFindings(currentState).length > 0],
   ["d", "Plot the selected run", () => resultsPanelController.openSelectedRunDiagram(), () => Boolean(resultsPanelController.selectedRunDiagramRun())],
   ["F", "Fit the whole scene", () => dom.resetView.click(), () => !dom.resetView.hidden],
+  ["M", "Measure two points", () => toggleMeasurementMode(), () => Boolean(currentState && !currentState.embed)],
+  ["P", "Toggle Ortho / Perspective projection", () => toggleCameraProjection(), () => Boolean(currentState && !currentState.embed)],
   // Through the checkbox, so it, the saved view and the badges stay in step.
   ["v", "Show or hide values", () => dom.valueLabelsToggle.click(), () => !dom.overlaysBlock.hidden],
   ["?", "Show this list", () => toggleShortcutOverlay(true), () => true]
 ];
+
+function toggleMeasurementMode() {
+  measuring = !measuring;
+  measurementPoints = [];
+  viewportRenderer?.setMeasurementPoints?.([]);
+  render();
+}
+
+function toggleCameraProjection() {
+  const next = currentState?.cameraProjection === "perspective" ? "ortho" : "perspective";
+  dispatch({ type: "setCameraProjection", projection: next });
+  render();
+}
+
+function cycleViewportBackdrop() {
+  const current = currentState?.viewportBackdrop ?? "light";
+  const next = BACKDROP_ORDER[(BACKDROP_ORDER.indexOf(current) + 1) % BACKDROP_ORDER.length];
+  dispatch({ type: "setViewportBackdrop", backdrop: next });
+  render();
+}
 
 function isTypingTarget(target) {
   if (!(target instanceof HTMLElement)) return false;

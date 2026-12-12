@@ -491,6 +491,23 @@
   display: none;
 }
 
+.contour-mode-toggle {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-height: 1.65rem;
+  margin-top: 0.2rem;
+  padding: 0.25rem 0.2rem 0.1rem;
+  border-top: 1px solid var(--graphite-line);
+  color: var(--chrome-text-1);
+  font-size: 0.75rem;
+  cursor: pointer;
+}
+
+.contour-mode-toggle input {
+  accent-color: var(--accent);
+}
+
 .strip-toggle {
   display: flex;
   align-items: center;
@@ -951,8 +968,37 @@
   flex: none;
   width: 1.1rem;
   height: .7rem;
-  border: 1px solid rgb(100 116 139 / 70%);
-  background: repeating-linear-gradient(-45deg, rgb(100 116 139 / 75%) 0 2px, rgb(156 163 175 / 30%) 2px 6px);
+  border: 1px solid rgb(143 161 184 / 55%);
+  background: repeating-linear-gradient(-45deg, rgb(143 161 184 / 42%) 0 1.5px, rgb(143 161 184 / 12%) 1.5px 6px);
+}
+
+.legend-quick-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.3rem;
+  padding-top: 0.15rem;
+}
+
+.legend-action-chip {
+  width: auto;
+  min-height: 1.35rem;
+  padding: 0.08rem 0.42rem;
+  border: 1px solid rgb(255 255 255 / 16%);
+  border-radius: 0.2rem;
+  background: rgb(38 50 58 / 88%);
+  color: var(--chrome-text-1);
+  font-family: var(--font-mono);
+  font-size: 0.64rem;
+  line-height: 1.2;
+  cursor: pointer;
+  transition: border-color 120ms ease, color 120ms ease, background-color 120ms ease;
+}
+
+.legend-action-chip:hover {
+  border-color: var(--accent);
+  background: #153b43;
+  color: var(--chrome-text);
 }
 
 .averaging-note,
@@ -1202,6 +1248,28 @@
   fill: var(--accent);
   stroke: var(--graphite-raised);
   stroke-width: 1;
+  cursor: pointer;
+  transition: r 100ms ease, fill 100ms ease;
+}
+
+.diagram-ordinate:hover {
+  fill: #ffffff;
+}
+
+.diagram-cursor {
+  stroke: var(--warning-on-dark);
+  stroke-width: 1.25;
+  stroke-dasharray: 3 2;
+  pointer-events: none;
+}
+
+.diagram-hover-readout {
+  margin: 0;
+  color: var(--chrome-text-1);
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  line-height: 1.4;
+  min-height: 1.1rem;
 }
 
 .diagram-tick,
@@ -1320,19 +1388,23 @@
   position: absolute;
   top: 0.6rem;
   right: 0.75rem;
+  z-index: 3;
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 1.9rem;
-  height: 1.9rem;
-  border: 1px solid #77858c;
-  border-radius: 0.25rem;
-  background: var(--paper-raised);
-  color: var(--muted);
+  width: 1.95rem;
+  height: 1.95rem;
+  border: 1px solid rgb(255 255 255 / 14%);
+  border-radius: 0.35rem;
+  background: rgb(21 28 34 / 88%);
+  backdrop-filter: blur(8px);
+  color: var(--chrome-text-1);
   cursor: pointer;
   font-family: var(--font-mono);
   font-size: 0.8rem;
   line-height: 1;
+  box-shadow: 0 4px 12px rgb(0 0 0 / 22%);
+  transition: border-color 120ms ease, color 120ms ease, background-color 120ms ease;
 }
 
 .legend-toggle[hidden] {
@@ -1340,14 +1412,15 @@
 }
 
 .legend-toggle:hover {
-  border-color: var(--focus-on-light);
-  color: var(--text);
+  border-color: var(--accent);
+  background: rgb(32 42 49 / 94%);
+  color: var(--chrome-text);
 }
 
 .legend-toggle[aria-expanded="true"] {
-  border-color: var(--focus-on-light);
-  background: rgb(12 16 22 / 94%);
-  color: #dbe4ec;
+  border-color: var(--accent);
+  background: #153b43;
+  color: var(--accent);
 }
 
 .body-legend-row {
@@ -1756,7 +1829,13 @@ body[data-rail-open="true"] .rail-toggle {
   right: 8.5rem;
   display: flex;
   align-items: center;
-  gap: 0.5rem;
+  gap: 0.35rem;
+  padding: 0.22rem 0.32rem;
+  border: 1px solid rgb(255 255 255 / 12%);
+  border-radius: 0.42rem;
+  background: rgb(21 28 34 / 88%);
+  backdrop-filter: blur(8px);
+  box-shadow: 0 6px 18px rgb(0 0 0 / 26%);
   /* Above the legend, which is the opaque panel the buttons were disappearing
      under. Raised together with the legend so the stacking order is stated
      rather than inherited: the camera row is a control and must be hit-testable
@@ -1771,29 +1850,54 @@ body[data-rail-open="true"] .rail-toggle {
 .camera-group {
   display: flex;
   align-items: center;
-  gap: 0.15rem;
+  gap: 0.18rem;
 }
 
 .camera-group + .camera-group {
-  padding-left: 0.5rem;
-  border-left: 1px solid var(--graphite-line);
+  padding-left: 0.38rem;
+  border-left: 1px solid rgb(255 255 255 / 14%);
 }
 
 .camera-controls button {
-  width: 2.3rem;
-  min-height: 1.8rem;
-  padding: 0.1rem;
+  width: 2.15rem;
+  min-height: 1.72rem;
+  padding: 0.1rem 0.2rem;
+  border: 1px solid transparent;
+  border-radius: 0.25rem;
+  background: transparent;
+  color: var(--chrome-text-1);
   font-family: var(--font-mono);
-  font-size: 0.68rem;
+  font-size: 0.67rem;
+  font-weight: 500;
   line-height: 1;
+  text-align: center;
+  transition: background-color 110ms ease, border-color 110ms ease, color 110ms ease;
+}
+
+.camera-controls button:hover {
+  border-color: rgb(255 255 255 / 16%);
+  background: rgb(42 53 61 / 92%);
+  color: var(--chrome-text);
+}
+
+.camera-controls button[aria-pressed="true"] {
+  border-color: var(--accent);
+  background: #153b43;
+  color: var(--accent);
+}
+
+.camera-controls button.camera-tool-wide {
+  width: auto;
+  min-width: 2.65rem;
+  padding: 0.1rem 0.42rem;
 }
 
 /* Lives inside .camera-controls now (moved there in renderCameraControls), so
    it is a chip in that column rather than a floating button of its own. */
 .camera-controls .reset-view {
-  width: 2.3rem;
-  min-height: 1.8rem;
-  margin-top: 0.25rem;
+  width: 2.15rem;
+  min-height: 1.72rem;
+  margin-top: 0;
   padding: 0.1rem;
   font-size: 0.85rem;
   line-height: 1;
@@ -1967,13 +2071,205 @@ button.selected,
   min-height: 0;
 }
 
-[data-deformation-preview] {
+[data-canvas][data-measuring="true"] {
+  cursor: crosshair;
+}
+
+[data-deformation-preview],
+[data-hud-overlay] {
   position: absolute;
   z-index: 1;
   inset: 0;
   width: 100%;
   height: 100%;
   pointer-events: none;
+}
+
+/* Live 3D hover probe: tracks cursor over pipes, beams, supports and results
+   without stealing clicks or obstructing orbit drags. */
+.viewport-probe {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 5;
+  display: grid;
+  gap: 0.12rem;
+  max-width: 17.5rem;
+  padding: 0.36rem 0.52rem;
+  border: 1px solid rgb(255 255 255 / 14%);
+  border-radius: 0.35rem;
+  background: rgb(15 21 26 / 92%);
+  backdrop-filter: blur(8px);
+  color: var(--chrome-text);
+  box-shadow: 0 8px 22px rgb(0 0 0 / 32%);
+  pointer-events: none;
+  will-change: transform;
+}
+
+.viewport-probe[hidden] {
+  display: none;
+}
+
+.probe-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.45rem;
+}
+
+.probe-title {
+  font-size: 0.76rem;
+  font-weight: 650;
+  color: var(--chrome-text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.probe-badge {
+  flex: 0 0 auto;
+  padding: 0.04rem 0.28rem;
+  border-radius: 0.18rem;
+  background: rgb(94 216 229 / 16%);
+  color: var(--accent);
+  font-family: var(--font-mono);
+  font-size: 0.58rem;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.probe-sub {
+  color: var(--chrome-text-1);
+  font-size: 0.68rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.probe-metric {
+  color: var(--accent);
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  font-weight: 600;
+}
+
+.probe-coords {
+  color: var(--chrome-text-2);
+  font-family: var(--font-mono);
+  font-size: 0.62rem;
+}
+
+/* Projected 3D callouts (Max/Min flags, pinned values, 3D distance readout). */
+.viewport-callouts {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.viewport-callout {
+  position: absolute;
+  left: 0;
+  top: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  margin: -1.85rem 0 0 0.55rem;
+  padding: 0.2rem 0.42rem;
+  border: 1px solid rgb(255 255 255 / 16%);
+  border-radius: 0.32rem;
+  background: rgb(15 21 26 / 92%);
+  backdrop-filter: blur(6px);
+  color: var(--chrome-text);
+  box-shadow: 0 6px 16px rgb(0 0 0 / 30%);
+  pointer-events: auto;
+  white-space: nowrap;
+  will-change: transform;
+}
+
+.viewport-callout::before {
+  content: "";
+  position: absolute;
+  left: -0.68rem;
+  bottom: -0.45rem;
+  width: 0.42rem;
+  height: 0.42rem;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 0 2px rgb(15 21 26 / 90%);
+  pointer-events: none;
+}
+
+.viewport-callout-max {
+  border-color: rgb(240 180 41 / 65%);
+}
+
+.viewport-callout-max::before {
+  background: var(--warning-on-dark);
+}
+
+.viewport-callout-min {
+  border-color: rgb(94 216 229 / 55%);
+}
+
+.viewport-callout-measure {
+  border-color: var(--accent);
+}
+
+.callout-tag {
+  padding: 0.04rem 0.25rem;
+  border-radius: 0.16rem;
+  background: rgb(94 216 229 / 18%);
+  color: var(--accent);
+  font-family: var(--font-mono);
+  font-size: 0.58rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.viewport-callout-max .callout-tag {
+  background: rgb(240 180 41 / 20%);
+  color: var(--warning-on-dark);
+}
+
+.callout-body {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.38rem;
+  font-size: 0.68rem;
+}
+
+.callout-body strong {
+  font-weight: 600;
+  color: var(--chrome-text);
+}
+
+.callout-value {
+  color: var(--chrome-text-1);
+  font-family: var(--font-mono);
+  font-size: 0.66rem;
+}
+
+.callout-dismiss {
+  display: inline-grid;
+  place-items: center;
+  width: 1.1rem;
+  height: 1.1rem;
+  padding: 0;
+  border: 0;
+  border-radius: 0.18rem;
+  background: transparent;
+  color: var(--chrome-text-2);
+  font-size: 0.8rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.callout-dismiss:hover {
+  background: rgb(255 255 255 / 12%);
+  color: var(--chrome-text);
 }
 
 pre {
@@ -2634,4 +2930,13 @@ body[data-embed="true"] .viewer-workspace:has(.inspector[hidden]) {
   max-width: 520px;
   border-radius: 0.2rem;
   background: var(--paper-raised);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .camera-controls button,
+  .legend-toggle,
+  .legend-action-chip,
+  .diagram-ordinate {
+    transition: none;
+  }
 }

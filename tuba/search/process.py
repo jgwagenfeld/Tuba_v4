@@ -60,7 +60,7 @@ def hydraulic_checks(bound, results):
 
 def evaluate_process_candidate(candidate, model, bound, *, backend, archive, history,
                                settings, structural_checks, wall_temperature_model,
-                               user_evaluator=None, process_import=None):
+                               user_evaluator=None, process_import=None, solver=None, pre_checks=()):
     """Evaluate one registered candidate and retain flow, mapping and FEA evidence.
 
     This is a single steady operating case. The caller owns the History run,
@@ -146,7 +146,7 @@ def evaluate_process_candidate(candidate, model, bound, *, backend, archive, his
 
     evaluation = evaluate_candidate(candidate, model,
         EvaluationContext({}, settings, specs, user_evaluator), archive=archive,
-        history=history, prepare_attempt=prepare)
+        history=history, solver=solver, pre_checks=pre_checks, prepare_attempt=prepare)
     decision = decide(evaluation, specs, settings.operations)
     history.append("candidate.decision", decision.to_dict(), candidate.id)
     return evaluation, decision

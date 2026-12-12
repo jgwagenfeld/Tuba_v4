@@ -102,7 +102,7 @@ export function workspaceView(state = {}, session = {}) {
 // the reader came back for; anything else - never solved, or stale because the
 // model moved since the solve - opens on the script, where the work is.
 export function openingStage(studio = {}) {
-  return studio.hasReview && !studio.reviewStale ? "review" : "build";
+  return (studio.hasReview && !studio.reviewStale) || studio.hasCandidates ? "review" : "build";
 }
 
 export function createWorkflowState({ review = null, embed = false } = {}) {

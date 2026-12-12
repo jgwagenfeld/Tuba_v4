@@ -121,6 +121,8 @@ class PreviewServer:
             geometry_handler=getattr(self, "geometry_request", None),
             package_preview_handler=getattr(self, "package_preview", None),
             package_export_handler=getattr(self, "package_export", None),
+            candidates_get_handler=getattr(self, "candidates_get", None),
+            candidates_post_handler=getattr(self, "candidates_post", None),
             project_name=getattr(getattr(self, "project", None), "name", None),
             comm_handler=getattr(self, "code_aster_commands", None),
             bound_host=self.host,
@@ -241,6 +243,8 @@ def _handler_factory(
     package_export_handler: Any = None,
     access: LocalAccess | None = None,
     process_handler: Any = None,
+    candidates_get_handler: Any = None,
+    candidates_post_handler: Any = None,
 ):
     # Host names a request may address; the Host check stops DNS rebinding.
     local_hosts = {"127.0.0.1", "localhost", "::1", bound_host.lower()}
@@ -288,6 +292,25 @@ def _handler_factory(
                 return
             if parsed.path in {"/api/mesh", "/api/mesh/convergence"} and mesh_handler is not None:
                 self._json_response(200, mesh_handler.status())
+                return
+            if (parsed.path == "/api/candidates" or parsed.path.startswith("/api/candidates/")) and candidates_get_handler is not None:
+                subpath = unquote(parsed.path.removeprefix("/api/candidates")).lstrip("/")
+                status, result = candidates_get_handler(subpath, parse_qs(parsed.query))
+                if isinstance(result, tuple) and len(result) == 2 and isinstance(result[0], bytes):
+                    raw_bytes, content_type = result
+                    data, encoded = _maybe_gzip(raw_bytes, content_type, self.headers.get("Accept-Encoding", ""))
+                    self.send_response(status)
+                    self._response_headers(bundle=True)
+                    self.send_header("Content-Type", content_type)
+                    if encoded:
+                        self.send_header("Content-Encoding", "gzip")
+                        self.send_header("Vary", "Accept-Encoding")
+                    self.send_header("Cache-Control", "no-store")
+                    self.send_header("Content-Length", str(len(data)))
+                    self.end_headers()
+                    self.wfile.write(data)
+                else:
+                    self._json_response(status, result)
                 return
             if parsed.path == "/api/ifc/export" and ifc_handler is not None:
                 if not self._same_origin():
@@ -411,6 +434,16 @@ def _handler_factory(
                 self.wfile.write(json.dumps({"ok": False, "error": "invalid Content-Length"}).encode("utf-8"))
                 return
             parsed = urlparse(self.path)
+            if parsed.path.startswith("/api/candidates/") and candidates_post_handler is not None:
+                subpath = unquote(parsed.path.removeprefix("/api/candidates/")).strip("/")
+                try:
+                    payload = json.loads(self.rfile.read(length) if length else b"{}")
+                except ValueError as exc:
+                    self._json_response(400, {"ok": False, "error": str(exc)})
+                    return
+                status, result = candidates_post_handler(subpath, payload)
+                self._json_response(status, result)
+                return
             if parsed.path == "/api/process/run" and process_handler is not None:
                 try:
                     if json.loads(self.rfile.read(length) if length else b"{}") != {}:

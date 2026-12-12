@@ -261,6 +261,10 @@ export function createViewerState(bundle) {
     utilizationThreshold: null,
     visualDeformationScale: Number(activeGeometryState?.data?.visual_scale ?? activeGeometryState?.data?.displacement_scale ?? 1),
     modelColorBy: "default",
+    viewportBackdrop: "light",
+    cameraProjection: "ortho",
+    continuousPipeContours: true,
+    maxMinCalloutsVisible: false,
     visibleOverlayIds: overlays.filter((overlay) => overlay.visible !== false).map((overlay) => overlay.id),
     visibleObjectIds: []
   };

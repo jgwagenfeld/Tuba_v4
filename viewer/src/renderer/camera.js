@@ -77,6 +77,53 @@ export function createEngineeringCamera(aspect) {
   return camera;
 }
 
+export function createPerspectiveEngineeringCamera(aspect) {
+  const safeAspect = positiveNumber(aspect) ?? 1;
+  const camera = new THREE.PerspectiveCamera(38, safeAspect, 0.01, 10000);
+  camera.up.set(0, 0, 1);
+  camera.userData.viewportAspect = safeAspect;
+  return camera;
+}
+
+// Preserve framing and orientation seamlessly when toggling Ortho <-> Perspective.
+export function syncCameraProjection(fromCamera, toCamera, target) {
+  const focus = target ? target.clone() : new THREE.Vector3();
+  const offset = fromCamera.position.clone().sub(focus);
+  const currentDist = Math.max(offset.length(), 1e-4);
+  const direction = offset.lengthSq() > 1e-12 ? offset.normalize() : new THREE.Vector3(1, -1, 0.65).normalize();
+
+  toCamera.userData.viewportSize = fromCamera.userData.viewportSize ? { ...fromCamera.userData.viewportSize } : undefined;
+  toCamera.userData.viewportInsets = fromCamera.userData.viewportInsets ? { ...fromCamera.userData.viewportInsets } : {};
+  toCamera.userData.viewportAspect = fromCamera.userData.viewportAspect;
+  toCamera.userData.fitExtents = fromCamera.userData.fitExtents ? { ...fromCamera.userData.fitExtents } : undefined;
+  toCamera.userData.fitHalfHeight = fromCamera.userData.fitHalfHeight;
+  toCamera.userData.fitBounds = fromCamera.userData.fitBounds ? [...fromCamera.userData.fitBounds] : undefined;
+
+  if (toCamera.userData.viewportSize) {
+    resizeCameraViewport(toCamera, toCamera.userData.viewportSize.width, toCamera.userData.viewportSize.height, toCamera.userData.viewportInsets);
+  }
+  toCamera.up.copy(fromCamera.up);
+
+  if (fromCamera.isOrthographicCamera && toCamera.isPerspectiveCamera) {
+    const visibleHalfHeight = Math.max((fromCamera.top - fromCamera.bottom) / (2 * Math.max(fromCamera.zoom, 1e-4)), 1e-4);
+    const fovRad = THREE.MathUtils.degToRad(toCamera.fov || 38);
+    const matchedDist = Math.max(visibleHalfHeight / Math.tan(fovRad / 2), 1e-3);
+    toCamera.position.copy(focus).addScaledVector(direction, matchedDist);
+  } else if (fromCamera.isPerspectiveCamera && toCamera.isOrthographicCamera) {
+    const fovRad = THREE.MathUtils.degToRad(fromCamera.fov || 38);
+    const visibleHalfHeight = Math.max(currentDist * Math.tan(fovRad / 2), 1e-4);
+    const orthoBaseHalfHeight = Math.max((toCamera.top - toCamera.bottom) / 2, 1e-4);
+    toCamera.zoom = THREE.MathUtils.clamp(orthoBaseHalfHeight / visibleHalfHeight, 0.05, 20);
+    toCamera.position.copy(focus).addScaledVector(direction, Math.max(currentDist, 1));
+  } else {
+    toCamera.position.copy(fromCamera.position);
+  }
+  toCamera.lookAt(focus);
+  toCamera.updateProjectionMatrix();
+  toCamera.updateMatrixWorld(true);
+  return toCamera;
+}
+
 function renderedFitBounds(request, graph) {
   if (!request?.objectIds?.length || !graph) return request?.bounds;
   const selected = new Set(request.objectIds);
@@ -89,12 +136,14 @@ function renderedFitBounds(request, graph) {
   return clampBoundsToSpan(bounds, request.maxSpan) ?? bounds;
 }
 
-export function createCameraFitController(camera, controls = null) {
+export function createCameraFitController(cameraOrGetter, controls = null) {
   let initialized = false;
   let appliedRequestId = null;
+  const getCamera = typeof cameraOrGetter === "function" ? cameraOrGetter : () => cameraOrGetter;
 
   return {
     apply(state, sceneBounds, depthBounds = sceneBounds, graph = null) {
+      const camera = getCamera();
       const request = state?.camera?.fitRequest;
       let fit = null;
       if (!initialized) {
@@ -117,7 +166,7 @@ export function createCameraFitController(camera, controls = null) {
 // making far arbitrarily huge cannot repair geometry behind the camera.
 export function updateCameraDepthRange(camera, bounds) {
   const normalized = normalizeBounds(bounds);
-  if (!camera.isOrthographicCamera || !normalized) return;
+  if (!normalized || (!camera.isOrthographicCamera && !camera.isPerspectiveCamera)) return;
   const direction = camera.getWorldDirection(new THREE.Vector3());
   const corner = new THREE.Vector3();
   let closest = Infinity;
@@ -133,16 +182,27 @@ export function updateCameraDepthRange(camera, bounds) {
     furthest = Math.max(furthest, depth);
   }
   const padding = Math.max((furthest - closest) * 0.05, 1e-4);
-  if (closest < padding) {
-    const shift = padding - closest;
-    camera.position.addScaledVector(direction, -shift);
-    closest += shift;
-    furthest += shift;
-    camera.updateMatrixWorld(true);
+  if (camera.isOrthographicCamera) {
+    if (closest < padding) {
+      const shift = padding - closest;
+      camera.position.addScaledVector(direction, -shift);
+      closest += shift;
+      furthest += shift;
+      camera.updateMatrixWorld(true);
+    }
+    const near = Math.max(0, closest - padding);
+    const far = Math.max(near + padding, furthest + padding);
+    if (camera.near !== near || camera.far !== far) {
+      camera.near = near;
+      camera.far = far;
+      camera.updateProjectionMatrix();
+    }
+    return;
   }
-  const near = Math.max(0, closest - padding);
-  const far = Math.max(near + padding, furthest + padding);
-  if (camera.near !== near || camera.far !== far) {
+  const span = Math.max(furthest - closest, 1);
+  const near = Math.max(span * 0.001, closest - padding, 0.01);
+  const far = Math.max(near + span * 2, furthest + padding * 4);
+  if (Math.abs(camera.near - near) > 1e-5 || Math.abs(camera.far - far) > 1e-3) {
     camera.near = near;
     camera.far = far;
     camera.updateProjectionMatrix();
@@ -215,7 +275,10 @@ export function resizeCameraViewport(camera, width, height, insets = {}) {
     camera.setViewOffset(width, height, (inset("right") - inset("left")) / 2,
       (inset("bottom") - inset("top")) / 2, width, height);
   } else {
+    const inset = (side) => Math.max(0, Number(insets[side]) || 0);
     camera.aspect = width / height;
+    camera.setViewOffset(width, height, (inset("right") - inset("left")) / 2,
+      (inset("bottom") - inset("top")) / 2, width, height);
     camera.updateProjectionMatrix();
   }
 }
@@ -326,9 +389,23 @@ export function orbitCameraBy(camera, target, deltaAzimuth, deltaPolar) {
   return true;
 }
 
-export function zoomCameraBy(camera, factor) {
-  if (!camera.isOrthographicCamera || !Number.isFinite(factor) || factor <= 0) return false;
-  camera.zoom = THREE.MathUtils.clamp(camera.zoom * factor, 0.05, 20);
-  camera.updateProjectionMatrix();
-  return true;
+export function zoomCameraBy(camera, factor, target = null) {
+  if (!Number.isFinite(factor) || factor <= 0) return false;
+  if (camera.isOrthographicCamera) {
+    camera.zoom = THREE.MathUtils.clamp(camera.zoom * factor, 0.05, 20);
+    camera.updateProjectionMatrix();
+    return true;
+  }
+  if (camera.isPerspectiveCamera) {
+    const focus = target ?? new THREE.Vector3();
+    const offset = camera.position.clone().sub(focus);
+    const current = offset.length();
+    if (!(current > 1e-6)) return false;
+    const nextDist = THREE.MathUtils.clamp(current / factor, 0.05, 5000);
+    camera.position.copy(focus).add(offset.normalize().multiplyScalar(nextDist));
+    camera.lookAt(focus);
+    camera.updateMatrixWorld(true);
+    return true;
+  }
+  return false;
 }
