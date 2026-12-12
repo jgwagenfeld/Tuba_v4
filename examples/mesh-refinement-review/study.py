@@ -1,5 +1,5 @@
 """Two authentic Code_Aster levels with unchanged physics and target extents."""
-from tuba.project.study import build_study_review
+from tuba.study_review import build_study_review
 
 LOAD_CASES = ("Bending",)
 SOLVER_OPTIONS = {"pipe_modelization": "TUYAU_3M"}

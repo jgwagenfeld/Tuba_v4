@@ -18,7 +18,7 @@ from tuba.process.dexpi import MAX_XML_BYTES, import_dexpi_segment
 from tuba.process.modelica import OpenModelicaBackend
 from tuba.process.pandapipes import PandapipesBackend
 from tuba.process.structural import WALL_TEMPERATURE_MODEL
-from tuba.process.workflow import evaluate_process_candidate, hydraulic_check_specs
+from tuba.search.process import evaluate_process_candidate, hydraulic_check_specs
 from tuba.search.artifacts import ArtifactStore, atomic_json, no_links
 from tuba.search.contracts import Candidate, CheckSpec
 from tuba.search.history import History

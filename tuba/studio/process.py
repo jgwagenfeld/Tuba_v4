@@ -4,9 +4,9 @@ from __future__ import annotations
 from copy import deepcopy
 from dataclasses import asdict
 
-from .network import BoundProcessNetwork
-from .structural import WALL_TEMPERATURE_MODEL, apply_fluid_loads
-from .workflow import hydraulic_checks
+from tuba.process.network import BoundProcessNetwork
+from tuba.process.structural import WALL_TEMPERATURE_MODEL, apply_fluid_loads
+from tuba.search.process import hydraulic_checks
 
 
 def process_bound(namespace):

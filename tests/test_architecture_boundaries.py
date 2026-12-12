@@ -28,9 +28,6 @@ KNOWN_BIDIRECTIONAL_CYCLES: frozenset[tuple[str, str]] = frozenset(
         ("geometry", "tuba.model"),
         ("geometry", "tuba.physical"),
         ("meshing", "tuba.model"),
-        ("plotting", "solver"),
-        ("process", "search"),
-        ("project", "reporting"),
         ("solver", "tuba.model"),
         ("tuba.builder", "tuba.model"),
         ("tuba.fragments", "tuba.model"),
@@ -124,7 +121,26 @@ def test_analysis_and_project_do_not_import_studio_or_preview():
     adj = _subpackage_import_graph()
     assert "visualization" not in adj.get("analysis", set())
     assert "studio" not in adj.get("analysis", set())
-    assert "studio" not in adj.get("project", set())
+    assert not ({"reporting", "visualization", "studio", "search", "process"} & adj.get("project", set()))
+    assert not ({"search", "studio", "project"} & adj.get("process", set()))
+    assert not ({"plotting", "project"} & adj.get("solver", set()))
+
+
+def test_core_analysis_domain_modules_do_not_import_solver():
+    allowed_orchestrators = {"code_aster_artifacts.py", "code_aster_notebook.py", "mesh_convergence.py"}
+    leaks: list[str] = []
+    for path in sorted((TUBA_ROOT / "analysis").glob("*.py")):
+        if path.name in allowed_orchestrators:
+            continue
+        tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
+        for node in ast.walk(tree):
+            if isinstance(node, ast.ImportFrom) and node.module and node.module.startswith("tuba.solver"):
+                leaks.append(f"{path.name}:{node.lineno} -> {node.module}")
+            elif isinstance(node, ast.Import):
+                for alias in node.names:
+                    if alias.name.startswith("tuba.solver"):
+                        leaks.append(f"{path.name}:{node.lineno} -> {alias.name}")
+    assert leaks == [], f"Core analysis modules imported tuba.solver: {leaks}"
 
 
 def test_no_new_bidirectional_subpackage_cycles():

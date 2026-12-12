@@ -106,7 +106,7 @@ class ProjectStudioServer(PreviewServer):
         self.mesh_jobs = MeshJobManager(self)
 
     def _process_inputs(self):
-        from tuba.process.studio import process_bound
+        from tuba.studio.process import process_bound
 
         bound = process_bound(self.namespace or {})
         if bound is None:
@@ -119,7 +119,7 @@ class ProjectStudioServer(PreviewServer):
             sort_keys=True, allow_nan=False).encode()).hexdigest()
 
     def process_info(self):
-        from tuba.process.studio import process_bound
+        from tuba.studio.process import process_bound
         from tuba.project.claim import solve_claimed
 
         bound = (self.namespace or {}).get("process")
@@ -140,7 +140,7 @@ class ProjectStudioServer(PreviewServer):
             else:
                 info.update(status=attempt["status"], error=attempt.get("error"))
         if info["status"] == "passed":
-            from tuba.process.studio import validate_process_study
+            from tuba.studio.process import validate_process_study
             try:
                 validate_process_study(bound, self.study)
             except (TypeError, ValueError) as exc:
@@ -154,7 +154,7 @@ class ProjectStudioServer(PreviewServer):
             return self._analysis_namespace_locked(verify=verify)
 
     def _analysis_namespace_locked(self, *, verify=True):
-        from tuba.process.studio import mapped_namespace, process_bound
+        from tuba.studio.process import mapped_namespace, process_bound
 
         bound = process_bound(self.namespace or {})
         if bound is None:
@@ -181,7 +181,7 @@ class ProjectStudioServer(PreviewServer):
     def start_process(self):
         """Use the existing project job slot and retain each real hydraulic attempt."""
         from tuba._io import atomic_json as _atomic_json
-        from tuba.process.studio import process_bound
+        from tuba.studio.process import process_bound
         from tuba.project.claim import claim_solve, solve_claimed, SolveBusy
         from uuid import uuid4
 
@@ -248,7 +248,7 @@ class ProjectStudioServer(PreviewServer):
     def _run_process(self, attempt, claim):
         from tuba._io import atomic_json as _atomic_json
         from tuba.process.pandapipes import PandapipesBackend
-        from tuba.process.studio import process_projection
+        from tuba.studio.process import process_projection
 
         def atomic_json(path: Path, value: dict) -> None:
             _atomic_json(path, value, replace=False, check_links=True, fsync=True,
@@ -491,7 +491,7 @@ class ProjectStudioServer(PreviewServer):
                 source = Path(asset.source_path)
                 self._watched_paths.add(source.resolve() if source.is_absolute() else (self.project.root / source).resolve())
             validate_model(new_model)
-            from tuba.process.studio import process_bound
+            from tuba.studio.process import process_bound
             process_bound(namespace)
             self.model = new_model
             # Kept for Solve: a study reviews the script's globals, not just the model.
@@ -623,7 +623,7 @@ class ProjectStudioServer(PreviewServer):
             analysis_meshes=self._current_build_meshes(model),
             volume_export=settings.volume_export if settings else None, clash_results=self._model_clashes(model)))
         from tuba.process.review import attach_process_declaration, attach_process_review
-        from tuba.process.studio import process_bound
+        from tuba.studio.process import process_bound
         bound = process_bound(self.namespace or {})
         if bound is not None:
             process = self.process_info()

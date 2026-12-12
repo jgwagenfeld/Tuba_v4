@@ -16,9 +16,9 @@ from pathlib import Path, PureWindowsPath
 import shutil
 from typing import Any, Literal
 
+from tuba.analysis.attestation import execution_trust, load_code_aster_execution_attestation
 from tuba.analysis.provenance import SolverInputIdentity, require_matching_solver_input_identities
 from tuba.analysis.run import AnalysisRun
-from tuba.solver.code_aster_runtime import execution_trust, load_code_aster_execution_attestation
 
 ARTIFACTS = "artifacts"
 _UNSAFE = frozenset('<>:"/\\|?*')

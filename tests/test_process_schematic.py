@@ -7,7 +7,7 @@ import pytest
 
 from examples.process_network.model import build_model, process_inputs
 from tuba.process.review import attach_process_review
-from tuba.process.workflow import hydraulic_check_specs
+from tuba.search.process import hydraulic_check_specs
 from tuba.visualization import SceneRequest, build_visualization_scene
 
 

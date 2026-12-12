@@ -16,6 +16,7 @@ from typing import Any
 from tuba.analysis.provenance import (
     attached_support_coupling,
     CODE_ASTER_COMPILER_ID,
+    compiler_id_for,
     MIXED_CODE_ASTER_COMPILER_ID,
     VOLUME_CODE_ASTER_COMPILER_ID,
 )
@@ -61,15 +62,6 @@ def subdivides_straight_segments(
     return element.type in {"beam", "cable"} or (
         element.type == "pipe_straight" and pipe_modelization is PipeModelization.POU_D_T
     )
-
-
-def compiler_id_for(metadata: Mapping[str, Any]) -> str:
-    """The compiler id the flags in *metadata* describe: the one mapping every consumer reads."""
-    if metadata.get("mixed_analysis"):
-        return MIXED_CODE_ASTER_COMPILER_ID
-    if metadata.get("volume_analysis"):
-        return VOLUME_CODE_ASTER_COMPILER_ID
-    return CODE_ASTER_COMPILER_ID
 
 
 def beam_contract(

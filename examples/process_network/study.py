@@ -5,7 +5,7 @@ calling this study. The wall-temperature approximation is an explicit input;
 hydraulic success alone is not a completed structural evaluation.
 """
 
-from tuba.project.study import build_study_review
+from tuba.study_review import build_study_review
 
 
 LOAD_CASES = ("WaterOperating",)

@@ -10,11 +10,9 @@ from typing import Any
 from tuba.analysis.results import ResultState, result_state_from_fea_results
 from tuba.analysis.run import AnalysisRun
 from tuba.analysis.study import AnalysisStudy
+from tuba.analysis.attestation import execution_trust
 from tuba.analysis.provenance import SolverInputIdentity
 from tuba.solver.aster_sidecar import load_and_attest_artifact_chain
-from tuba.solver.code_aster_runtime import (
-    execution_trust,
-)
 
 
 def import_code_aster_artifacts(

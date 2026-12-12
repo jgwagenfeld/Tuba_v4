@@ -12,7 +12,7 @@ from examples.process_network.run import structural_checks
 from tests.test_process_modelica import install_execution_fixture
 from tuba.process.review import attach_process_review
 from tuba.process.structural import WALL_TEMPERATURE_MODEL
-from tuba.process.workflow import evaluate_process_candidate
+from tuba.search.process import evaluate_process_candidate
 from tuba.project.study import StudySettings
 from tuba.search.artifacts import ArtifactStore
 from tuba.search.contracts import Candidate

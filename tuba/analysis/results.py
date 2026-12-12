@@ -8,13 +8,13 @@ from typing import Any
 
 import numpy as np
 
-from tuba.solver.base import ContactResult, ElementResult, FEAResults, NodeResult
-from tuba.solver.compiler_contract import compiler_id_for
 from tuba.analysis.buckling import BucklingResult
+from tuba.analysis.fea_results import ContactResult, ElementResult, FEAResults, NodeResult
 from tuba.analysis.mesh import AnalysisMesh
 from tuba.analysis.study import AnalysisStudy
 from tuba.analysis.provenance import (
     SolverInputIdentity,
+    compiler_id_for,
     require_matching_solver_input_identities,
     validate_solver_input_identity,
 )

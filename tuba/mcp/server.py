@@ -1279,7 +1279,7 @@ def solve_model(
     try:
         namespace = _fresh_namespace()
         if namespace.get("process") is not None:
-            from tuba.process.studio import process_bound
+            from tuba.studio.process import process_bound
 
             bound = process_bound(namespace)
             model = namespace["model"]

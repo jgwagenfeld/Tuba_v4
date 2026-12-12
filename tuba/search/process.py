@@ -11,7 +11,7 @@ from tuba.search.contracts import CheckResult, CheckSpec, EvaluationContext, dec
 from tuba.search.evaluate import evaluate_candidate
 from tuba.search.run import digest, objective_values
 
-from .structural import apply_fluid_loads
+from tuba.process.structural import apply_fluid_loads
 
 
 def hydraulic_check_specs(bound):

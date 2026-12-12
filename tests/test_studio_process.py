@@ -11,7 +11,7 @@ import pytest
 
 from tuba.process.modelica import HydraulicResults
 from tuba.process.pandapipes import PandapipesBackend
-from tuba.process.studio import mapped_namespace, process_projection
+from tuba.studio.process import mapped_namespace, process_projection
 from tuba.studio.server import ProjectStudioServer
 from tests.test_process_structural import _circuit, _fixture_results
 

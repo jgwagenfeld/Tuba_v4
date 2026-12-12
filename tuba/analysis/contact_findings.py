@@ -29,7 +29,7 @@ import math
 from dataclasses import dataclass
 from typing import Any, Iterable, Sequence
 
-from tuba.solver.base import ContactResult
+from tuba.analysis.fea_results import ContactResult
 
 #: Tolerances, matching the ones the native reader applies in
 #: ``tuba.solver.contact_results``, so a finding and a status can never disagree

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import math
 
+from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Any
 
@@ -149,6 +150,15 @@ def build_solver_input_identity(
         schema_id=MODEL_SCHEMA_ID,
         compiler_id=compiler_id,
     )
+
+
+def compiler_id_for(metadata: Mapping[str, Any]) -> str:
+    """The compiler id the flags in *metadata* describe: the one mapping every consumer reads."""
+    if metadata.get("mixed_analysis"):
+        return MIXED_CODE_ASTER_COMPILER_ID
+    if metadata.get("volume_analysis"):
+        return VOLUME_CODE_ASTER_COMPILER_ID
+    return CODE_ASTER_COMPILER_ID
 
 
 def attached_support_coupling(model: Any) -> str | None:

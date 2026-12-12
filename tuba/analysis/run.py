@@ -6,14 +6,14 @@ from dataclasses import dataclass, field
 import math
 from typing import Any
 
-from tuba.analysis.mesh import AnalysisMesh
-from tuba.analysis.results import ResultState
-from tuba.analysis.study import AnalysisStudy
-from tuba.solver.base import FEAResults
-from tuba.solver.code_aster_runtime import (
+from tuba.analysis.attestation import (
     expected_code_aster_artifact_files,
     validate_code_aster_execution_attestation_payload,
 )
+from tuba.analysis.fea_results import FEAResults
+from tuba.analysis.mesh import AnalysisMesh
+from tuba.analysis.results import ResultState
+from tuba.analysis.study import AnalysisStudy
 
 
 @dataclass(frozen=True)

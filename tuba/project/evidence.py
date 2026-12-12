@@ -17,13 +17,10 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Literal
 
+from tuba.analysis.attestation import execution_trust, load_code_aster_execution_attestation
 from tuba.analysis.provenance import SolverInputIdentity
 from tuba.analysis.staged_run import operation_folder_name
-from tuba.solver.code_aster_runtime import (
-    execution_trust,
-    exported_study_matches,
-    load_code_aster_execution_attestation,
-)
+from tuba.solver.code_aster_runtime import exported_study_matches
 
 EVIDENCE = "evidence"
 ATTESTATION = "study_execution.json"

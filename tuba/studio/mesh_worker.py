@@ -36,7 +36,7 @@ def run(project_root, directory):
             raise ValueError(f"Source changed during worker preparation: {path}")
     if "process_model" in request:
         from tuba.model import TubaModel
-        from tuba.process.studio import process_bound
+        from tuba.studio.process import process_bound
 
         # The host verified hydraulics before issuing this exact model identity.
         bound = process_bound(namespace)
