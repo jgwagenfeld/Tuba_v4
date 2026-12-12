@@ -19,6 +19,7 @@ import socket
 import struct
 import threading
 import time
+from dataclasses import dataclass, field
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any
@@ -40,11 +41,11 @@ class PreviewEventBroker:
         self._lock = threading.RLock()
         self.closed = False
 
-    def add(self, client: "_WebSocketClient") -> None:
+    def add(self, client: _WebSocketClient) -> None:
         with self._lock:
             self._clients.add(client)
 
-    def remove(self, client: "_WebSocketClient") -> None:
+    def remove(self, client: _WebSocketClient) -> None:
         with self._lock:
             self._clients.discard(client)
 
@@ -105,7 +106,7 @@ class PreviewServer:
     def ws_url(self) -> str:
         return f"ws://{self.host}:{self.port}/preview/ws"
 
-    def start(self) -> "PreviewServer":
+    def start(self) -> PreviewServer:
         self.out_dir.mkdir(parents=True, exist_ok=True)
         handler = _handler_factory(
             self.out_dir,
@@ -225,6 +226,594 @@ class PreviewServer:
         raise NotImplementedError("PreviewServer.code_aster_commands")
 
 
+@dataclass
+class _HandlerContext:
+    out_dir: Path
+    broker: PreviewEventBroker
+    local_hosts: set[str]
+    viewer_root: Path | None
+    access: LocalAccess
+    script_get_handler: Any = None
+    script_post_handler: Any = None
+    solve_handler: Any = None
+    project_handler: Any = None
+    ifc_handler: Any = None
+    project_name: str | None = None
+    comm_handler: Any = None
+    profiles_handler: Any = None
+    geometry_handler: Any = None
+    mesh_handler: Any = None
+    package_preview_handler: Any = None
+    package_export_handler: Any = None
+    process_handler: Any = None
+    candidates_get_handler: Any = None
+    candidates_post_handler: Any = None
+    package_lock: threading.Lock = field(default_factory=threading.Lock)
+    package_nonce: tuple[str, bool, float] | None = None
+
+
+class _PreviewRequestHandler(BaseHTTPRequestHandler):
+    server_version = "TubaPreview/0.1"
+    _ctx: _HandlerContext
+
+    def setup(self) -> None:
+        super().setup()
+        self.connection.settimeout(10)
+
+    def log_message(self, _format: str, *_args: Any) -> None:
+        return
+
+    def do_OPTIONS(self) -> None:
+        access = self._ctx.access
+        # Browser preflights carry header names, not their credential values.
+        dev_preflight = (
+            access.allowed_dev_origin is not None
+            and self.headers.get("Origin") == access.allowed_dev_origin
+            and access.browser_request(self.headers, self._local_host())
+        )
+        if not dev_preflight and not self._may_serve():
+            self._refuse()
+            return
+        self.send_response(204)
+        self._response_headers()
+        self.end_headers()
+
+    def do_GET(self) -> None:
+        if not self._may_serve():
+            # Also before the WebSocket upgrade: a foreign page must not subscribe to events.
+            self._refuse()
+            return
+        ctx = self._ctx
+        parsed = urlparse(self.path)
+        if parsed.path in {"/api/package/preview", "/api/package/export"} and ctx.package_export_handler is not None:
+            if parsed.path.endswith("/export"):
+                self._json_response(405, {"ok": False, "error": "Package creation requires authenticated POST."})
+            else:
+                self._package_request(parsed, export=False)
+            return
+        if parsed.path in {"/api/mesh", "/api/mesh/convergence"} and ctx.mesh_handler is not None:
+            self._json_response(200, ctx.mesh_handler.status())
+            return
+        if (
+            parsed.path == "/api/candidates" or parsed.path.startswith("/api/candidates/")
+        ) and ctx.candidates_get_handler is not None:
+            self._handle_candidates_get(parsed)
+            return
+        if parsed.path == "/api/ifc/export" and ctx.ifc_handler is not None:
+            if not self._same_origin():
+                self._refuse()
+                return
+            self._ifc_response("export", ctx.ifc_handler("export"))
+            return
+        if parsed.path == "/preview/ws":
+            self._handle_websocket()
+            return
+        if parsed.path == "/api/project" and ctx.project_handler is not None:
+            self._serve_json_endpoint(ctx.project_handler)
+            return
+        if parsed.path == "/api/profiles" and ctx.profiles_handler is not None:
+            self._serve_json_endpoint(ctx.profiles_handler)
+            return
+        if parsed.path == "/api/comm" and ctx.comm_handler is not None:
+            status, result = ctx.comm_handler(parse_qs(parsed.query).get("case", [""])[0])
+            self._json_response(status, result)
+            return
+        if parsed.path in ("/api/script", "/model.py") and ctx.script_get_handler is not None:
+            self._serve_script_get()
+            return
+        self._serve_file(parsed.path)
+
+    def do_POST(self) -> None:
+        if not self._same_origin():
+            # Every POST route mutates the model or runs Python on this machine.
+            self._refuse()
+            return
+        ctx = self._ctx
+        parsed = urlparse(self.path)
+        if parsed.path == "/api/package/export" and ctx.package_export_handler is not None:
+            self._package_request(parsed, export=True)
+            return
+        if parsed.path in ("/api/geometry/preview", "/api/geometry/store") and ctx.geometry_handler is not None:
+            self._handle_geometry_post(parsed.path)
+            return
+        if (
+            parsed.path in ("/api/ifc/preview", "/api/ifc/attach", "/api/ifc/remove", "/api/ifc/convert")
+            and ctx.ifc_handler is not None
+        ):
+            self._handle_ifc_post(parsed.path)
+            return
+        length = self._content_length()
+        if length is None:
+            # Answered before any body is read or handler runs: a value that would not parse, or was
+            # too large to read, used to drop the connection.
+            self._json_response(400, {"ok": False, "error": "invalid Content-Length"})
+            return
+        if parsed.path.startswith("/api/candidates/") and ctx.candidates_post_handler is not None:
+            self._handle_candidates_post(parsed.path, length)
+            return
+        if parsed.path == "/api/process/run" and ctx.process_handler is not None:
+            self._handle_process_post(length)
+            return
+        if parsed.path == "/api/solve" and ctx.solve_handler is not None:
+            self._handle_solve_post(length)
+            return
+        if parsed.path in {"/api/mesh", "/api/mesh/convergence"} and ctx.mesh_handler is not None:
+            self._handle_mesh_post(parsed.path, length)
+            return
+        if parsed.path in ("/api/script", "/model.py"):
+            self._handle_script_post(length)
+            return
+        self.send_response(404)
+        self._response_headers()
+        self.end_headers()
+
+    def do_DELETE(self) -> None:
+        if not self._same_origin():
+            self._refuse()
+            return
+        path = urlparse(self.path).path
+        if path.startswith("/api/mesh/") and self._ctx.mesh_handler is not None:
+            self._json_response(*self._ctx.mesh_handler.cancel(path.removeprefix("/api/mesh/")))
+        else:
+            self._json_response(404, {"ok": False, "error": "No such route."})
+
+    def _serve_json_endpoint(self, handler: Any) -> None:
+        try:
+            payload = handler()
+            status = 200
+        except Exception as exc:
+            payload = {"ok": False, "error": str(exc)}
+            status = 500
+        self._json_response(status, payload)
+
+    def _serve_script_get(self) -> None:
+        try:
+            snapshot = self._ctx.script_get_handler()
+            payload = {"ok": True, **snapshot}
+            status = 200
+        except Exception as exc:
+            payload = {"ok": False, "error": str(exc)}
+            status = 500
+        self._json_response(status, payload)
+
+    def _handle_geometry_post(self, path: str) -> None:
+        try:
+            size = int(self.headers.get("Content-Length", ""))
+        except ValueError:
+            size = 0
+        if size > _MAX_BODY_BYTES:
+            self.close_connection = True
+            self._json_response(413, {"ok": False, "error": "Geometry upload exceeds 16 MiB"})
+            return
+        media_type = self.headers.get("Content-Type", "").split(";", 1)[0].strip().lower()
+        if size < 1 or self.headers.get("Transfer-Encoding") or media_type != "application/octet-stream":
+            self.close_connection = True
+            self._json_response(400, {"ok": False, "error": "Expected bounded nonempty application/octet-stream body"})
+            return
+        body = self.rfile.read(size)
+        if len(body) != size:
+            self.close_connection = True
+            self._json_response(400, {"ok": False, "error": "Geometry upload body is truncated"})
+            return
+        status, result = self._ctx.geometry_handler(
+            path.rsplit("/", 1)[1],
+            body,
+            self.headers.get("X-Geometry-Name", ""),
+            self.headers.get("X-Geometry-Options", ""),
+        )
+        self._json_response(status, result)
+
+    def _handle_ifc_post(self, path: str) -> None:
+        raw = self.headers.get("Content-Length")
+        try:
+            size = int(raw) if raw is not None else 0
+        except ValueError:
+            size = 0
+        if size > _MAX_BODY_BYTES:
+            self.close_connection = True
+            self._ifc_response("error", (413, {"ok": False, "error": "IFC request exceeds 16 MiB"}))
+            return
+        route = path.rsplit("/", 1)[1]
+        expected_media = "application/octet-stream" if route in ("preview", "attach") else "application/json"
+        actual_media = self.headers.get("Content-Type", "").split(";", 1)[0].strip().lower()
+        if size < 1 or (route in ("remove", "convert") and size > 65536) or actual_media != expected_media:
+            self._ifc_response("error", (400, {"ok": False, "error": f"Expected nonempty {expected_media} body"}))
+            return
+        name = self.headers.get("X-IFC-Name", "reference.ifc")
+        self._ifc_response(route, self._ctx.ifc_handler(route, self.rfile.read(size), name))
+
+    def _handle_candidates_get(self, parsed: Any) -> None:
+        subpath = unquote(parsed.path.removeprefix("/api/candidates")).lstrip("/")
+        status, result = self._ctx.candidates_get_handler(subpath, parse_qs(parsed.query))
+        if isinstance(result, tuple) and len(result) == 2 and isinstance(result[0], bytes):
+            raw_bytes, content_type = result
+            data, encoded = _maybe_gzip(raw_bytes, content_type, self.headers.get("Accept-Encoding", ""))
+            self.send_response(status)
+            self._response_headers(bundle=True)
+            self.send_header("Content-Type", content_type)
+            if encoded:
+                self.send_header("Content-Encoding", "gzip")
+                self.send_header("Vary", "Accept-Encoding")
+            self.send_header("Cache-Control", "no-store")
+            self.send_header("Content-Length", str(len(data)))
+            self.end_headers()
+            self.wfile.write(data)
+        else:
+            self._json_response(status, result)
+
+    def _handle_candidates_post(self, path: str, length: int) -> None:
+        subpath = unquote(path.removeprefix("/api/candidates/")).strip("/")
+        try:
+            payload = json.loads(self.rfile.read(length) if length else b"{}")
+        except ValueError as exc:
+            self._json_response(400, {"ok": False, "error": str(exc)})
+            return
+        status, result = self._ctx.candidates_post_handler(subpath, payload)
+        self._json_response(status, result)
+
+    def _handle_process_post(self, length: int) -> None:
+        try:
+            if json.loads(self.rfile.read(length) if length else b"{}") != {}:
+                raise ValueError("A hydraulic run takes an empty JSON object.")
+            status, result = self._ctx.process_handler()
+        except (ValueError, TypeError) as exc:
+            status, result = 400, {"ok": False, "error": str(exc)}
+        self._json_response(status, result)
+
+    def _handle_solve_post(self, length: int) -> None:
+        body = self.rfile.read(length) if length > 0 else b"{}"
+        try:
+            payload = json.loads(body.decode("utf-8"))
+            force = payload.get("force", False) if isinstance(payload, dict) else None
+            if not isinstance(force, bool):
+                raise ValueError('a solve takes an optional boolean "force"')
+        except ValueError as exc:
+            status, result = 400, {"ok": False, "error": str(exc)}
+        else:
+            status, result = self._ctx.solve_handler(force=force)
+        self._json_response(status, result)
+
+    def _handle_mesh_post(self, path: str, length: int) -> None:
+        try:
+            payload = json.loads(self.rfile.read(length) if length else b"{}")
+            if not isinstance(payload, dict) or set(payload) - {"force", "expected_source_revision"}:
+                raise ValueError("A mesh request takes force and expected_source_revision.")
+            force = payload.get("force", False)
+            revision = payload.get("expected_source_revision")
+            if not isinstance(force, bool) or (
+                revision is not None and (isinstance(revision, bool) or not isinstance(revision, int))
+            ):
+                raise ValueError("force must be boolean and expected_source_revision an integer.")
+            status, result = self._ctx.mesh_handler.start(
+                force=force,
+                expected_source_revision=revision,
+                mode="convergence" if path.endswith("/convergence") else "mesh",
+            )
+        except (ValueError, TypeError) as exc:
+            status, result = 400, {"ok": False, "error": str(exc)}
+        self._json_response(status, result)
+
+    def _handle_script_post(self, length: int) -> None:
+        body = self.rfile.read(length) if length > 0 else b"{}"
+        try:
+            payload = json.loads(body.decode("utf-8"))
+            code = payload.get("code") if isinstance(payload, dict) else None
+            if not isinstance(code, str):
+                # A missing "code" (an empty body too) saved an empty model.py; an explicit "" still does.
+                raise ValueError('a script save needs a string "code"')
+            expected_revision = payload.get("expected_revision")
+            if not isinstance(expected_revision, str) or not re.fullmatch(r"[0-9a-f]{64}", expected_revision):
+                raise ValueError('a script save needs the "expected_revision" returned by GET /api/script')
+            if self._ctx.script_post_handler is None:
+                raise ValueError("No script handler configured on server.")
+            result = self._ctx.script_post_handler(code, expected_revision=expected_revision)
+            status = 409 if result.get("conflict") else (200 if result.get("ok") else 400)
+            self._json_response(status, result)
+        except Exception as exc:
+            self._json_response(400, {"ok": False, "error": str(exc)})
+
+    def _json_response(self, status: int, result: dict) -> None:
+        data = json.dumps(result, allow_nan=False).encode("utf-8")
+        self.send_response(status)
+        self._response_headers()
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("Content-Length", str(len(data)))
+        self.end_headers()
+        self.wfile.write(data)
+
+    def _package_request(self, parsed, *, export: bool) -> None:
+        ctx = self._ctx
+        if not ctx.package_lock.acquire(blocking=False):
+            self._json_response(409, {"ok": False, "error": "Another package operation is running."})
+            return
+        streaming = False
+        try:
+            if export:
+                length = self._content_length()
+                if (
+                    length is None
+                    or not 0 < length <= 4096
+                    or parsed.query
+                    or self.headers.get("Transfer-Encoding")
+                    or self.headers.get_content_type() != "application/json"
+                ):
+                    self.close_connection = True
+                    raise ValueError("Package export takes a JSON preview nonce, results and format.")
+                payload = json.loads(self.rfile.read(length))
+                if (
+                    not isinstance(payload, dict)
+                    or set(payload) != {"operation_nonce", "results", "format"}
+                    or not isinstance(payload["results"], bool)
+                    or payload["format"] not in {"zip", "tgz"}
+                ):
+                    raise ValueError("Package export takes a JSON preview nonce, results and format.")
+                if (
+                    ctx.package_nonce is None
+                    or payload["operation_nonce"] != ctx.package_nonce[0]
+                    or payload["results"] != ctx.package_nonce[1]
+                    or time.monotonic() > ctx.package_nonce[2]
+                ):
+                    self._json_response(409, {"ok": False, "error": "Preview the project again before exporting."})
+                    return
+                ctx.package_nonce = None
+                archive_format = payload["format"]
+                with ctx.package_export_handler(payload["results"], archive_format) as path, path.open("rb") as source:
+                    streaming = True
+                    self.send_response(200)
+                    self._response_headers()
+                    self.send_header("Content-Type", "application/gzip" if archive_format == "tgz" else "application/zip")
+                    self.send_header("Content-Disposition", f'attachment; filename="{path.name}"')
+                    self.send_header("Content-Length", str(path.stat().st_size))
+                    self.send_header("Cache-Control", "no-store")
+                    self.end_headers()
+                    shutil.copyfileobj(source, self.wfile)
+            else:
+                options = parse_qs(parsed.query, keep_blank_values=True)
+                if set(options) - {"results"} or options.get("results", ["0"]) not in (["0"], ["1"]):
+                    raise ValueError("Package preview takes results=0|1.")
+                include_results = options.get("results") == ["1"]
+                result = ctx.package_preview_handler(include_results)
+                nonce = new_access_token()
+                ctx.package_nonce = (nonce, include_results, time.monotonic() + 60)
+                self._json_response(200, {**result, "operation_nonce": nonce})
+        except Exception as exc:
+            if streaming:
+                self.close_connection = True
+            else:
+                self._json_response(400, {"ok": False, "error": str(exc)})
+        finally:
+            ctx.package_lock.release()
+
+    def _ifc_response(self, route: str, response: tuple[int, Any]) -> None:
+        status, result = response
+        if isinstance(result, bytes):
+            data = result
+            media_type = "application/x-step" if route == "export" else "application/zip"
+            base = re.sub(r"[^A-Za-z0-9_-]", "_", self._ctx.project_name or self._ctx.out_dir.name)[:64] or "project"
+            filename = f"{base}.ifc" if route == "export" else f"{base}-ifc-pipes.zip"
+        else:
+            data = json.dumps(result).encode("utf-8")
+            media_type, filename = "application/json", None
+        self.send_response(status)
+        self._response_headers()
+        self.send_header("Content-Type", media_type)
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("Content-Length", str(len(data)))
+        if filename:
+            self.send_header("Content-Disposition", f'attachment; filename="{filename}"')
+        self.end_headers()
+        self.wfile.write(data)
+
+    def _public_asset(self, raw_path: str) -> Path | None:
+        viewer_root = self._ctx.viewer_root
+        relative = unquote(raw_path).lstrip("/") or "index.html"
+        if viewer_root is None or (relative != "index.html" and not relative.startswith("assets/")):
+            return None
+        candidate = (viewer_root / relative).resolve()
+        return candidate if candidate.is_relative_to(viewer_root) and candidate.is_file() else None
+
+    def _serve_file(self, raw_path: str) -> None:
+        ctx = self._ctx
+        relative = unquote(raw_path).lstrip("/") or "index.html"
+        public = self._public_asset(raw_path)
+        # Anonymous bootstrap can only read packaged code, never an out_dir shadow.
+        if public is not None and (relative == "index.html" or not ctx.access.authenticated(self.headers)):
+            target = public
+        else:
+            candidates = [ctx.out_dir / relative]
+            if "/" in relative:
+                candidates.append(ctx.out_dir / relative.split("/", 1)[1])
+            candidates.extend(ctx.out_dir / sub / relative for sub in ("build", "review"))
+            target = next(
+                (
+                    candidate.resolve()
+                    for candidate in candidates
+                    if candidate.resolve().is_relative_to(ctx.out_dir) and candidate.is_file()
+                ),
+                None,
+            )
+            if target is None and ctx.viewer_root is not None:
+                candidate = (ctx.viewer_root / relative).resolve()
+                if candidate.is_relative_to(ctx.viewer_root) and candidate.is_file():
+                    target = candidate
+        if target is None:
+            self.send_response(404)
+            self._response_headers()
+            self.end_headers()
+            return
+        data = target.read_bytes()
+        content_type = mimetypes.guess_type(str(target))[0] or "application/octet-stream"
+        data, encoded = _maybe_gzip(data, content_type, self.headers.get("Accept-Encoding", ""))
+        self.send_response(200)
+        self._response_headers(bundle=target.is_relative_to(ctx.out_dir))
+        self.send_header("Content-Type", content_type)
+        if encoded:
+            self.send_header("Content-Encoding", "gzip")
+            self.send_header("Vary", "Accept-Encoding")
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("Content-Length", str(len(data)))
+        self.end_headers()
+        self.wfile.write(data)
+
+    def _handle_websocket(self) -> None:
+        key = self.headers.get("Sec-WebSocket-Key")
+        if not key:
+            self.send_response(400)
+            self.end_headers()
+            return
+        accept = base64.b64encode(hashlib.sha1((key + _WEBSOCKET_GUID).encode("ascii")).digest()).decode("ascii")
+        self.send_response(101, "Switching Protocols")
+        self.send_header("Upgrade", "websocket")
+        self.send_header("Connection", "Upgrade")
+        self.send_header("Sec-WebSocket-Accept", accept)
+        if "tuba-preview" in [value.strip() for value in self.headers.get("Sec-WebSocket-Protocol", "").split(",")]:
+            self.send_header("Sec-WebSocket-Protocol", "tuba-preview")
+        self.end_headers()
+
+        broker = self._ctx.broker
+        client = _WebSocketClient(self.connection)
+        # Broadcasts reach every viewer do_GET let in (the Vite dev server subscribes cross-origin).
+        # Viewers only listen: a text frame from a client changes nothing.
+        broker.add(client)
+        try:
+            # Blocking reads. A timeout on the buffered rfile poisons it - every later
+            # read raises "cannot read from timed out object" - which dropped each
+            # viewer half a second after it connected. stop() wakes a blocked read by
+            # shutting the socket down in _WebSocketClient.close().
+            self.connection.settimeout(None)
+            while not broker.closed:
+                try:
+                    frame = self.rfile.read(2)
+                except OSError:
+                    break
+                if len(frame) < 2:
+                    break
+                opcode = frame[0] & 0x0F
+                length = frame[1] & 0x7F
+                if length == 126:
+                    ext = self.rfile.read(2)
+                    if len(ext) < 2:
+                        break
+                    length = struct.unpack("!H", ext)[0]
+                elif length == 127:
+                    ext = self.rfile.read(8)
+                    if len(ext) < 8:
+                        break
+                    length = struct.unpack("!Q", ext)[0]
+                if length > _MAX_WS_CLIENT_FRAME_BYTES:
+                    client.close(code=1009)
+                    break
+                mask = self.rfile.read(4) if frame[1] & 0x80 else b""
+                if (frame[1] & 0x80) and len(mask) < 4:
+                    break
+                payload = self.rfile.read(length) if length else b""
+                if len(payload) < length:
+                    break
+                if mask and payload:
+                    payload = bytes(byte ^ mask[index % 4] for index, byte in enumerate(payload))
+                if opcode == 0x8:
+                    break
+                if opcode == 0x9:
+                    client.send_pong(payload)
+        finally:
+            broker.remove(client)
+
+    def _local_host(self) -> str | None:
+        """The Host header when it names a local host name, else None."""
+        host = self.headers.get("Host", "")
+        try:
+            hostname = urlparse(f"//{host}").hostname
+        except ValueError:
+            return None
+        return host if hostname in self._ctx.local_hosts and host == f"{hostname}:{self.server.server_port}" else None
+
+    def _same_origin(self) -> bool:
+        access = self._ctx.access
+        return (
+            access.browser_request(self.headers, self._local_host(), mutate=True)
+            and access.authenticated(self.headers)
+        )
+
+    def _may_serve(self) -> bool:
+        access = self._ctx.access
+        path = urlparse(self.path).path
+        return access.browser_request(
+            self.headers,
+            self._local_host(),
+            bootstrap=path in {"/", "/index.html"},
+        ) and (
+            access.authenticated(self.headers, websocket=path == "/preview/ws")
+            or self._public_asset(path) is not None
+        )
+
+    def _content_length(self) -> int | None:
+        """The request's Content-Length, 0 when absent; None when it will not parse, is negative, or
+        is above _MAX_BODY_BYTES."""
+        try:
+            length = int(self.headers.get("Content-Length", 0))
+        except ValueError:
+            return None
+        return length if 0 <= length <= _MAX_BODY_BYTES else None
+
+    def _refuse(self) -> None:
+        # A header that will not parse, or a body too large to drain, still gets its 403.
+        length = self._content_length() or 0
+        if 0 < length <= 8192:
+            # Drain the body: closing with unread input resets the connection
+            # before the client reads the 403.
+            self.rfile.read(length)
+        self.close_connection = True
+        self.send_response(403)
+        self._response_headers()
+        self.send_header("Content-Type", "application/json")
+        self.end_headers()
+        self.wfile.write(json.dumps({"ok": False, "error": "cross-origin request refused"}).encode("utf-8"))
+
+    def _response_headers(self, *, bundle: bool = False) -> None:
+        access = self._ctx.access
+        self.send_header("Vary", "Origin, Sec-Fetch-Site")
+        if access.allowed_dev_origin is not None and self.headers.get("Origin") == access.allowed_dev_origin:
+            self.send_header("Access-Control-Allow-Origin", access.allowed_dev_origin)
+            self.send_header("Access-Control-Allow-Methods", "GET, POST, DELETE, OPTIONS")
+            self.send_header(
+                "Access-Control-Allow-Headers",
+                "Authorization, Content-Type, X-IFC-Name, X-Geometry-Name, X-Geometry-Options",
+            )
+            self.send_header("Access-Control-Expose-Headers", "Content-Disposition")
+        self.send_header("Cross-Origin-Resource-Policy", "same-origin")
+        self.send_header("X-Frame-Options", "SAMEORIGIN")
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("Referrer-Policy", "no-referrer")
+        if bundle:
+            from tuba.visualization.viewer import BUNDLE_CONTENT_SECURITY_POLICY
+
+            policy = BUNDLE_CONTENT_SECURITY_POLICY
+        else:
+            policy = "frame-ancestors 'self' vscode-webview: vscode-file:"
+        self.send_header("Content-Security-Policy", policy)
+
+
 def _handler_factory(
     out_dir: Path,
     broker: PreviewEventBroker,
@@ -252,515 +841,31 @@ def _handler_factory(
         viewer_root = Path(viewer_assets_path()).resolve()
     except Exception:
         viewer_root = None
-    access = access or LocalAccess(new_access_token())
-    package_lock = threading.Lock()
-    package_nonce = None
+    ctx = _HandlerContext(
+        out_dir=out_dir,
+        broker=broker,
+        local_hosts=local_hosts,
+        viewer_root=viewer_root,
+        access=access or LocalAccess(new_access_token()),
+        script_get_handler=script_get_handler,
+        script_post_handler=script_post_handler,
+        solve_handler=solve_handler,
+        project_handler=project_handler,
+        ifc_handler=ifc_handler,
+        project_name=project_name,
+        comm_handler=comm_handler,
+        profiles_handler=profiles_handler,
+        geometry_handler=geometry_handler,
+        mesh_handler=mesh_handler,
+        package_preview_handler=package_preview_handler,
+        package_export_handler=package_export_handler,
+        process_handler=process_handler,
+        candidates_get_handler=candidates_get_handler,
+        candidates_post_handler=candidates_post_handler,
+    )
 
-    class PreviewRequestHandler(BaseHTTPRequestHandler):
-        server_version = "TubaPreview/0.1"
-
-        def setup(self) -> None:
-            super().setup()
-            self.connection.settimeout(10)
-
-        def log_message(self, _format: str, *_args: Any) -> None:
-            return
-
-        def do_OPTIONS(self) -> None:
-            # Browser preflights carry header names, not their credential values.
-            dev_preflight = (access.allowed_dev_origin is not None and
-                             self.headers.get("Origin") == access.allowed_dev_origin and
-                             access.browser_request(self.headers, self._local_host()))
-            if not dev_preflight and not self._may_serve():
-                self._refuse()
-                return
-            self.send_response(204)
-            self._response_headers()
-            self.end_headers()
-
-        def do_GET(self) -> None:
-            if not self._may_serve():
-                # Also before the WebSocket upgrade: a foreign page must not subscribe to events.
-                self._refuse()
-                return
-            parsed = urlparse(self.path)
-            if parsed.path in {"/api/package/preview", "/api/package/export"} and package_export_handler is not None:
-                if parsed.path.endswith("/export"):
-                    self._json_response(405, {"ok": False, "error": "Package creation requires authenticated POST."})
-                else:
-                    self._package_request(parsed, export=False)
-                return
-            if parsed.path in {"/api/mesh", "/api/mesh/convergence"} and mesh_handler is not None:
-                self._json_response(200, mesh_handler.status())
-                return
-            if (parsed.path == "/api/candidates" or parsed.path.startswith("/api/candidates/")) and candidates_get_handler is not None:
-                subpath = unquote(parsed.path.removeprefix("/api/candidates")).lstrip("/")
-                status, result = candidates_get_handler(subpath, parse_qs(parsed.query))
-                if isinstance(result, tuple) and len(result) == 2 and isinstance(result[0], bytes):
-                    raw_bytes, content_type = result
-                    data, encoded = _maybe_gzip(raw_bytes, content_type, self.headers.get("Accept-Encoding", ""))
-                    self.send_response(status)
-                    self._response_headers(bundle=True)
-                    self.send_header("Content-Type", content_type)
-                    if encoded:
-                        self.send_header("Content-Encoding", "gzip")
-                        self.send_header("Vary", "Accept-Encoding")
-                    self.send_header("Cache-Control", "no-store")
-                    self.send_header("Content-Length", str(len(data)))
-                    self.end_headers()
-                    self.wfile.write(data)
-                else:
-                    self._json_response(status, result)
-                return
-            if parsed.path == "/api/ifc/export" and ifc_handler is not None:
-                if not self._same_origin():
-                    self._refuse()
-                    return
-                self._ifc_response("export", ifc_handler("export"))
-                return
-            if parsed.path == "/preview/ws":
-                self._handle_websocket()
-                return
-            if ((parsed.path == "/api/project" and project_handler is not None) or
-                    (parsed.path == "/api/profiles" and profiles_handler is not None)):
-                handler = profiles_handler if parsed.path == "/api/profiles" else project_handler
-                try:
-                    data = json.dumps(handler()).encode("utf-8")
-                    status = 200
-                except Exception as exc:
-                    data = json.dumps({"ok": False, "error": str(exc)}).encode("utf-8")
-                    status = 500
-                self.send_response(status)
-                self._response_headers()
-                self.send_header("Content-Type", "application/json")
-                self.send_header("Cache-Control", "no-store")
-                self.send_header("Content-Length", str(len(data)))
-                self.end_headers()
-                self.wfile.write(data)
-                return
-            if parsed.path == "/api/comm" and comm_handler is not None:
-                status, result = comm_handler(parse_qs(parsed.query).get("case", [""])[0])
-                data = json.dumps(result).encode("utf-8")
-                self.send_response(status)
-                self._response_headers()
-                self.send_header("Content-Type", "application/json")
-                self.send_header("Cache-Control", "no-store")
-                self.send_header("Content-Length", str(len(data)))
-                self.end_headers()
-                self.wfile.write(data)
-                return
-            if parsed.path in ("/api/script", "/model.py"):
-                if script_get_handler is not None:
-                    try:
-                        snapshot = script_get_handler()
-                        data = json.dumps({"ok": True, **snapshot}).encode("utf-8")
-                        self.send_response(200)
-                        self._response_headers()
-                        self.send_header("Content-Type", "application/json")
-                        self.send_header("Cache-Control", "no-store")
-                        self.send_header("Content-Length", str(len(data)))
-                        self.end_headers()
-                        self.wfile.write(data)
-                        return
-                    except Exception as exc:
-                        self.send_response(500)
-                        self._response_headers()
-                        self.send_header("Content-Type", "application/json")
-                        self.end_headers()
-                        self.wfile.write(json.dumps({"ok": False, "error": str(exc)}).encode("utf-8"))
-                        return
-            self._serve_file(parsed.path)
-
-        def do_POST(self) -> None:
-            if not self._same_origin():
-                # Every POST route mutates the model or runs Python on this machine.
-                self._refuse()
-                return
-            parsed = urlparse(self.path)
-            if parsed.path == "/api/package/export" and package_export_handler is not None:
-                self._package_request(parsed, export=True)
-                return
-            if parsed.path in ("/api/geometry/preview", "/api/geometry/store") and geometry_handler is not None:
-                try:
-                    size = int(self.headers.get("Content-Length", ""))
-                except ValueError:
-                    size = 0
-                if size > _MAX_BODY_BYTES:
-                    self.close_connection = True
-                    self._json_response(413, {"ok": False, "error": "Geometry upload exceeds 16 MiB"})
-                    return
-                if (size < 1 or self.headers.get("Transfer-Encoding")
-                        or self.headers.get("Content-Type", "").split(";", 1)[0].strip().lower() != "application/octet-stream"):
-                    self.close_connection = True
-                    self._json_response(400, {"ok": False, "error": "Expected bounded nonempty application/octet-stream body"})
-                    return
-                body = self.rfile.read(size)
-                if len(body) != size:
-                    self.close_connection = True
-                    self._json_response(400, {"ok": False, "error": "Geometry upload body is truncated"})
-                    return
-                status, result = geometry_handler(
-                    parsed.path.rsplit("/", 1)[1], body,
-                    self.headers.get("X-Geometry-Name", ""), self.headers.get("X-Geometry-Options", ""),
-                )
-                self._json_response(status, result)
-                return
-            if parsed.path in ("/api/ifc/preview", "/api/ifc/attach", "/api/ifc/remove", "/api/ifc/convert") and ifc_handler is not None:
-                raw = self.headers.get("Content-Length")
-                try:
-                    size = int(raw) if raw is not None else 0
-                except ValueError:
-                    size = 0
-                if size > _MAX_BODY_BYTES:
-                    self.close_connection = True
-                    self._ifc_response("error", (413, {"ok": False, "error": "IFC request exceeds 16 MiB"}))
-                    return
-                route = parsed.path.rsplit("/", 1)[1]
-                media_type = "application/octet-stream" if route in ("preview", "attach") else "application/json"
-                if size < 1 or (route in ("remove", "convert") and size > 65536) or self.headers.get("Content-Type", "").split(";", 1)[0].strip().lower() != media_type:
-                    self._ifc_response("error", (400, {"ok": False, "error": f"Expected nonempty {media_type} body"}))
-                    return
-                name = self.headers.get("X-IFC-Name", "reference.ifc")
-                self._ifc_response(route, ifc_handler(route, self.rfile.read(size), name))
-                return
-            length = self._content_length()
-            if length is None:
-                # Answered before any body is read or handler runs: a value that would not parse, or was
-                # too large to read, used to drop the connection.
-                self.send_response(400)
-                self._response_headers()
-                self.send_header("Content-Type", "application/json")
-                self.end_headers()
-                self.wfile.write(json.dumps({"ok": False, "error": "invalid Content-Length"}).encode("utf-8"))
-                return
-            parsed = urlparse(self.path)
-            if parsed.path.startswith("/api/candidates/") and candidates_post_handler is not None:
-                subpath = unquote(parsed.path.removeprefix("/api/candidates/")).strip("/")
-                try:
-                    payload = json.loads(self.rfile.read(length) if length else b"{}")
-                except ValueError as exc:
-                    self._json_response(400, {"ok": False, "error": str(exc)})
-                    return
-                status, result = candidates_post_handler(subpath, payload)
-                self._json_response(status, result)
-                return
-            if parsed.path == "/api/process/run" and process_handler is not None:
-                try:
-                    if json.loads(self.rfile.read(length) if length else b"{}") != {}:
-                        raise ValueError("A hydraulic run takes an empty JSON object.")
-                    status, result = process_handler()
-                except (ValueError, TypeError) as exc:
-                    status, result = 400, {"ok": False, "error": str(exc)}
-                self._json_response(status, result)
-                return
-            if parsed.path == "/api/solve" and solve_handler is not None:
-                body = self.rfile.read(length) if length > 0 else b"{}"
-                try:
-                    payload = json.loads(body.decode("utf-8"))
-                    force = payload.get("force", False) if isinstance(payload, dict) else None
-                    if not isinstance(force, bool):
-                        raise ValueError('a solve takes an optional boolean "force"')
-                except ValueError as exc:
-                    status, result = 400, {"ok": False, "error": str(exc)}
-                else:
-                    status, result = solve_handler(force=force)
-                self._json_response(status, result)
-                return
-            if parsed.path in {"/api/mesh", "/api/mesh/convergence"} and mesh_handler is not None:
-                try:
-                    payload = json.loads(self.rfile.read(length) if length else b"{}")
-                    if not isinstance(payload, dict) or set(payload) - {"force", "expected_source_revision"}:
-                        raise ValueError("A mesh request takes force and expected_source_revision.")
-                    force = payload.get("force", False)
-                    revision = payload.get("expected_source_revision")
-                    if not isinstance(force, bool) or (revision is not None and (isinstance(revision, bool) or not isinstance(revision, int))):
-                        raise ValueError("force must be boolean and expected_source_revision an integer.")
-                    status, result = mesh_handler.start(force=force, expected_source_revision=revision,
-                        mode="convergence" if parsed.path.endswith("/convergence") else "mesh")
-                except (ValueError, TypeError) as exc:
-                    status, result = 400, {"ok": False, "error": str(exc)}
-                self._json_response(status, result)
-                return
-            if parsed.path in ("/api/script", "/model.py"):
-                body = self.rfile.read(length) if length > 0 else b"{}"
-                try:
-                    payload = json.loads(body.decode("utf-8"))
-                    code = payload.get("code") if isinstance(payload, dict) else None
-                    if not isinstance(code, str):
-                        # A missing "code" (an empty body too) saved an empty model.py; an explicit "" still does.
-                        raise ValueError('a script save needs a string "code"')
-                    expected_revision = payload.get("expected_revision")
-                    if not isinstance(expected_revision, str) or not re.fullmatch(r"[0-9a-f]{64}", expected_revision):
-                        raise ValueError('a script save needs the "expected_revision" returned by GET /api/script')
-                    if script_post_handler is not None:
-                        result = script_post_handler(code, expected_revision=expected_revision)
-                        status = 409 if result.get("conflict") else (200 if result.get("ok") else 400)
-                        self._json_response(status, result)
-                        return
-                    else:
-                        raise ValueError("No script handler configured on server.")
-                except Exception as exc:
-                    self._json_response(400, {"ok": False, "error": str(exc)})
-                    return
-            self.send_response(404)
-            self._response_headers()
-            self.end_headers()
-
-        def do_DELETE(self) -> None:
-            if not self._same_origin():
-                self._refuse()
-                return
-            path = urlparse(self.path).path
-            if path.startswith("/api/mesh/") and mesh_handler is not None:
-                self._json_response(*mesh_handler.cancel(path.removeprefix("/api/mesh/")))
-            else:
-                self._json_response(404, {"ok": False, "error": "No such route."})
-
-        def _json_response(self, status: int, result: dict) -> None:
-            data = json.dumps(result, allow_nan=False).encode("utf-8")
-            self.send_response(status)
-            self._response_headers()
-            self.send_header("Content-Type", "application/json")
-            self.send_header("Cache-Control", "no-store")
-            self.send_header("Content-Length", str(len(data)))
-            self.end_headers()
-            self.wfile.write(data)
-
-        def _package_request(self, parsed, *, export: bool) -> None:
-            nonlocal package_nonce
-            if not package_lock.acquire(blocking=False):
-                self._json_response(409, {"ok": False, "error": "Another package operation is running."})
-                return
-            streaming = False
-            try:
-                if export:
-                    length = self._content_length()
-                    if (length is None or not 0 < length <= 4096 or parsed.query
-                            or self.headers.get("Transfer-Encoding")
-                            or self.headers.get_content_type() != "application/json"):
-                        self.close_connection = True
-                        raise ValueError("Package export takes a JSON preview nonce, results and format.")
-                    payload = json.loads(self.rfile.read(length))
-                    if (not isinstance(payload, dict) or set(payload) != {"operation_nonce", "results", "format"}
-                            or not isinstance(payload["results"], bool) or payload["format"] not in {"zip", "tgz"}):
-                        raise ValueError("Package export takes a JSON preview nonce, results and format.")
-                    if (package_nonce is None or payload["operation_nonce"] != package_nonce[0]
-                            or payload["results"] != package_nonce[1] or time.monotonic() > package_nonce[2]):
-                        self._json_response(409, {"ok": False, "error": "Preview the project again before exporting."})
-                        return
-                    package_nonce = None
-                    archive_format = payload["format"]
-                    with package_export_handler(payload["results"], archive_format) as path, path.open("rb") as source:
-                        streaming = True
-                        self.send_response(200)
-                        self._response_headers()
-                        self.send_header("Content-Type", "application/gzip" if archive_format == "tgz" else "application/zip")
-                        self.send_header("Content-Disposition", f'attachment; filename="{path.name}"')
-                        self.send_header("Content-Length", str(path.stat().st_size))
-                        self.send_header("Cache-Control", "no-store")
-                        self.end_headers()
-                        shutil.copyfileobj(source, self.wfile)
-                else:
-                    options = parse_qs(parsed.query, keep_blank_values=True)
-                    if set(options) - {"results"} or options.get("results", ["0"]) not in (["0"], ["1"]):
-                        raise ValueError("Package preview takes results=0|1.")
-                    include_results = options.get("results") == ["1"]
-                    result = package_preview_handler(include_results)
-                    nonce = new_access_token()
-                    package_nonce = (nonce, include_results, time.monotonic() + 60)
-                    self._json_response(200, {**result, "operation_nonce": nonce})
-            except Exception as exc:
-                if streaming:
-                    self.close_connection = True
-                else:
-                    self._json_response(400, {"ok": False, "error": str(exc)})
-            finally:
-                package_lock.release()
-
-        def _ifc_response(self, route: str, response: tuple[int, Any]) -> None:
-            status, result = response
-            if isinstance(result, bytes):
-                data = result
-                media_type = "application/x-step" if route == "export" else "application/zip"
-                base = re.sub(r"[^A-Za-z0-9_-]", "_", project_name or out_dir.name)[:64] or "project"
-                filename = f"{base}.ifc" if route == "export" else f"{base}-ifc-pipes.zip"
-            else:
-                data = json.dumps(result).encode("utf-8")
-                media_type, filename = "application/json", None
-            self.send_response(status)
-            self._response_headers()
-            self.send_header("Content-Type", media_type)
-            self.send_header("Cache-Control", "no-store")
-            self.send_header("Content-Length", str(len(data)))
-            if filename:
-                self.send_header("Content-Disposition", f'attachment; filename="{filename}"')
-            self.end_headers()
-            self.wfile.write(data)
-
-        def _public_asset(self, raw_path: str) -> Path | None:
-            relative = unquote(raw_path).lstrip("/") or "index.html"
-            if viewer_root is None or (relative != "index.html" and not relative.startswith("assets/")):
-                return None
-            candidate = (viewer_root / relative).resolve()
-            return candidate if candidate.is_relative_to(viewer_root) and candidate.is_file() else None
-
-        def _serve_file(self, raw_path: str) -> None:
-            relative = unquote(raw_path).lstrip("/") or "index.html"
-            public = self._public_asset(raw_path)
-            # Anonymous bootstrap can only read packaged code, never an out_dir shadow.
-            if public is not None and (relative == "index.html" or not access.authenticated(self.headers)):
-                target = public
-            else:
-                candidates = [out_dir / relative]
-                if "/" in relative:
-                    candidates.append(out_dir / relative.split("/", 1)[1])
-                candidates.extend(out_dir / sub / relative for sub in ("build", "review"))
-                target = next((candidate.resolve() for candidate in candidates
-                               if candidate.resolve().is_relative_to(out_dir) and candidate.is_file()), None)
-                if target is None and viewer_root is not None:
-                    candidate = (viewer_root / relative).resolve()
-                    if candidate.is_relative_to(viewer_root) and candidate.is_file():
-                        target = candidate
-            if target is None:
-                self.send_response(404)
-                self._response_headers()
-                self.end_headers()
-                return
-            data = target.read_bytes()
-            content_type = mimetypes.guess_type(str(target))[0] or "application/octet-stream"
-            data, encoded = _maybe_gzip(data, content_type, self.headers.get("Accept-Encoding", ""))
-            self.send_response(200)
-            self._response_headers(bundle=target.is_relative_to(out_dir))
-            self.send_header("Content-Type", content_type)
-            if encoded:
-                self.send_header("Content-Encoding", "gzip")
-                self.send_header("Vary", "Accept-Encoding")
-            self.send_header("Cache-Control", "no-store")
-            self.send_header("Content-Length", str(len(data)))
-            self.end_headers()
-            self.wfile.write(data)
-
-        def _handle_websocket(self) -> None:
-            key = self.headers.get("Sec-WebSocket-Key")
-            if not key:
-                self.send_response(400)
-                self.end_headers()
-                return
-            accept = base64.b64encode(hashlib.sha1((key + _WEBSOCKET_GUID).encode("ascii")).digest()).decode("ascii")
-            self.send_response(101, "Switching Protocols")
-            self.send_header("Upgrade", "websocket")
-            self.send_header("Connection", "Upgrade")
-            self.send_header("Sec-WebSocket-Accept", accept)
-            if "tuba-preview" in [value.strip() for value in self.headers.get("Sec-WebSocket-Protocol", "").split(",")]:
-                self.send_header("Sec-WebSocket-Protocol", "tuba-preview")
-            self.end_headers()
-
-            client = _WebSocketClient(self.connection)
-            # Broadcasts reach every viewer do_GET let in (the Vite dev server subscribes cross-origin).
-            # Viewers only listen: a text frame from a client changes nothing.
-            broker.add(client)
-            try:
-                # Blocking reads. A timeout on the buffered rfile poisons it - every later
-                # read raises "cannot read from timed out object" - which dropped each
-                # viewer half a second after it connected. stop() wakes a blocked read by
-                # shutting the socket down in _WebSocketClient.close().
-                self.connection.settimeout(None)
-                while not broker.closed:
-                    try:
-                        frame = self.rfile.read(2)
-                    except OSError:
-                        break
-                    if len(frame) < 2:
-                        break
-                    opcode = frame[0] & 0x0F
-                    length = frame[1] & 0x7F
-                    if length == 126:
-                        ext = self.rfile.read(2)
-                        if len(ext) < 2:
-                            break
-                        length = struct.unpack("!H", ext)[0]
-                    elif length == 127:
-                        ext = self.rfile.read(8)
-                        if len(ext) < 8:
-                            break
-                        length = struct.unpack("!Q", ext)[0]
-                    if length > _MAX_WS_CLIENT_FRAME_BYTES:
-                        client.close(code=1009)
-                        break
-                    mask = self.rfile.read(4) if frame[1] & 0x80 else b""
-                    if (frame[1] & 0x80) and len(mask) < 4:
-                        break
-                    payload = self.rfile.read(length) if length else b""
-                    if len(payload) < length:
-                        break
-                    if mask and payload:
-                        payload = bytes(byte ^ mask[index % 4] for index, byte in enumerate(payload))
-                    if opcode == 0x8:
-                        break
-                    if opcode == 0x9:
-                        client.send_pong(payload)
-            finally:
-                broker.remove(client)
-
-        def _local_host(self) -> str | None:
-            """The Host header when it names a local host name, else None."""
-            host = self.headers.get("Host", "")
-            try:
-                hostname = urlparse(f"//{host}").hostname
-            except ValueError:
-                return None
-            return host if hostname in local_hosts and host == f"{hostname}:{self.server.server_port}" else None
-
-        def _same_origin(self) -> bool:
-            return (access.browser_request(self.headers, self._local_host(), mutate=True)
-                    and access.authenticated(self.headers))
-
-        def _may_serve(self) -> bool:
-            path = urlparse(self.path).path
-            return (access.browser_request(self.headers, self._local_host(), bootstrap=path in {"/", "/index.html"}) and
-                    (access.authenticated(self.headers, websocket=path == "/preview/ws")
-                     or self._public_asset(path) is not None))
-
-        def _content_length(self) -> int | None:
-            """The request's Content-Length, 0 when absent; None when it will not parse, is negative, or
-            is above _MAX_BODY_BYTES."""
-            try:
-                length = int(self.headers.get("Content-Length", 0))
-            except ValueError:
-                return None
-            return length if 0 <= length <= _MAX_BODY_BYTES else None
-
-        def _refuse(self) -> None:
-            # A header that will not parse, or a body too large to drain, still gets its 403.
-            length = self._content_length() or 0
-            if 0 < length <= 8192:
-                # Drain the body: closing with unread input resets the connection
-                # before the client reads the 403.
-                self.rfile.read(length)
-            self.close_connection = True
-            self.send_response(403)
-            self._response_headers()
-            self.send_header("Content-Type", "application/json")
-            self.end_headers()
-            self.wfile.write(json.dumps({"ok": False, "error": "cross-origin request refused"}).encode("utf-8"))
-
-        def _response_headers(self, *, bundle: bool = False) -> None:
-            self.send_header("Vary", "Origin, Sec-Fetch-Site")
-            if access.allowed_dev_origin is not None and self.headers.get("Origin") == access.allowed_dev_origin:
-                self.send_header("Access-Control-Allow-Origin", access.allowed_dev_origin)
-                self.send_header("Access-Control-Allow-Methods", "GET, POST, DELETE, OPTIONS")
-                self.send_header("Access-Control-Allow-Headers", "Authorization, Content-Type, X-IFC-Name, X-Geometry-Name, X-Geometry-Options")
-                self.send_header("Access-Control-Expose-Headers", "Content-Disposition")
-            self.send_header("Cross-Origin-Resource-Policy", "same-origin")
-            self.send_header("X-Frame-Options", "SAMEORIGIN")
-            self.send_header("X-Content-Type-Options", "nosniff")
-            self.send_header("Referrer-Policy", "no-referrer")
-            if bundle:
-                from tuba.visualization.viewer import BUNDLE_CONTENT_SECURITY_POLICY
-                policy = BUNDLE_CONTENT_SECURITY_POLICY
-            else:
-                policy = "frame-ancestors 'self' vscode-webview: vscode-file:"
-            self.send_header("Content-Security-Policy", policy)
+    class PreviewRequestHandler(_PreviewRequestHandler):
+        _ctx = ctx
 
     return PreviewRequestHandler
 
