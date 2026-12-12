@@ -128,6 +128,19 @@ def assemble(model, ref: str, _namespace: dict[str, Any] | None = None, **params
         "created": _created_scope(scope, model),
     }
     model.assembly_calls.append(call)
+    snapshots = getattr(model, "_assembly_element_snapshots", None)
+    if snapshots is None:
+        snapshots = {}
+        model._assembly_element_snapshots = snapshots
+    snapshots[id(call)] = {
+        element.id: {
+            "material": element.material,
+            "section": element.section,
+            "route_id": element.route_id,
+            "twist_angle": element.twist_angle,
+        }
+        for element in model.elements[call["element0"] : call["element1"]]
+    }
     line, _ = _script_lines()
     if line is not None:
         for node_id in model.nodes:

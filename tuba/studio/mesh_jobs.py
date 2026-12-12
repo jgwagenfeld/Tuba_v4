@@ -80,7 +80,7 @@ class MeshJobManager:
             raise ValueError("Python or CAD source changed; run the current source before generating.")
         settings = host._study_settings() if host.study is not None else None
         volume = settings.volume_export if settings else None
-        inputs = mesh_inputs(host._mesh_model(), volume)
+        inputs = mesh_inputs(self._studio_mesh_model(), volume)
         records = [[path, value.hex() if value is not None else None] for path, value in sources]
         identity = hashlib.sha256(json.dumps([inputs, records], sort_keys=True).encode()).hexdigest()
         return identity, inputs, records
@@ -208,7 +208,7 @@ class MeshJobManager:
                 raise ValueError("Convergence artifact names must be local filenames.")
             files.extend(root / f"level-{index:02d}" / name for name in names)
         before = {str(path):digest(path) for path in files}
-        report = reopen_mesh_convergence(self.studio._mesh_model(), job["directory"])
+        report = reopen_mesh_convergence(self._studio_mesh_model(), job["directory"])
         verified_files = {root / "comparison.json", root / "source_model.json"}
         for index,level in enumerate(report["levels"]):
             verified_files.update(root / f"level-{index:02d}" / name for name in
@@ -220,6 +220,9 @@ class MeshJobManager:
         self._comparison_cache = {"identity": identity, "directory": job["directory"], "report": deepcopy(report),
                                   "files": before}
         return report
+
+    def _studio_mesh_model(self):
+        return self.studio._mesh_model() if hasattr(self.studio, "_mesh_model") else self.studio.model
 
     def current_comparison(self):
         with self.studio._script_lock:

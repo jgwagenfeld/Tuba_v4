@@ -88,6 +88,20 @@ def range_skipped(ranges: dict[str, list[tuple[int, int]]], kind: str, index: in
     return any(start <= index < end for start, end in ranges.get(kind, []))
 
 
+def _reorder_list_line(kind: str, count: int, owned_ranges: dict[str, list[tuple[int, int]]]) -> str | None:
+    """Restore original append-only list order when free items preceded replayed unit calls."""
+    if not owned_ranges.get(kind):
+        return None
+    owned_idx = [i for i in range(count) if range_skipped(owned_ranges, kind, i)]
+    free_idx = [i for i in range(count) if not range_skipped(owned_ranges, kind, i)]
+    rebuilt = owned_idx + free_idx
+    if rebuilt == list(range(count)):
+        return None
+    positions = {orig: pos for pos, orig in enumerate(rebuilt)}
+    restore = [positions[orig] for orig in range(count)]
+    return f"model.{kind} = [model.{kind}[index] for index in {_literal(restore)}]"
+
+
 def _call_owns_scope(outer: dict[str, Any], inner: dict[str, Any]) -> bool:
     """Native-span containment alone does not own an adjacent mixed-only unit."""
     outer_keys, outer_ranges = owned_records([outer])
@@ -225,6 +239,21 @@ def generate_model_script(model: TubaModel, *, pipe_runs: bool = True, prologue:
             if name not in owned_keyed.get(kind, ())
         )
     lines.extend(geometry)
+    element_snapshots = getattr(model, "_assembly_element_snapshots", {})
+    for call in replayed:
+        recorded = element_snapshots.get(id(call))
+        if not recorded:
+            continue
+        for element in model.elements[call["element0"] : call["element1"]]:
+            initial = recorded.get(element.id)
+            if initial is None:
+                continue
+            for field_name in ("material", "section", "route_id", "twist_angle"):
+                current = getattr(element, field_name)
+                if current != initial[field_name]:
+                    lines.append(
+                        f"model.get_element({_literal(element.id)}).{field_name} = {_literal(current)}"
+                    )
     for name, case in model.load_cases.items():
         if name in owned_keyed.get("load_cases", ()):
             continue  # rebuilt by its invocation call above
@@ -265,6 +294,8 @@ def generate_model_script(model: TubaModel, *, pipe_runs: bool = True, prologue:
         if range_skipped(owned_ranges, "obstacles", index):
             continue  # rebuilt by its invocation call above
         lines.append(f"model.add_obstacle({_keywords(obstacle)})")
+    if (reorder := _reorder_list_line("obstacles", len(model.obstacles), owned_ranges)) is not None:
+        lines.append(reorder)
     # No public call reproduces every group exactly (patch-created groups gain keys), so groups are literals.
     for name, group in model.groups.items():
         if name in owned_keyed.get("groups", ()):
@@ -278,6 +309,10 @@ def generate_model_script(model: TubaModel, *, pipe_runs: bool = True, prologue:
         if range_skipped(owned_ranges, "placement_assignments", index):
             continue  # rebuilt by its invocation call above
         lines.append(f"model.assign_placement(PlacementAssignment({_record_keywords(assignment)}))")
+    if (
+        reorder := _reorder_list_line("placement_assignments", len(model.placement_assignments), owned_ranges)
+    ) is not None:
+        lines.append(reorder)
     for kind, entries in model.specs.items():
         remaining = {name: entry for name, entry in entries.items() if name not in owned_keyed.get(f"specs:{kind}", ())}
         if kind == "insulation" and remaining and all(isinstance(spec, InsulationSpec) for spec in remaining.values()):
@@ -293,6 +328,8 @@ def generate_model_script(model: TubaModel, *, pipe_runs: bool = True, prologue:
             f"model.assign_attribute({_literal(str(assignment.target))}, {_literal(assignment.key)}, "
             f"{_literal(assignment.value)}, source={_literal(assignment.source)}, metadata={_literal(assignment.metadata)})"
         )
+    if (reorder := _reorder_list_line("attributes", len(model.attributes), owned_ranges)) is not None:
+        lines.append(reorder)
     for kind, _ in mixed_methods:
         records = getattr(model, kind)
         owned = owned_keyed.get(kind, ())
@@ -303,9 +340,11 @@ def generate_model_script(model: TubaModel, *, pipe_runs: bool = True, prologue:
             lines.append(f"model.{kind} = dict(sorted(model.{kind}.items(), key=lambda item: {_literal(list(records))}.index(item[0])))")
     if model.mesh_settings:
         lines.append(f"model.mesh_settings = {_literal(model.mesh_settings)}")
-    for id, refinement in model.mesh_refinements.items():
-        if id not in owned_keyed.get("mesh_refinements", ()):
-            lines.append(f"model.add_mesh_refinement({_literal(id)}, {_keywords({k: v for k, v in refinement.items() if k != 'id'})})")
+    for refinement_id, refinement in model.mesh_refinements.items():
+        if refinement_id not in owned_keyed.get("mesh_refinements", ()):
+            lines.append(
+                f"model.add_mesh_refinement({_literal(refinement_id)}, {_keywords({k: v for k, v in refinement.items() if k != 'id'})})"
+            )
     return "\n".join(lines) + "\n"
 
 

@@ -112,21 +112,29 @@ def mesh_step_model(model, output_path, *, max_element_size=None, line_segments=
     return mesh
 
 
-def build_step_component_mesh(model, output_path, *, region=None, max_element_size=None, line_modelisation=None, line_segments=None, mesh_policy=None):
-    """Native CAD reopening/meshing is isolated for Python, Studio and compiler callers."""
+def build_step_component_mesh_payload(model, output_path, *, region=None, max_element_size=None, line_modelisation=None, line_segments=None, mesh_policy=None):
+    """Run isolated native STEP/shell meshing and return the raw serialized payload."""
     source_digests = []
     for asset in model.cad_assets.values():
         if asset.source_format.upper() in {"STEP", "STP"}:
             source_digests.append((str(Path(asset.source_path).resolve()), hashlib.sha256(read_source(asset.source_path)).hexdigest()))
     data = json.dumps(model.to_dict(), allow_nan=False, separators=(",", ":")).encode("utf-8")
     try:
-        generated = run_native("step_mesh", data, output_path=str(Path(output_path).resolve()),
+        return run_native("step_mesh", data, output_path=str(Path(output_path).resolve()),
             region=region.to_dict() if region is not None else None, max_element_size=max_element_size,
             line_modelisation=line_modelisation, line_segments=line_segments,
             source_digests=source_digests,
             mesh_policy={"data": mesh_policy._data, "samples": mesh_policy._samples} if mesh_policy is not None else None)
     except NativeMeshQualityError as exc:
         raise MeshQualityError(exc.mesh_review) from exc
+
+
+def build_step_component_mesh(model, output_path, *, region=None, max_element_size=None, line_modelisation=None, line_segments=None, mesh_policy=None):
+    """Native CAD reopening/meshing is isolated for Python, Studio and compiler callers."""
+    generated = build_step_component_mesh_payload(
+        model, output_path, region=region, max_element_size=max_element_size,
+        line_modelisation=line_modelisation, line_segments=line_segments, mesh_policy=mesh_policy,
+    )
     return GeneratedStepComponentMesh(AnalysisMesh.from_dict(generated["analysis_mesh"]),
         {key: tuple(value) for key, value in generated["groups"].items()}, generated["gmsh_version"], generated["settings"])
 
@@ -330,6 +338,8 @@ def _build_step_component_mesh_native(model, output_path, *, region=None, max_el
                 # sizing evidence, independent of result artifacts.
                 size_preview = bound.preview()
             gmsh.model.mesh.setOrder(2)
+            if solids:
+                _repair_invalid_quadratic_solids(solid_entities)
             for entity in beam_entities:
                 _linearize(entity,1,8,1,3,2)
             for surface,_,_ in shell_entities.values():
@@ -399,6 +409,23 @@ def _build_step_component_mesh_native(model, output_path, *, region=None, max_el
             return GeneratedStepComponentMesh(mesh,groups,str(gmsh.__version__),settings)
     finally:
         temporary.unlink(missing_ok=True)
+
+
+def _repair_invalid_quadratic_solids(solid_entities):
+    """Untangle inverted curved TET10 cells only when setOrder(2) produces invalid cells."""
+    tags = []
+    for volumes in solid_entities.values():
+        for volume in volumes:
+            _, blocks, _ = gmsh.model.mesh.getElements(3, volume)
+            for block in blocks:
+                tags.extend(int(t) for t in block)
+    if not tags:
+        return
+    qualities = np.asarray(gmsh.model.mesh.getElementQualities(tags, "minSJ"), dtype=float)
+    if np.isfinite(qualities).all() and (qualities > 0.0).all():
+        return
+    gmsh.option.setNumber("Mesh.HighOrderOptimize", 2)
+    gmsh.model.mesh.optimize("HighOrder")
 
 
 def _linearize(entity,dimension,source_type,target_type,count,primary):

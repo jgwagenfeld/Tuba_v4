@@ -73,11 +73,11 @@ def run(project_root, directory):
     study_kind = resolve_study_kind(model, volume_export=volume)
     if study_kind == "volume":
         from tuba.meshing.pipe_volume import build_pipe_volume_mesh
-        mesh = build_pipe_volume_mesh(model, output, **volume).analysis_mesh
+        mesh_payload = build_pipe_volume_mesh(model, output, **volume).analysis_mesh.to_dict()
     elif study_kind == "mixed":
-        from tuba.meshing.step_component import build_step_component_mesh
-        # The Studio receipt below already carries the full analysis mesh.
-        mesh = build_step_component_mesh(model, output).analysis_mesh
+        from tuba.meshing.step_component import build_step_component_mesh_payload
+        # The Studio receipt below already carries the full analysis mesh without rehydrating it.
+        mesh_payload = build_step_component_mesh_payload(model, output)["analysis_mesh"]
     else:
         from dataclasses import replace
         from tuba.solver.aster_mesh import generate_analysis_mesh
@@ -95,8 +95,9 @@ def run(project_root, directory):
             nodes, elements = read_native_line_mail(output)
             diagnostic_mesh = replace(mesh, nodes=nodes, elements=elements)
             mesh = replace(mesh, mesh_review=mesh_review(diagnostic_mesh, resolve_mesh_policy(model), output_path=output))
+        mesh_payload = mesh.to_dict()
     atomic_json(directory / "status.json", {"stage": "validating"})
-    atomic_json(directory / "analysis_mesh.json", mesh.to_dict())
+    atomic_json(directory / "analysis_mesh.json", mesh_payload)
     atomic_json(directory / "manifest.json", {"schema": "tuba.mesh-job.v1", "identity": request["identity"],
         "result_status": "mesh_only", "artifact": output.name,
         "sha256": {name: digest(directory / name) for name in (output.name, "analysis_mesh.json")}})

@@ -218,20 +218,46 @@ class StudioProjectModeTest(unittest.TestCase):
         self.assertTrue(self._get(server, "api/project")["review_stale"])
 
     def test_invalid_study_solver_options_keep_the_studio_usable_and_mark_the_review_stale(self):
+        # Startup with invalid study solver options refuses to publish an unverified review,
+        # reports the study option error, and keeps the Studio script loop usable.
         root = Path(self.enterContext(TemporaryDirectory()))
         server, project = self._rack_server(
             root,
             study_edit=lambda text: text.replace("SOLVER_OPTIONS: dict = {}", 'SOLVER_OPTIONS: dict = {"line_segments": 0}'),
         )
 
-        self.assertIsNone(server.review_error)
+        self.assertIsNotNone(server.review_error)
+        self.assertIn("line_segments", server.review_error)
         info = self._get(server, "api/project")
-        self.assertTrue(info["has_review"])
+        self.assertFalse(info["has_review"])
         self.assertTrue(info["review_stale"])
         status, payload = self._post(server, "api/script", {"code": (project / "model.py").read_text(encoding="utf-8")})
         self.assertEqual(status, 200, payload)
         self.assertTrue(payload["review_stale"])
         self._wait(lambda: self._idle(server), "the edited study review never settled")
+
+        # Editing study.py to invalid solver options after a valid review was published
+        # retains the previous review, marks it stale, and keeps the Studio usable.
+        valid_root = Path(self.enterContext(TemporaryDirectory()))
+        valid_server, valid_project = self._rack_server(valid_root)
+        self.assertIsNone(valid_server.review_error)
+        self.assertTrue(self._get(valid_server, "api/project")["has_review"])
+        study_path = valid_project / "study.py"
+        study_path.write_text(
+            study_path.read_text(encoding="utf-8").replace(
+                "SOLVER_OPTIONS: dict = {}", 'SOLVER_OPTIONS: dict = {"line_segments": 0}'
+            ),
+            encoding="utf-8",
+        )
+        status, payload = self._post(
+            valid_server, "api/script", {"code": (valid_project / "model.py").read_text(encoding="utf-8")}
+        )
+        self.assertEqual(status, 200, payload)
+        self.assertTrue(payload["review_stale"])
+        valid_info = self._get(valid_server, "api/project")
+        self.assertTrue(valid_info["has_review"])
+        self.assertTrue(valid_info["review_stale"])
+        self._wait(lambda: self._idle(valid_server), "the invalidated study review never settled")
 
     def test_attested_evidence_imports_after_startup_without_holding_it_up(self):
         tmpdir = self.enterContext(TemporaryDirectory())
@@ -318,8 +344,10 @@ class StudioProjectModeTest(unittest.TestCase):
         written = json.loads((project / "evidence" / "Operating" / "study_execution.json").read_text(encoding="utf-8"))
         self.assertEqual(written["execution_method"], "docker")
         info = self._get(server, "api/project")
+        self.assertFalse(info["has_review"])
         self.assertEqual(info["unverified"], ["Operating"])
-        self.assertIn("result_trust == 'verified'", info["review_error"])
+        self.assertIn("not current verified Code_Aster evidence", info["review_error"])
+        self.assertIn("unverified", info["review_error"])
 
     def test_existing_receipts_recover_after_source_fix_and_reversion(self):
         from tuba.studio.server import ProjectStudioServer
