@@ -133,3 +133,22 @@ def test_allowable_stress_interpolation_and_metadata_compaction():
     assert "tuyau_subpoints" not in compact and compact["tuyau_subpoint_count"] == 1
     assert "volume_von_mises" not in compact and compact["volume_von_mises_count"] == 1
     assert "shell_stress_samples" not in compact and compact["shell_stress_sample_count"] == 1
+
+
+def test_resolve_study_kind_unifies_dispatch():
+    from types import SimpleNamespace
+    from tuba.solver.compiler_contract import has_mixed_regions, resolve_study_kind
+    from tuba.solver.modelisation import PipeModelization
+
+    model, _, _, _ = _volume_pipe_fixture()
+    assert not has_mixed_regions(model)
+    assert resolve_study_kind(model) == "beam"
+    assert resolve_study_kind(model, volume_export={"element_ids": ("pipe_0",)}) == "volume"
+    assert resolve_study_kind(model, pipe_modelization=PipeModelization.SOLID_3D) == "volume"
+
+    for role in ("solid_3d", "shell_2d", "reference"):
+        model.analysis_regions["r1"] = SimpleNamespace(role=role)
+        assert has_mixed_regions(model)
+        assert resolve_study_kind(model) == "mixed"
+        with pytest.raises(ValueError, match="cannot be combined"):
+            resolve_study_kind(model, volume_export={"element_ids": ("pipe_0",)})

@@ -102,11 +102,12 @@ def export_study(
     imported solid regions select the STEP compiler, and other studies compile beams and pipes.
     Solves and the studio's command preview share this choice.
     """
-    if any(region.role in {"solid_3d", "shell_2d", "reference"} for region in model.analysis_regions.values()):
-        if volume_export:
-            raise ValueError("Mixed solid/shell regions cannot be combined with native VOLUME_EXPORT selections.")
+    from tuba.solver.compiler_contract import resolve_study_kind
+
+    kind = resolve_study_kind(model, volume_export=volume_export)
+    if kind == "mixed":
         return solver.export_mixed_analysis_study(model, operation, output_dir)
-    if volume_export:
+    if kind == "volume":
         return solver.export_volume_study(model, operation, output_dir, **dict(volume_export), export_tensor_stress=False)
     return solver.export_analysis_study(model, operation, output_dir)
 
@@ -117,10 +118,11 @@ def _identity(
     operation: str,
     volume_export: Mapping[str, Any] | None,
 ) -> SolverInputIdentity:
-    if any(region.role in {"solid_3d", "shell_2d", "reference"} for region in model.analysis_regions.values()):
-        if volume_export:
-            raise ValueError("Mixed solid/shell regions cannot be combined with native VOLUME_EXPORT selections.")
+    from tuba.solver.compiler_contract import resolve_study_kind
+
+    kind = resolve_study_kind(model, volume_export=volume_export)
+    if kind == "mixed":
         return solver.mixed_study_inputs(model, operation).solver_input_identity
-    if volume_export:
+    if kind == "volume":
         return solver.volume_study_inputs(model, operation, **dict(volume_export)).solver_input_identity
     return solver.analysis_study_inputs(model, operation).solver_input_identity

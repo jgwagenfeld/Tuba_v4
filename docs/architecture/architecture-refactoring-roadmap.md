@@ -2,7 +2,7 @@
 
 **Date:** 2026-12-12  
 **Baseline:** `87ac2a3` (`main`)  
-**Status:** Phase 1 (1A–1C) and Phase 2 package extraction (`tuba/studio/` + `tuba/project/mesh_artifacts.py`) implemented and verified locally; subpackage cycles reduced from **26 -> 21** (zero `visualization <-> *` cycles remaining). Phase 2 service decomposition (`ProjectStudioServer`) and Phases 3–5 remain next.
+**Status:** Phase 1 (1A–1C), Phase 2 package extraction (`tuba/studio/` + `tuba/project/mesh_artifacts.py`), and Phase 3 core DAG decoupling & shared evaluators implemented and verified locally; subpackage cycles reduced from **26 -> 11** (8 of the remaining 11 are intentional thin `TubaModel` facade delegators). Phase 4 (frontend monolith decomposition) and Phase 5 (scene wire format v2 + CI quality gates) remain next.
 
 ## Purpose & Constraints
 

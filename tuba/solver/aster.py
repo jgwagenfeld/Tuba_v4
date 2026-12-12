@@ -43,7 +43,7 @@ from tuba.solver.code_aster_runtime import (
     write_code_aster_execution_attestation,
 )
 from tuba.analysis import AnalysisRun, AnalysisStudy
-from tuba.solver.compiler_contract import beam_contract, bend_segments
+from tuba.solver.compiler_contract import beam_contract, bend_segments, has_mixed_regions
 from tuba.solver.modelisation import PipeModelization
 from tuba.analysis.provenance import (
     SolverInputIdentity,
@@ -183,7 +183,7 @@ class CodeAsterSolver(_CommWriterMixin, _MeshWriterMixin):
         RuntimeError
             If Code_Aster returns a non-zero exit code.
         """
-        if any(region.role in {"solid_3d", "shell_2d", "reference"} for region in model.analysis_regions.values()):
+        if has_mixed_regions(model):
             return self.solve_mixed_study(model, load_case_name, force=force)
         study = self.export_analysis_study(model, load_case_name)
         return self.solve_exported_study(model, study, force=force)
@@ -240,7 +240,7 @@ class CodeAsterSolver(_CommWriterMixin, _MeshWriterMixin):
         It writes, meshes and solves nothing, so a caller can ask which identity an export
         of the current model would attest (spec decision 15) without exporting.
         """
-        if any(region.role in {"solid_3d", "shell_2d", "reference"} for region in model.analysis_regions.values()):
+        if has_mixed_regions(model):
             raise ValueError("Imported solids require export_mixed_analysis_study or model.solve, as do shell regions and reference carriers; a line-only export would omit their mechanics.")
         if self.pipe_modelization is PipeModelization.SOLID_3D:
             raise ValueError("Use export_volume_study for SOLID_3D.")

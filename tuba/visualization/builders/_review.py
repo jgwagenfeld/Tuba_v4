@@ -28,7 +28,7 @@ from tuba.visualization.builders._helpers import _asset_id, _bounds_for_points, 
 
 def _build_route_result_scene(
     result: PipeRouteResult,
-) -> tuple[list[SceneObject], list[GeometryAsset], Overlay, RouteReview]:
+) -> SceneContribution:
     objects: list[SceneObject] = []
     assets: list[GeometryAsset] = []
     candidate_summaries: list[dict[str, Any]] = []
@@ -118,7 +118,7 @@ def _build_route_result_scene(
 def _build_clash_issue_scene(
     model: TubaModel,
     clash: ClashResult,
-) -> tuple[SceneObject, GeometryAsset, Overlay, Issue, ViewState]:
+) -> SceneContribution:
     issue_id = _clash_issue_id(clash)
     marker_id = f"object:{issue_id}"
     marker_asset_id = f"geometry:{issue_id}"
@@ -243,7 +243,7 @@ def _clash_review_payload(clash: ClashResult, involved_object_ids: list[str]) ->
 def _build_rule_issue_scene(
     model: TubaModel,
     result: RuleResult,
-) -> tuple[SceneObject, GeometryAsset, Overlay, Issue, ViewState]:
+) -> SceneContribution:
     issue_id = _rule_issue_id(result)
     marker_id = f"object:{issue_id}"
     marker_asset_id = f"geometry:{issue_id}"
@@ -362,7 +362,7 @@ def _build_cost_quantity_overlays(model: TubaModel, metric: str) -> list[Overlay
 def _build_load_path_scene(
     model: TubaModel,
     report: LoadPathReport,
-) -> tuple[list[Overlay], list[SceneObject], list[GeometryAsset], list[Overlay], list[Issue]]:
+) -> SceneContribution:
     rack_overlays = _build_rack_assembly_overlays(model)
     objects: list[SceneObject] = []
     assets: list[GeometryAsset] = []
@@ -435,7 +435,7 @@ def _build_load_path_scene(
     )
 def _build_field_context_scene(
     field_notes: Iterable[dict[str, Any]],
-) -> tuple[list[SceneObject], list[GeometryAsset], Overlay]:
+) -> SceneContribution:
     objects: list[SceneObject] = []
     assets: list[GeometryAsset] = []
     for note in field_notes:

@@ -68,10 +68,13 @@ def run(project_root, directory):
         return
     output = directory / "mesh.med"
     atomic_json(directory / "status.json", {"stage": "generating"})
-    if volume:
+    from tuba.solver.compiler_contract import resolve_study_kind
+
+    study_kind = resolve_study_kind(model, volume_export=volume)
+    if study_kind == "volume":
         from tuba.meshing.pipe_volume import build_pipe_volume_mesh
         mesh = build_pipe_volume_mesh(model, output, **volume).analysis_mesh
-    elif any(r.role in {"solid_3d", "shell_2d"} for r in model.analysis_regions.values()):
+    elif study_kind == "mixed":
         from tuba.meshing.step_component import build_step_component_mesh
         # The Studio receipt below already carries the full analysis mesh.
         mesh = build_step_component_mesh(model, output).analysis_mesh

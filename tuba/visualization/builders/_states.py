@@ -159,7 +159,7 @@ def _build_deformed_state_scene(
     result_states: list[ResultState],
     geometry_states: list[GeometryState],
     analysis_meshes: list[AnalysisMesh],
-) -> tuple[list[SceneObject], list[GeometryAsset], list[SceneDiagnostic]]:
+) -> SceneContribution:
     objects: list[SceneObject] = []
     assets: list[GeometryAsset] = []
     diagnostics: list[SceneDiagnostic] = []
@@ -706,7 +706,7 @@ def _build_analysis_mesh_scene(
     model: TubaModel | None = None,
     *,
     required_node_ids: Iterable[str] = (),
-) -> tuple[list[SceneObject], list[GeometryAsset], list[SceneDiagnostic]]:
+) -> SceneContribution:
     required_node_ids = set(required_node_ids)
     node_radius = _mesh_node_radius(model)
     objects: list[SceneObject] = []

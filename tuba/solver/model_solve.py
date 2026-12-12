@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from typing import Any, Optional, Sequence
 
+from tuba.solver.compiler_contract import has_mixed_regions
 from tuba.solver.modelisation import PipeModelization
 
 
@@ -43,7 +44,7 @@ def solve_model(
     if load_path is not None or load_step != 0.1:
         kwargs['load_step'] = load_step
     solver = CodeAsterSolver(**kwargs)
-    if any(region.role in {"solid_3d", "shell_2d", "reference"} for region in model.analysis_regions.values()):
+    if has_mixed_regions(model):
         if volume_element_ids is not None or pipe_modelization is not None or load_path is not None:
             raise ValueError("Mixed solid/shell studies choose their own modelizations; do not combine them with native volume selections or load paths.")
         if load_step != 0.1:

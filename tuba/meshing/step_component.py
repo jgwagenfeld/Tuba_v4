@@ -73,6 +73,21 @@ def step_mesh_size(model, region, max_element_size=None):
     return float(requested)
 
 
+STEP_SUFFIXES = frozenset({".step", ".stp"})
+
+
+def verify_step_asset_source(asset) -> Path:
+    """Validate that a CAD asset points to an unchanged on-disk STEP file."""
+    source = Path(asset.source_path)
+    if asset.source_format.upper() not in {"STEP", "STP"} or source.suffix.lower() not in STEP_SUFFIXES:
+        raise ValueError("Solved imported solids require a STEP file.")
+    if not source.is_file():
+        raise ValueError(f"STEP source is unavailable: {source}")
+    if asset.content_digest != "sha256:" + hashlib.sha256(source.read_bytes()).hexdigest():
+        raise ValueError("STEP source changed since import; reimport and review its interfaces.")
+    return source
+
+
 def step_line_modelisation(model):
     types = {element.type for element in model.elements}
     if types - {"pipe_straight", "beam"}:

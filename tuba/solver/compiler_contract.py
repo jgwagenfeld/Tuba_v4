@@ -11,7 +11,7 @@ from __future__ import annotations
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 import math
-from typing import Any
+from typing import Any, Literal
 
 from tuba.analysis.provenance import (
     attached_support_coupling,
@@ -43,6 +43,31 @@ class CompilerContract:
 
 #: The Code_Aster option a frame member's stress is read from (parse_sipo_table).
 BEAM_STRESS_OPTION = "SIPO_ELNO"
+#: AnalysisRegion roles that select the mixed 3D/shell/reference Code_Aster compiler.
+MIXED_STUDY_ROLES: frozenset[str] = frozenset({"solid_3d", "shell_2d", "reference"})
+
+
+def has_mixed_regions(model: TubaModel) -> bool:
+    """Whether *model* declares any solid, shell, or reference analysis region."""
+    return any(region.role in MIXED_STUDY_ROLES for region in model.analysis_regions.values())
+
+
+def resolve_study_kind(
+    model: TubaModel,
+    *,
+    volume_export: Mapping[str, Any] | None = None,
+    pipe_modelization: PipeModelization | str | None = None,
+) -> Literal["mixed", "volume", "beam"]:
+    """Single study-compiler router shared by model solve, freshness, and mesh workers."""
+    if has_mixed_regions(model):
+        if volume_export:
+            raise ValueError("Mixed solid/shell regions cannot be combined with native VOLUME_EXPORT selections.")
+        return "mixed"
+    if volume_export or (
+        pipe_modelization is not None and PipeModelization(pipe_modelization) is PipeModelization.SOLID_3D
+    ):
+        return "volume"
+    return "beam"
 
 
 def bend_segments(pipe_modelization: PipeModelization | str) -> int:

@@ -82,8 +82,8 @@ def _select_badge_element_ids(model: TubaModel, elements: list) -> set[str]:
     return badge_ids if badge_ids else {straight_elements[0].id}
 
 
-def build_load_scene(model: TubaModel) -> tuple[list[SceneObject], list[GeometryAsset], list[Overlay]]:
-    """Return (objects, assets, overlays) for every load case in the model."""
+def build_load_scene(model: TubaModel) -> SceneContribution:
+    """Return a SceneContribution for every load case in the model."""
     objects: list[SceneObject] = []
     assets: list[GeometryAsset] = []
     overlays: list[Overlay] = []

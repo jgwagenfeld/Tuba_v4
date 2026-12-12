@@ -143,7 +143,7 @@ class MixedCodeAsterStudyExporter:
 
     def step_study_inputs(self, model, load_case_name, *, max_element_size=None):
         """Validate and fingerprint native solid/shell/line mechanics without meshing."""
-        from tuba.meshing.step_component import step_mesh_size
+        from tuba.meshing.step_component import step_line_modelisation, step_mesh_size, verify_step_asset_source
         from tuba.model import PipeSection, RectangularSection
         from tuba.solver.aster_comm import _held_dofs
         from tuba.solver.aster_volume import mixed_load_inputs
@@ -168,13 +168,7 @@ class MixedCodeAsterStudyExporter:
                 if component.status not in {"reviewed", "confirmed"}:
                     raise ValueError("Review the imported component before solving.")
                 asset = model.cad_assets[component.asset.id]
-                source = Path(asset.source_path)
-                if asset.source_format.upper() not in {"STEP", "STP"} or source.suffix.lower() not in self.STEP_SUFFIXES:
-                    raise ValueError("Solved imported solids require a STEP file.")
-                if not source.is_file():
-                    raise ValueError(f"STEP source is unavailable: {source}")
-                if asset.content_digest != "sha256:" + hashlib.sha256(source.read_bytes()).hexdigest():
-                    raise ValueError("STEP source changed since import; reimport and review its interfaces.")
+                verify_step_asset_source(asset)
                 mesh_sizes[region.id] = step_mesh_size(model, region, max_element_size)
             elif region.role == "shell_2d":
                 if region.code_aster_modelisation != "DKT" or region.element_order != 1:
@@ -187,11 +181,8 @@ class MixedCodeAsterStudyExporter:
         if resolved_policy is not None:
             mesh_sizes = {region.id:resolved_policy.base_size(str(region.owner)) for region in (*solids,*shells)}
         line_elements = list(model.elements)
-        if any(e.type not in {"pipe_straight", "beam"} for e in line_elements):
-            raise ValueError("Native mixed studies support straight TUYAU pipes and POU_D_T beams.")
+        line_modelisation = step_line_modelisation(model)
         line_families = {e.id: "POU_D_T" if e.type == "beam" else "TUYAU_3M" for e in line_elements}
-        families = set(line_families.values())
-        line_modelisation = next(iter(families)) if len(families) == 1 else ("MIXED" if families else "TUYAU_3M")
         for element in line_elements:
             section = model.sections[element.section]
             if not isinstance(section, (PipeSection, RectangularSection)) or (element.type == "pipe_straight" and not isinstance(section, PipeSection)):
