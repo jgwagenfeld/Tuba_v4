@@ -15,6 +15,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from tuba.model import TubaModel
+from tuba.studio import ifc_exchange, process_runner, review_pipeline
 from tuba.studio.transport import PreviewServer, file_fingerprint
 from tuba.visualization.viewer import MAX_SCENE_BYTES
 from tuba.visualization.web_export import write_scene_bundle
@@ -106,47 +107,10 @@ class ProjectStudioServer(PreviewServer):
         self.mesh_jobs = MeshJobManager(self)
 
     def _process_inputs(self):
-        from tuba.studio.process import process_bound
-
-        bound = process_bound(self.namespace or {})
-        if bound is None:
-            return None
-        sources = getattr(self, "_mesh_source_fingerprints", ())
-        if self._source_error or self._dependency_fingerprints([Path(path) for path, _ in sources]) != sources:
-            raise ValueError("Project source changed; run the current source and rerun hydraulics.")
-        return hashlib.sha256(json.dumps([bound.fingerprint, self.model.to_dict(),
-            [(path, value.hex() if value is not None else None) for path, value in sources]],
-            sort_keys=True, allow_nan=False).encode()).hexdigest()
+        return process_runner.process_inputs(self)
 
     def process_info(self):
-        from tuba.studio.process import process_bound
-        from tuba.project.claim import solve_claimed
-
-        bound = (self.namespace or {}).get("process")
-        info = {"available": bound is not None, "status": "not_evaluated", "can_run": False,
-                "error": None, "bound_fingerprint": None}
-        if bound is None:
-            return info
-        try:
-            bound = process_bound(self.namespace)
-            info["bound_fingerprint"] = bound.fingerprint
-            inputs = self._process_inputs()
-        except (TypeError, ValueError) as exc:
-            return info | {"status": "stale", "error": getattr(self, "_process_source_error", None) or str(exc)}
-        attempt = self._process_attempt
-        if attempt:
-            if attempt["inputs"] != inputs:
-                info.update(status="stale", error="Process inputs changed; rerun hydraulics.")
-            else:
-                info.update(status=attempt["status"], error=attempt.get("error"))
-        if info["status"] == "passed":
-            from tuba.studio.process import validate_process_study
-            try:
-                validate_process_study(bound, self.study)
-            except (TypeError, ValueError) as exc:
-                info["error"] = str(exc)
-        info["can_run"] = not (self._solving or self.mesh_jobs.busy or solve_claimed(self.project.root))
-        return info
+        return process_runner.process_info(self)
 
     def _analysis_namespace(self, *, verify=True):
         """The same copied operating model powers commands, solve and review freshness."""
@@ -154,134 +118,17 @@ class ProjectStudioServer(PreviewServer):
             return self._analysis_namespace_locked(verify=verify)
 
     def _analysis_namespace_locked(self, *, verify=True):
-        from tuba.studio.process import mapped_namespace, process_bound
-
-        bound = process_bound(self.namespace or {})
-        if bound is None:
-            return self.namespace
-        if self.process_info()["status"] != "passed":
-            raise ValueError("Run hydraulics with current passing verified evidence before structural Solve.")
-        attempt = self._process_attempt
-        if verify:
-            try:
-                attempt["hydraulic"].verify_for(bound)
-            except Exception as exc:
-                attempt.update(status="failed", error=f"Hydraulic evidence verification failed: {exc}")
-                raise
-        if attempt.get("namespace") is None:
-            attempt["namespace"] = mapped_namespace(self.namespace, bound, attempt["hydraulic"], self.study)
-        return attempt["namespace"]
+        return process_runner.analysis_namespace_locked(self, verify=verify)
 
     def _mesh_model(self):
-        process = self.process_info()
-        if process["status"] == "passed" and not process["error"]:
-            return self._analysis_namespace(verify=False)["model"]
-        return self.model
+        return process_runner.mesh_model(self)
 
     def start_process(self):
         """Use the existing project job slot and retain each real hydraulic attempt."""
-        from tuba._io import atomic_json as _atomic_json
-        from tuba.studio.process import process_bound
-        from tuba.project.claim import claim_solve, solve_claimed, SolveBusy
-        from uuid import uuid4
-
-        def atomic_json(path: Path, value: dict) -> None:
-            _atomic_json(path, value, replace=False, check_links=True, fsync=True,
-                         compact=True, sort_keys=True, allow_nan=False, trailing_newline=True)
-
-        with self._script_lock:
-            if self.watch_fingerprint() != self._last_fingerprint:
-                self.run_once()
-            if self.namespace is None or self._source_error:
-                return 422, {"ok": False, "error": "model.py must run successfully before hydraulics."}
-            try:
-                bound = process_bound(self.namespace)
-                if bound is None:
-                    raise ValueError("model.py declares no process network.")
-                inputs = self._process_inputs()
-            except (TypeError, ValueError) as exc:
-                return 422, {"ok": False, "error": str(exc)}
-            with self._solve_lock:
-                if self._solving or self.mesh_jobs.busy or solve_claimed(self.project.root):
-                    return 409, {"ok": False, "error": "A hydraulic, mesh, solve or review job already owns this project."}
-                claim = claim_solve(self.project.root)
-                try:
-                    claim.__enter__()
-                except SolveBusy as exc:
-                    return 409, {"ok": False, "error": str(exc)}
-                directory = self.out_dir / "process-attempts" / uuid4().hex
-                attempt = {"inputs": inputs, "status": "running", "directory": directory, "bound": bound}
-                try:
-                    atomic_json(directory / "model.json", self.model.to_dict())
-                    for filename, fingerprint in self._mesh_source_fingerprints:
-                        source = Path(filename)
-                        if source.suffix == ".py" and source.is_file() and source.is_relative_to(self.project.root):
-                            data = source.read_bytes()
-                            if hashlib.sha256(data).digest() != fingerprint:
-                                raise ValueError("Project source changed while retaining hydraulic inputs; retry.")
-                            target = directory / "sources" / source.relative_to(self.project.root)
-                            target.parent.mkdir(parents=True, exist_ok=True)
-                            target.write_bytes(data)
-                    atomic_json(directory / "request.json", {"inputs": inputs, "bound": bound.to_dict(),
-                        "source_fingerprints": [(path, value.hex() if value is not None else None)
-                            for path, value in self._mesh_source_fingerprints]})
-                except Exception:
-                    claim.__exit__(None, None, None)
-                    raise
-                self._process_attempt = attempt
-                self._solving = self._process_running = True
-            try:
-                self.broker.broadcast({"type": "process_started", "status": "running"})
-                self._publish_scene(advance_revision=False)
-                threading.Thread(target=self._run_process, args=(attempt, claim), daemon=True,
-                                 name="tuba-studio-hydraulics").start()
-            except Exception as exc:
-                claim.__exit__(None, None, None)
-                with self._solve_lock:
-                    self._solving = self._process_running = False
-                attempt.update(status="failed", error=f"Hydraulic job could not start: {exc}")
-                atomic_json(directory / "status.json", {"status": "failed", "error": attempt["error"]})
-                self.broker.broadcast({"type": "process_failed", **self.process_info()})
-                return 500, {"ok": False, "error": attempt["error"]}
-            return 202, {"ok": True, "status": "running"}
+        return process_runner.start_process(self)
 
     def _run_process(self, attempt, claim):
-        from tuba._io import atomic_json as _atomic_json
-        from tuba.process.pandapipes import PandapipesBackend
-        from tuba.studio.process import process_projection
-
-        def atomic_json(path: Path, value: dict) -> None:
-            _atomic_json(path, value, replace=False, check_links=True, fsync=True,
-                         compact=True, sort_keys=True, allow_nan=False, trailing_newline=True)
-
-        event_type = "process_finished"
-        try:
-            hydraulic = PandapipesBackend().solve(attempt["bound"], attempt["directory"] / "hydraulics")
-            projection = process_projection(attempt["bound"], hydraulic)
-            atomic_json(attempt["directory"] / "process_review.json", projection)
-            with self._script_lock:
-                attempt.update(hydraulic=hydraulic, projection=projection, status=projection["status"])
-                if self.process_info()["status"] == "stale":
-                    attempt.update(status="stale", error="Process inputs changed during hydraulics; rerun.")
-        except BaseException as exc:
-            event_type = "process_failed"
-            with self._script_lock:
-                attempt.update(status="failed", error=f"{type(exc).__name__}: {exc}")
-        finally:
-            claim.__exit__(None, None, None)
-            with self._script_lock:
-                try:
-                    atomic_json(attempt["directory"] / "status.json", {"status": attempt["status"],
-                                "error": attempt.get("error"), "inputs": attempt["inputs"]})
-                    if self.model is not None and not self._source_error:
-                        self._publish_scene(advance_revision=False)
-                except Exception as exc:
-                    event_type = "process_failed"
-                    attempt.update(status="failed", error=f"Hydraulic publication failed: {exc}")
-                finally:
-                    with self._solve_lock:
-                        self._solving = self._process_running = False
-                self.broker.broadcast({"type": event_type, **self.process_info()})
+        return process_runner.run_process(self, attempt, claim)
 
     def _study_settings(self) -> "StudySettings":
         """The study's validated settings; raises when there is no study or they are invalid."""
@@ -380,13 +227,7 @@ class ProjectStudioServer(PreviewServer):
             self.broker.broadcast(event)
 
     def _external_evidence_signature(self):
-        from tuba.project.evidence import ATTESTATION, evidence_dir
-
-        try:
-            return tuple((str(path), file_fingerprint(path)) for operation in self._declared_operations()
-                         for path in (evidence_dir(self.project.root, operation) / ATTESTATION,))
-        except ValueError:
-            return ()  # invalid study options remain inspectable and fail at the solve entry point
+        return review_pipeline.external_evidence_signature(self)
 
     def poll_review(self) -> None:
         """Import completed CLI/MCP evidence; receipts are promoted last under the solve claim."""
@@ -398,34 +239,7 @@ class ProjectStudioServer(PreviewServer):
             self._script_lock.release()
 
     def _poll_review_locked(self) -> None:
-        from tuba.project.claim import solve_claimed
-        from tuba.project.evidence import study_artifact_dir
-
-        if self.namespace is None or self._source_error or self.study is None:
-            return
-        if self.watch_fingerprint() != self._last_fingerprint:
-            return  # run pending source edits first, so the importer sees the current model
-        process = self.process_info()
-        if process["available"] and (process["status"] != "passed" or process["error"]):
-            return
-        with self._solve_lock:
-            if self._solving or self.mesh_jobs.busy or solve_claimed(self.project.root):
-                return
-            signature = self._external_evidence_signature()
-            if not signature or signature == self._evidence_signature or any(digest is None for _, digest in signature):
-                return
-            try:
-                namespace = self._analysis_namespace()
-            except Exception as exc:
-                self.review_error = f"{type(exc).__name__}: {exc}"
-            else:
-                self._solving = self._preparing = True
-                artifact_dir = study_artifact_dir(self.project.root, self._declared_operations())
-                threading.Thread(target=self._prepare_review, args=(namespace, artifact_dir),
-                                 name="tuba-studio-external-review", daemon=True).start()
-                return
-        self._publish_scene(advance_revision=False)
-        self.broker.broadcast({"type": "review_failed", "error": self.review_error})
+        return review_pipeline.poll_review_locked(self)
 
     def get_python_script(self) -> dict[str, str]:
         from tuba.project.source import read_source
@@ -553,60 +367,12 @@ class ProjectStudioServer(PreviewServer):
         )
 
     def _prepare_review(self, namespace: dict[str, Any], artifact_dir: Path | None) -> None:
-        try:
-            self._produce_review(namespace, artifact_dir=artifact_dir)
-        except Exception as exc:
-            self.review_error = f"{type(exc).__name__}: {exc}"
-            self.broker.broadcast({"type": "review_failed", "error": self.review_error})
-        else:
-            self.broker.broadcast({
-                "type": "review_ready",
-                "bundle": "review",
-                "bundle_url": f"{self.base_url}review/",
-                "review_stale": self.review_stale,
-            })
-        finally:
-            with self._solve_lock:
-                self._solving = self._preparing = False
+        return review_pipeline.prepare_review(self, namespace, artifact_dir)
 
     @property
     def review_stale(self) -> bool:
         """Spec decision 15 and ADR-0005: the review is stale when its evidence is no longer reusable."""
-        from tuba.project.freshness import stale_operations
-
-        if self._source_error:
-            return bool(self._review_identities or (self.out_dir / "review" / "scene.json").is_file())
-        if self.model is None or self.study is None:
-            return False
-        settings = self._study_settings_or_none()
-        if settings is None:
-            # study.py's solver options are invalid: nothing it would solve can match the review, and a Solve reports why.
-            return True
-        if self.process_info()["available"]:
-            try:
-                if self.process_info()["status"] != "passed" or self._review_process_inputs != self._process_inputs():
-                    return (self.out_dir / "review" / "scene.json").is_file()
-                model = self._analysis_namespace(verify=False)["model"]
-            except (TypeError, ValueError):
-                return True
-        else:
-            if self._review_had_process:
-                return True
-            model = self.model
-        attested = self._review_identities
-        if not attested:
-            return False
-        try:
-            stale = stale_operations(
-                model,
-                attested,
-                project_root=self.project.root,
-                solver_options=settings.solver_options,
-                volume_export=settings.volume_export,
-            )
-        except (TypeError, ValueError):
-            return True
-        return bool(stale)
+        return review_pipeline.review_stale(self)
 
     def _publish_scene(self, *, advance_revision=True) -> dict[str, Any]:
         with self._script_lock, self._ifc_lock:
@@ -705,30 +471,7 @@ class ProjectStudioServer(PreviewServer):
 
     def _current_mapping_meshes(self):
         """Reuse verified Review mesh records only while model, study and evidence remain current."""
-        if self.model is None or self._source_error or self._study_settings_or_none() is None or not self._review_identities or self.review_stale:
-            return ()
-        if self._review_mapping_meshes is None:
-            from tuba.analysis.staged_run import ARTIFACTS, operation_folder_name
-            from tuba.solver.aster_sidecar import load_and_attest_artifact_chain
-            from tuba.solver.code_aster_runtime import execution_trust
-
-            meshes = []
-            self._review_mapping_mesh_error = None
-            try:
-                for identity in self._review_identities:
-                    root = self.out_dir / "review" / ARTIFACTS / operation_folder_name(identity.load_case)
-                    study, mesh, _, attestation = load_and_attest_artifact_chain(self._mesh_model(), root)
-                    if execution_trust(attestation) != "verified":
-                        raise ValueError(f"Operation {identity.load_case!r} has no verified mesh attestation.")
-                    if mesh is not None:
-                        if study.solver_input_identity != identity or mesh.solver_input_identity != identity:
-                            raise ValueError(f"Operation {identity.load_case!r} mesh does not belong to this Review.")
-                        meshes.append(mesh)
-            except (OSError, ValueError) as exc:
-                self._review_mapping_mesh_error = str(exc)
-                meshes = []
-            self._review_mapping_meshes = tuple(meshes)
-        return self._review_mapping_meshes
+        return review_pipeline.current_mapping_meshes(self)
 
     def _model_clashes(self, model=None) -> list[Any]:
         """Cold-model clashes for the live Build scene: obstacles, self, duplicates."""
@@ -778,34 +521,7 @@ class ProjectStudioServer(PreviewServer):
             self._publish_scene()
 
     def _produce_review_locked(self, namespace: dict[str, Any], *, artifact_dir: Path | None) -> None:
-        from tuba.project.freshness import attested_identities
-
-        # Capture what this import starts with. Evidence that changes during it remains pending.
-        self._evidence_signature = self._external_evidence_signature()
-
-        work = self.out_dir / ".review-work"
-        shutil.rmtree(work, ignore_errors=True)
-        settings = self._study_settings()
-        if artifact_dir is not None and settings.operations:
-            from tuba.project.study import import_study_evidence
-            import_study_evidence(namespace, settings, artifact_dir)
-        root = self._review_builder()(namespace, work, artifact_dir=artifact_dir)
-        with self._script_lock, self._ifc_lock:
-            if namespace.get("process") is not None:
-                if namespace is not self._analysis_namespace() or self.watch_fingerprint() != self._last_fingerprint:
-                    raise ValueError("Process or study inputs changed during structural evaluation; Review was not published.")
-            self._rewrite_review_references(Path(root),
-                process_payload=self._process_attempt["projection"] if namespace.get("process") is not None else None,
-                bound=namespace.get("process"))
-            identities = attested_identities(Path(root))
-            self._swap_bundle("review", Path(root))
-            self._review_process_inputs = self._process_inputs()
-            self._review_had_process = namespace.get("process") is not None
-            self._review_identities = identities
-            self._review_mapping_meshes = None
-            self._review_mapping_mesh_error = None
-            self.review_error = None
-        shutil.rmtree(work, ignore_errors=True)
+        return review_pipeline.produce_review_locked(self, namespace, artifact_dir=artifact_dir)
 
     def project_info(self) -> dict[str, Any]:
         from tuba.project.claim import solve_claimed
@@ -893,312 +609,47 @@ class ProjectStudioServer(PreviewServer):
 
     @property
     def _ifc_root(self) -> Path:
-        return self.project.root / "references" / "ifc"
+        return ifc_exchange.ifc_root(self)
 
     def _ifc_manifests(self):
-        from tuba._worker import MAX_OUTPUT_BYTES
-        retained = 0
-        vertices = faces = products = 0
-        for path in sorted(self._ifc_root.glob("*/manifest.json")):
-            if path.is_symlink() or path.parent.is_symlink():
-                raise ValueError("IFC references must not contain links.")
-            retained += 1
-            if retained > 8 or path.stat().st_size > MAX_OUTPUT_BYTES:
-                raise ValueError("IFC retained references exceed 8 manifests or 64 MiB per manifest.")
-            if re.fullmatch(r"[0-9a-f]{64}", path.parent.name) and (path.parent / "source.ifc").is_file():
-                try:
-                    manifest = json.loads(path.read_text(encoding="utf-8"))
-                    if manifest["preview"]["sha256"] == path.parent.name:
-                        products += len(manifest["preview"]["products"])
-                        vertices += sum(len(mesh["vertices"]) for mesh in manifest["meshes"].values())
-                        faces += sum(len(mesh["faces"]) for mesh in manifest["meshes"].values())
-                        if products > 10000 or vertices > 500000 or faces > 500000:
-                            raise RuntimeError("IFC retained product/vertex/face budget exceeded.")
-                        yield path.parent.name, manifest
-                except (OSError, ValueError, KeyError):
-                    continue
+        return ifc_exchange.iter_ifc_manifests(self)
 
     def ifc_capability(self) -> dict[str, Any]:
-        from tuba.external.ifc_reference import require_ifc
-
-        try:
-            require_ifc()
-            available, reason = True, None
-        except ImportError as exc:
-            available, reason = False, str(exc)
-        return {"available": available, "reason": reason, "max_upload_bytes": 16777216,
-                "export": "geometry-only", "references": [self._ifc_summary(identity, manifest)
-                                                       for identity, manifest in self._ifc_manifests()],
-                "export_scope": "Native Tuba model geometry only; IFC references are excluded",
-                "export_available": available and self._ifc_export_issue() is None,
-                "export_reason": self._ifc_export_issue()}
+        return ifc_exchange.ifc_capability(self)
 
     def _ifc_export_issue(self) -> str | None:
-        model = self.model
-        if model is None:
-            return "model.py has not run successfully yet"
-        if model.imported_components or model.cad_assets or model.mesh_groups:
-            return "Imported components, CAD assets, or mesh groups cannot be included in IFC export"
-        if model.tees:
-            return "Tee records cannot be included in IFC export"
-        if any(element.type not in {"pipe_straight", "pipe_bend", "beam", "bar", "cable"} for element in model.elements):
-            return "An element type cannot be included in IFC export"
-        if any(obstacle.get("type") != "cuboid" for obstacle in model.obstacles):
-            return "Only cuboid obstacles can be included in IFC export"
-        return None
+        return ifc_exchange.ifc_export_issue(self)
 
     @staticmethod
     def _ifc_summary(identity: str, manifest: dict) -> dict[str, Any]:
-        preview = manifest["preview"]
-        return {"id": identity, "name": preview["name"], "product_count": len(preview["products"]),
-                "warning_count": len(preview["warnings"])}
+        return ifc_exchange.ifc_summary(identity, manifest)
 
     def _merge_ifc_references(self, scene):
-        from tuba.external.ifc_reference import merge_reference
-
-        merged = False
-        for identity, manifest in self._ifc_manifests():
-            merge_reference(scene, identity, manifest)
-            merged = True
-        if merged:
-            from tuba.visualization.web_export import _manifest_generation_config, _relative_geometry_uri
-            if len(scene.objects) > 10000 or len(scene.geometry_assets) > 10000:
-                raise ValueError("IFC merged scene object/asset budget exceeds 10000.")
-            payload = scene.to_dict()
-            for asset in payload["geometry_assets"]:
-                asset["uri"] = _relative_geometry_uri(asset["id"]) if asset["format"] == "tuyau_subpoint_glyphs" else ""
-                asset["generation_config"] = _manifest_generation_config(asset)
-                asset["hash"] = "sha256:" + "0" * 64
-            size = 0
-            for chunk in json.JSONEncoder(separators=(",", ":"), sort_keys=True, allow_nan=False).iterencode(payload):
-                # Match the compact manifest emitted by write_scene_bundle.
-                size += len(chunk.encode("utf-8"))
-                if size > MAX_REFERENCE_SCENE_BYTES:
-                    raise ValueError("IFC merged scene JSON exceeds the 64 MiB receiving limit before publication.")
+        return ifc_exchange.merge_ifc_references(self, scene, max_scene_bytes=MAX_REFERENCE_SCENE_BYTES)
 
     def _rewrite_review_references(self, root: Path, *, process_payload=None, bound=None) -> None:
-        from tuba.visualization.scene import VisualizationScene
-
-        path = root / "scene.json"
-        if not path.is_file():
-            return
-        scene = VisualizationScene.from_dict(json.loads(path.read_text(encoding="utf-8")))
-        scene.objects = [obj for obj in scene.objects if not obj.id.startswith("ifc:")]
-        scene.geometry_assets = [asset for asset in scene.geometry_assets if not asset.id.startswith("ifc:")]
-        scene.layers = [layer for layer in scene.layers if not layer.id.startswith("ifc:")]
-        for asset in scene.geometry_assets:
-            if asset.uri:
-                payload = json.loads((root / asset.uri).read_text(encoding="utf-8"))
-                asset.generation_config = payload["generation_config"]
-        if process_payload is not None:
-            from tuba.process.review import attach_process_review
-            attach_process_review(scene, process_payload, bound=bound)
-        self._merge_ifc_references(scene)
-        source = root / "source.py"
-        source_bytes = source.read_bytes() if source.is_file() else None
-        write_scene_bundle(scene, root)
-        if source_bytes is not None:
-            source.write_bytes(source_bytes)
+        return ifc_exchange.rewrite_review_references(self, root, process_payload=process_payload, bound=bound)
 
     def _republish_ifc(self) -> tuple[str, str]:
-        if self.model is not None:
-            self._publish_scene()
-        review = self.out_dir / "review"
-        if (review / "scene.json").is_file():
-            staging = self.out_dir / ".ifc-review-staging"
-            shutil.rmtree(staging, ignore_errors=True)
-            shutil.copytree(review, staging)
-            self._rewrite_review_references(staging)
-            self._swap_bundle("review", staging)
-        return f"{self.base_url}build/", f"{self.base_url}review/"
+        return ifc_exchange.republish_ifc(self)
 
     def ifc_request(self, route: str, body: bytes | None = None, name: str = "reference.ifc"):
         with self._script_lock, self._ifc_lock:
             return self._ifc_request_locked(route, body, name)
 
     def _ifc_request_locked(self, route: str, body: bytes | None, name: str):
-        from tuba.external.ifc_reference import conversion_zip, extract, require_ifc, validate_assignment
-
-        try:
-            require_ifc()
-            if route == "preview":
-                preview, meshes = extract(body or b"", name)
-                self._ifc_preview = preview["sha256"], preview, meshes
-                return 200, {"ok": True, "preview": preview}
-            if route == "attach":
-                from tuba._worker import check_source, write_bounded_json
-                check_source(body or b"")
-                identity = hashlib.sha256(body).hexdigest()
-                target = self._ifc_root / identity
-                manifests = list(self._ifc_manifests())
-                if target.is_symlink():
-                    raise ValueError("IFC references must not contain links.")
-                if target.is_dir():
-                    return 200, {"ok": True, "reference": self._ifc_summary(identity, json.loads((target / "manifest.json").read_text(encoding="utf-8"))),
-                                 "build_url": f"{self.base_url}build/", "review_url": f"{self.base_url}review/"}
-                if len(manifests) >= 8:
-                    raise ValueError("IFC retained reference budget exceeds 8 references.")
-                if self._ifc_preview and self._ifc_preview[0] == identity:
-                    _, preview, meshes = self._ifc_preview
-                else:
-                    preview, meshes = extract(body or b"", name)
-                all_manifests = [manifest for _, manifest in manifests] + [{"preview": preview, "meshes": meshes}]
-                if (len(all_manifests) > 8
-                        or sum(len(manifest["preview"]["products"]) for manifest in all_manifests) > 10000
-                        or sum(len(mesh["vertices"]) for manifest in all_manifests for mesh in manifest["meshes"].values()) > 500000
-                        or sum(len(mesh["faces"]) for manifest in all_manifests for mesh in manifest["meshes"].values()) > 500000):
-                    raise ValueError("IFC retained reference/product/vertex/face budget exceeded.")
-                self._ifc_root.mkdir(parents=True, exist_ok=True)
-                with tempfile.TemporaryDirectory(dir=self._ifc_root) as temp:
-                    folder = Path(temp)
-                    (folder / "source.ifc").write_bytes(body)
-                    manifest = {"preview": preview, "meshes": meshes}
-                    write_bounded_json(folder / "manifest.json", manifest)
-                    retained = sum(path.stat().st_size for path in self._ifc_root.glob("*/*") if path.is_file())
-                    if retained > 512 * 1024 * 1024:
-                        raise ValueError("IFC project reference storage exceeds 512 MiB.")
-                    folder.rename(target)
-                try:
-                    build_url, review_url = self._republish_ifc()
-                except Exception:
-                    shutil.rmtree(target)
-                    self._republish_ifc()
-                    raise
-                return 201, {"ok": True, "reference": self._ifc_summary(identity, manifest),
-                             "build_url": build_url, "review_url": review_url}
-            if route == "export":
-                issue = self._ifc_export_issue()
-                if issue:
-                    return 409, {"ok": False, "error": issue}
-                from tuba.external.ifc import IfcExporter
-                with tempfile.TemporaryDirectory() as temp:
-                    path = Path(temp) / "export.ifc"
-                    IfcExporter().export_model(self.model, path)
-                    return 200, path.read_bytes()
-            try:
-                payload = json.loads((body or b"").decode("utf-8"))
-            except (UnicodeDecodeError, ValueError):
-                return 400, {"ok": False, "error": "Invalid JSON body"}
-            if not isinstance(payload, dict):
-                return 400, {"ok": False, "error": "Expected JSON object"}
-            identity = payload.get("id" if route == "remove" else "reference_id")
-            if not isinstance(identity, str) or re.fullmatch(r"[0-9a-f]{64}", identity) is None:
-                return 400, {"ok": False, "error": "Invalid reference ID"}
-            target = self._ifc_root / identity
-            if not (target / "source.ifc").is_file():
-                return 404, {"ok": False, "error": "Unknown IFC reference"}
-            if route == "remove":
-                if set(payload) != {"id"}:
-                    return 400, {"ok": False, "error": "Expected only reference ID"}
-                retired = self._ifc_root / f".{identity}-removing"
-                target.rename(retired)
-                try:
-                    build_url, review_url = self._republish_ifc()
-                except Exception:
-                    retired.rename(target)
-                    self._republish_ifc()
-                    raise
-                shutil.rmtree(retired)
-                return 200, {"ok": True, "id": identity, "build_url": build_url, "review_url": review_url}
-            if route == "convert":
-                guids, material, section = validate_assignment(payload)
-                return 200, conversion_zip((target / "source.ifc").read_bytes(), guids, material, section)
-            return 404, {"ok": False, "error": "Unknown IFC route"}
-        except ImportError as exc:
-            return 503, {"ok": False, "error": str(exc)}
-        except KeyError as exc:
-            return 404, {"ok": False, "error": str(exc)}
-        except ValueError as exc:
-            return 422, {"ok": False, "error": str(exc)}
-        except (OSError, RuntimeError) as exc:
-            return 500, {"ok": False, "error": f"IFC operation failed: {exc}"}
+        return ifc_exchange.handle_ifc_request_locked(self, route, body, name)
 
     def code_aster_commands(self, case: str) -> tuple[int, dict[str, Any]]:
-        """The ``study.comm`` a Solve of *case* would compile now from model.py and study.py.
-
-        Generated on request into a scratch folder the same way the gallery studies export
-        before solving; nothing is solved and nothing is written into the project.
-        """
-        with self._script_lock:
-            if self.watch_fingerprint() != self._last_fingerprint:
-                self.run_once()
-            if self._source_error:
-                return 422, {"ok": False, "error": "Project source has errors; reload it successfully before compiling a study."}
-            if self.study is None:
-                return 404, {"ok": False, "error": f"study.py solves no load case {case!r}."}
-            try:
-                settings = self._study_settings()
-            except ValueError as exc:  # invalid solver options are the answer, not a stale file
-                return 422, {"ok": False, "error": f"{type(exc).__name__}: {exc}"}
-            if case not in settings.operations:
-                return 404, {"ok": False, "error": f"study.py solves no load case {case!r}."}
-            try:
-                model = self._analysis_namespace()["model"] if self.namespace is not None else None
-            except (TypeError, ValueError) as exc:
-                return 422, {"ok": False, "error": str(exc)}
-            if model is None:
-                return 400, {"ok": False, "error": "model.py has not run successfully yet."}
-        from tuba.project.freshness import export_study
-
-        # ignore_cleanup_errors: on Windows a mesher can still hold a file in the folder for a moment.
-        with tempfile.TemporaryDirectory(prefix="tuba-comm-", ignore_cleanup_errors=True) as work:
-            try:
-                study = export_study(settings.solver(work), model, case, work, settings.volume_export)
-                code = Path(study.input_files["comm"]).read_text(encoding="utf-8")
-            except Exception as exc:  # a case the model can no longer compile
-                return 422, {"ok": False, "error": f"{type(exc).__name__}: {exc}"}
-        return 200, {"ok": True, "case": case, "code": code}
+        """The ``study.comm`` a Solve of *case* would compile now from model.py and study.py."""
+        return review_pipeline.code_aster_commands(self, case)
 
     def start_solve(self, force: bool = False) -> tuple[int, dict[str, Any]]:
         with self._script_lock:
             return self._start_solve_locked(force)
 
     def _start_solve_locked(self, force: bool) -> tuple[int, dict[str, Any]]:
-        from tuba.project.claim import solve_claimed
-
-        if self.watch_fingerprint() != self._last_fingerprint:
-            self.run_once()
-        if self._source_error:
-            return 400, {"ok": False, "error": "Project source has errors; reload it successfully before solving."}
-        if self.study is None:
-            return 400, {"ok": False, "error": f"{self.project.name} has no study.py to solve."}
-        if self.namespace is None:
-            return 400, {"ok": False, "error": "model.py has not run successfully yet."}
-        try:
-            namespace = self._analysis_namespace()
-        except (TypeError, ValueError) as exc:
-            return 422, {"ok": False, "error": str(exc)}
-        from tuba.project.claim import SolveBusy, claim_solve
-
-        with self._solve_lock:
-            if self.mesh_jobs.busy:
-                return 409, {"ok": False, "error": "A mesh job is running; wait or cancel it before solving."}
-            if self._solving:
-                busy = "The review is still being imported." if self._preparing else "A solve is already running."
-                return 409, {"ok": False, "error": busy}
-            if solve_claimed(self.project.root):
-                return 409, {"ok": False, "error": "Another process is solving this project."}
-            claim = claim_solve(self.project.root)
-            try:
-                claim_token = claim.__enter__()
-            except SolveBusy:
-                return 409, {"ok": False, "error": "Another process is solving this project."}
-            self._solving = True
-            self._solve_claim_token = claim_token
-        try:
-            threading.Thread(
-                target=self._run_solve_thread,
-                args=(namespace, force, claim),
-                name="tuba-studio-solve",
-                daemon=True,
-            ).start()
-        except Exception:
-            claim.__exit__(None, None, None)
-            with self._solve_lock:
-                self._solve_claim_token = None
-                self._solving = False
-            raise
-        return 202, {"ok": True}
+        return review_pipeline.start_solve_locked(self, force)
 
     def _run_solve_thread(self, namespace: dict[str, Any], force: bool, claim: Any) -> None:
         try:
@@ -1211,39 +662,7 @@ class ProjectStudioServer(PreviewServer):
                 self._solving = False
 
     def _solve(self, namespace: dict[str, Any], force: bool = False) -> None:
-        from tuba.project.evidence import study_artifact_dir
-        from tuba.project.solve import solve_project
-
-        self.broker.broadcast({"type": "solve_started"})
-        try:
-            operations = self._study_settings().operations
-            artifact_dir = None
-            if operations:
-                # Spec decisions 11 and 13: bring the project's evidence up to date, then review it.
-                self.unverified = solve_project(
-                    self.project,
-                    namespace,
-                    force=force,
-                    solver=self.solver,
-                    claim_token=self._solve_claim_token,
-                ).unverified
-                artifact_dir = study_artifact_dir(self.project.root, operations)
-            self._produce_review(namespace, artifact_dir=artifact_dir)
-        except KeyboardInterrupt:
-            raise
-        except BaseException as exc:  # a study calling sys.exit() fails the solve, not the server
-            self.review_error = f"{type(exc).__name__}: {exc}"
-            self.broker.broadcast({"type": "solve_failed", "error": self.review_error})
-        else:
-            self.broker.broadcast({
-                "type": "solve_finished",
-                "bundle": "review",
-                "bundle_url": f"{self.base_url}review/",
-                "review_stale": self.review_stale,
-            })
-        finally:
-            with self._solve_lock:
-                self._solving = False
+        return review_pipeline.run_solve(self, namespace, force)
 
 
 def _script_error_line(exc: BaseException, script_path: Path) -> int | None:
