@@ -1,5 +1,9 @@
 # Piping review isometry export
 
+> **Canonical manual page:** This topic now lives in
+> [docs/content/isometry.md](content/isometry.md) and is published on the Tuba
+> documentation site. This file is kept for existing links.
+
 Generate dimensioned A3 SVG sheets, a printable HTML set, and CSV/JSON schedules
 from an authored Tuba piping model:
 

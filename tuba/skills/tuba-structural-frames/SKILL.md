@@ -154,7 +154,7 @@ A `BarSection` is *not* itself a problem on a beam: a hollow CHS is written as
 Code_Aster rejects is a **solid** bar, where `EP` degenerates to 0 and the
 payload becomes an invalid `Mauvaise definition de ('R', 'EP')`. The web of a
 truss must be `beam` rather than `bar` for a different and far more important
-reason: `BARRE` is pin-jested and carries no moment at all, which is what makes
+reason: `BARRE` is pin-jointed and carries no moment at all, which is what makes
 the stiffness matrix rank-deficient.
 
 ## Bracing that a real frame needs
@@ -180,7 +180,7 @@ the stiffness matrix rank-deficient.
 ## Buckling
 
 Do not report "Tuba cannot do buckling". It can, and the solver underneath
-(`CALC_MODES(TYPE_RESU='MODE_FLAMB')`, on the same `POU_D_E` beams it already
+(`CALC_MODES(TYPE_RESU='MODE_FLAMB')`, on the same `POU_D_T` beams it already
 exports) is not the hard part. A load case asks for it in one line:
 
 ```python

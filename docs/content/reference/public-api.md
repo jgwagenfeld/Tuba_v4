@@ -31,7 +31,25 @@ export/solve, so mutation after construction does not bypass these checks.
       show_source: false
       members_order: source
       members:
+        - add_material
+        - add_pipe_section
+        - add_bar_section
+        - add_cable_section
+        - add_rectangular_section
+        - add_ibeam_section
+        - add_node
+        - get_or_create_node
+        - add_element
+        - get_element
         - pipe
+        - define_tee
+        - add_obstacle
+        - add_insulation_spec
+        - assign_insulation
+        - add_placement_frame
+        - place_fragment
+        - to_global_point
+        - to_global_vector
         - validate
         - verify
         - add_support
@@ -98,6 +116,58 @@ for explicit shell outlines, patch selectors and construction units.
     options:
       show_source: false
       members_order: source
+
+::: tuba.model.Operation
+    options:
+      show_source: false
+      members_order: source
+
+::: tuba.model.BucklingOptions
+    options:
+      show_source: false
+      members_order: source
+
+## Construction units, clashes, sections and sampled fields
+
+Reusable construction units replay parameterized project structures; `ClashEngine`
+backs the join-aware cold-model clash check; `tuba.sections` provides catalog
+profiles and geometric section properties; `tuba.sampling` populates operation
+fields from clouds, functions, or route tables.
+
+::: tuba.assemblies.assemble
+    options:
+      show_source: false
+
+::: tuba.assemblies.RackRow
+    options:
+      show_source: false
+      members_order: source
+
+::: tuba.clash.ClashEngine
+    options:
+      show_source: false
+      members_order: source
+
+::: tuba.sections.SectionCatalog
+    options:
+      show_source: false
+      members_order: source
+
+::: tuba.sections.properties_for_section
+    options:
+      show_source: false
+
+::: tuba.sampling.field_from_cloud
+    options:
+      show_source: false
+
+::: tuba.sampling.field_from_function
+    options:
+      show_source: false
+
+::: tuba.sampling.field_from_route_table
+    options:
+      show_source: false
 
 ## Solver and artifact workflow
 
@@ -169,6 +239,15 @@ The reporting builder consumes authoritative model, study, mesh, and result reco
     options:
       show_source: false
       members_order: source
+
+## Isometry export
+
+Generates unsolved, dimensioned A3 SVG/HTML review drawings and segment/support
+schedules from an authored piping model. See [Isometry export](../isometry.md).
+
+::: tuba.reporting.isometry.write_isometry
+    options:
+      show_source: false
 
 ## Operation quantities
 
@@ -273,6 +352,95 @@ geometry preview.
     options:
       show_source: false
       members_order: source
+
+::: tuba.visualization.schema.validate_scene_document
+    options:
+      show_source: false
+
+## Process networks and P&ID
+
+Typed steady hydraulic networks, DEXPI 2.0.1 segment import, linked P&ID
+declarations, and verified fluid-to-structural load transfer. See
+[Process networks](../process-networks.md).
+
+::: tuba.process.ProcessNetwork
+    options:
+      show_source: false
+      members_order: source
+
+::: tuba.process.PidDefinition
+    options:
+      show_source: false
+      members_order: source
+
+::: tuba.process.PandapipesBackend
+    options:
+      show_source: false
+      members_order: source
+
+::: tuba.process.apply_fluid_loads
+    options:
+      show_source: false
+
+::: tuba.process.import_dexpi_segment
+    options:
+      show_source: false
+
+## Retained piping search
+
+Bounded solver-backed candidate evaluation, history export, interactive replay,
+and recorded search film capture. See [Retained piping search](../piping-search.md).
+
+::: tuba.search.contracts.SearchDefinition
+    options:
+      show_source: false
+      members_order: source
+
+::: tuba.search.contracts.CheckSpec
+    options:
+      show_source: false
+      members_order: source
+
+::: tuba.search.contracts.CheckResult
+    options:
+      show_source: false
+      members_order: source
+
+::: tuba.search.run.run_search
+    options:
+      show_source: false
+
+::: tuba.search.replay.write_search_replay
+    options:
+      show_source: false
+
+::: tuba.search.film.write_search_film
+    options:
+      show_source: false
+
+## IFC and BOM exchange
+
+Install the optional `ifc` extra for IFC4 export/import. See
+[Modeling](../modeling.md#ifc-and-external-interop) and
+[Examples](../examples.md#gallery-projects).
+
+::: tuba.external.IfcExporter
+    options:
+      show_source: false
+      members_order: source
+
+::: tuba.external.IfcImporter
+    options:
+      show_source: false
+      members_order: source
+
+::: tuba.external.bom_to_dict
+    options:
+      show_source: false
+
+::: tuba.external.bom_to_csv
+    options:
+      show_source: false
 
 ## User-owned standards checks
 

@@ -17,7 +17,7 @@ Studio, CLI and MCP (Model Context Protocol) use the same project folder.
 | File or folder | Purpose |
 | --- | --- |
 | `model.py` | Authored procedural Python defining geometry, materials, sections, supports and operations |
-| `study.py` | `LOAD_CASES`, `SOLVER_OPTIONS` and optional analysis/review configuration |
+| `study.py` | `LOAD_CASES`, `SOLVER_OPTIONS` and optional analysis/review configuration ([study reference](reference/study.md)) |
 | `units/` | Optional reusable construction functions |
 | `geometry/` | Optional CAD and other model assets |
 | `evidence/<operation>/` | Imported, attested Code_Aster artifacts |
@@ -98,18 +98,24 @@ promoted evidence into Review.
 The `.tuba/studio.json` pointer advertises the local endpoint. It is accepted
 only after checking the live server's folder and session identity. The adapter
 uses the official MCP SDK; it is not a separate model format or solver.
+See the [CLI and MCP reference](reference/cli-mcp.md) for the complete 22-tool
+MCP catalog, client configuration JSON, and all CLI flags.
 
 #### Teach your agent the authoring contract
 
-Tuba ships a modeling skill for coding agents:
+Tuba ships two skills for coding agents (`tuba-modeling` and
+`tuba-structural-frames`):
 
 ```bash
-python -m tuba.skills --list
-python -m tuba.skills --target ~/.codex/skills
+tuba-skill --list                                              # or: python -m tuba.skills --list
+tuba-skill --target ~/.codex/skills                            # installs tuba-modeling (default)
+tuba-skill --name tuba-structural-frames --target ~/.codex/skills
 ```
 
-Use your client’s skills directory. The skill describes procedural authoring,
-verification, fluent-builder bend semantics and route-endpoint checks.
+Use your client's skills directory. `tuba-modeling` covers procedural authoring,
+verification, fluent-builder bend semantics, STEP meshing and project sharing;
+`tuba-structural-frames` covers beam/bar/cable semantics, `twist_angle`
+orientation, linear buckling and solver diagnostics for pipe-free frames.
 
 ## Execution sequence
 
@@ -291,7 +297,8 @@ without a solve:
 python -m examples.future_ready_semantic_workflow
 ```
 
-These outputs describe the model. Operating-state checks require imported
-Code_Aster results. [Retained piping search](piping-search.md) records candidate
-evaluations and decisions; [Process networks](process-networks.md) adds hydraulic
-evidence and its explicit structural load mapping.
+These outputs describe the model. For dimensioned A3 SVG/HTML review drawings
+and segment/support schedules, see [Isometry export](isometry.md). Operating-state
+checks require imported Code_Aster results. [Retained piping search](piping-search.md)
+records candidate evaluations and decisions; [Process networks](process-networks.md)
+adds hydraulic evidence and its explicit structural load mapping.

@@ -354,6 +354,50 @@ class TestStaticSiteDocs(unittest.TestCase):
         self.assertIsNotNone(sample)
         validate_model_dict(json.loads(sample.group(1)))
 
+    def test_every_content_page_is_reachable_from_navigation(self):
+        config = tomllib.loads((ROOT / "zensical.toml").read_text(encoding="utf-8"))
+
+        def destinations(items):
+            for item in items:
+                for value in item.values():
+                    if isinstance(value, list):
+                        yield from destinations(value)
+                    else:
+                        yield value
+
+        nav_pages = set(destinations(config["project"]["nav"]))
+        disk_pages = {page.relative_to(CONTENT).as_posix() for page in CONTENT.rglob("*.md")}
+        self.assertEqual(
+            set(),
+            disk_pages - nav_pages,
+            f"orphaned docs/content pages missing from zensical.toml nav: {sorted(disk_pages - nav_pages)}",
+        )
+        self.assertEqual(
+            set(),
+            nav_pages - disk_pages,
+            f"zensical.toml nav points to missing pages: {sorted(nav_pages - disk_pages)}",
+        )
+
+    def test_cli_mcp_reference_documents_every_registered_mcp_tool(self):
+        import ast
+
+        tree = ast.parse((ROOT / "tuba" / "mcp" / "server.py").read_text(encoding="utf-8"))
+        registered_tools = sorted(
+            node.name
+            for node in tree.body
+            if isinstance(node, ast.FunctionDef)
+            and any("_tool" in ast.unparse(dec) or "mcp.tool" in ast.unparse(dec) for dec in node.decorator_list)
+        )
+        self.assertTrue(registered_tools, "expected registered MCP tools in tuba/mcp/server.py")
+
+        reference = (CONTENT / "reference" / "cli-mcp.md").read_text(encoding="utf-8")
+        missing = [tool for tool in registered_tools if f"`{tool}`" not in reference]
+        self.assertEqual(
+            [],
+            missing,
+            f"docs/content/reference/cli-mcp.md is missing registered MCP tools: {missing}",
+        )
+
 
 if __name__ == "__main__":
     unittest.main()

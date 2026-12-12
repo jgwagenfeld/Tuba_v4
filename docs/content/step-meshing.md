@@ -85,8 +85,10 @@ retaining geometry and target extents. See the [API reference](reference/public-
 
 ## Generate diagnostic cells without Studio
 
-Install the `mixed` extra for MED reading (`pip install 'tuba[mixed]'`), then use
-an activated Tuba environment on Windows or Linux:
+The shared conda environment already includes MED reading. In a separate source
+environment, install the `mixed` extra (`python -m pip install '.[mixed]'` or
+`uv sync --extra mixed --locked`), then run from an activated Tuba environment
+on Windows or Linux:
 
 ```bash
 python -m tuba.project.mesh mesh "/path/to/project" --output "/path/to/new-mesh-output"
@@ -112,7 +114,7 @@ quality does not establish engineering accuracy.
 Add this `study.py` for the example above:
 
 ```python
-from tuba.project.study import build_study_review
+from tuba.study_review import build_study_review
 
 LOAD_CASES = ("Bending",)
 SOLVER_OPTIONS = {"pipe_modelization": "TUYAU_3M"}

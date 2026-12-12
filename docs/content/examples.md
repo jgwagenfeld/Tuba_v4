@@ -50,7 +50,7 @@ A 180 C line routed around equipment with an automatically selected expansion lo
 
 Two disconnected, identical pipes share one nonlinear Code_Aster run and load history. The review compares friction coefficients of 0 and 0.3 through heating, cooling, lift-off and reseating.
 
-[Open this example](https://jgwagenfeld.github.io/Tuba_v4/viewer/?bundle=native-friction-review) - **Code_Aster results, 1 load case(s)**
+[Open this example](https://jgwagenfeld.github.io/Tuba_v4/viewer/?bundle=native-friction-review) - **Code_Aster results, 1 load case(s)** · [Walkthrough](examples/native-friction.md) · [Qualification](engineering/native-friction-qualification.md)
 
 ### Multipipe rack
 
@@ -66,7 +66,7 @@ Three DN100, DN150 and DN200 lines share a four-bay steel rack. Each has a mid-r
 
 Three identical I-section cantilevers at 0, 45 and 90 degrees in one model, each loaded by the same 500 N tip force in global -Z. The review compares deformed profiles and section rotations relative to the original local axes, so the difference on screen is the section orientation alone.
 
-[Open this example](https://jgwagenfeld.github.io/Tuba_v4/viewer/?bundle=profile-orientation-review) - **Code_Aster results, 1 load case(s)**
+[Open this example](https://jgwagenfeld.github.io/Tuba_v4/viewer/?bundle=profile-orientation-review) - **Code_Aster results, 1 load case(s)** · [Walkthrough](examples/profile-orientation.md)
 
 ### 3D solid
 

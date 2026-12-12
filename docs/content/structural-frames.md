@@ -208,7 +208,7 @@ deliberate rather than a crash:
 
 ### What it computes, and what it does not
 
-`CALC_MODES(TYPE_RESU='MODE_FLAMB')` solves `K f = -? K_G f` on the same `POUTRE`
+`CALC_MODES(TYPE_RESU='MODE_FLAMB')` solves `K φ = -λ K_G φ` on the same `POUTRE`
 beams the model already exports. `TYPE_RESU='MODE_FLAMB'` is a first-class value
 of that command and 35 of Code_Aster's shipped regression cases exercise it
 (`ssll403a` is the minimal 1D template). The keyword is `STABILITE`; there is no

@@ -25,7 +25,7 @@ Tuba v4 has one production workflow:
 | PyVista quick-look | `tuba/plotting/` | Interactive/notebook result views and PLY, glTF, or Blender export |
 | Reviewable web scene | `tuba/visualization/` and `viewer/` | Portable semantic scene and browser review bundle |
 
-The two display paths are complementary, not interchangeable implementations and not optional replacements for Code_Aster. Use one path per notebook or example. See [visualization architecture](visualization.md) for their exact responsibilities and [the workflow](../workflow.md) for an end-to-end sequence.
+The two display paths are complementary, not interchangeable implementations and not optional replacements for Code_Aster. Use one path per notebook or example. See [visualization architecture](visualization.md) for their exact responsibilities, [the workflow](../workflow.md) for an end-to-end sequence, and the [Developer guide](../developer.md#viewer-module-layout) for the ratcheted backend and viewer module boundaries (`tests/test_architecture_boundaries.py`).
 
 ## Process and search workflows
 

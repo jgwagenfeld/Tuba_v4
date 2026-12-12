@@ -127,13 +127,19 @@ The pipe builder is a moving frame. `run` advances along the current direction; 
 
 | Command | Effect | Common error |
 | --- | --- | --- |
-| `start(point)` | Places or reuses the start node | Routing before a start point exists |
+| `start(point, support=None)` | Places or reuses the start node | Routing before a start point exists |
 | `set_direction(vector)` | Sets the next run direction | Passing a zero vector |
-| `run(length)` | Adds a straight element | Using an unintended sign or direction |
-| `bend(radius, angle, plane)` | Adds an angle-driven circular bend | Selecting the wrong plane |
+| `run(length)` | Adds a straight pipe element | Using an unintended sign or direction |
+| `bend(radius, angle, plane)` | Adds an angle-driven circular bend | Selecting a heading-dependent plane |
+| `bend_by_orientation(radius, angle, axis)` | Adds a bend about an explicit global rotation axis | Using a zero or heading-parallel axis |
+| `bend_in_plane(radius, angle, normal)` | Adds a bend in a plane with explicit normal | Passing a non-perpendicular normal |
 | `bend_to(point, radius, plane_normal)` | Fits a bend to a target point | Impossible target/radius or ambiguous plane |
+| `beam(length, twist_angle=0.0)` / `bar(length)` / `cable(length)` | Adds non-pipe structural members along the cursor | Joining frame members with fresh cursor nodes instead of shared `get_or_create_node` joints |
+| `end(point=None, support=None)` | Optionally places final point/support and finishes the run | Omitting endpoint coordinate verification |
 
 A bend stores its center, normal, radius, angle, and tangent metadata. The finite-element nodes lie on the tangent-intersection chord while renderers can use the stored true arc.
+
+For `bend(radius, angle, plane="XZ")`, the rotation axis is computed from the **current heading** (`cross(direction, up)`, falling back to `+Y` along `±Z`). A `+90` vertical turn from `+X` turns backwards if called again from `+Z`. For vertical risers and expansion loops, prefer `bend_by_orientation(radius, angle, axis=[...])` so the rotation axis is explicit and unaffected by earlier turns.
 
 ## Supports
 
@@ -141,13 +147,85 @@ A bend stores its center, normal, radius, angle, and tangent metadata. The finit
 
 Supports are boundary-condition records placed on real nodes. Their geometry is a review aid; the support record drives the solver constraint.
 
-A support is fixed in space unless it names the node it is attached to, such as the rack beam node under a pipe shoe:
+| Support type | Default restraint behavior | Key options |
+| --- | --- | --- |
+| `anchor` | Fixes all 6 DOFs (`DX, DY, DZ, DRX, DRY, DRZ`) | `imposed_displacement`, `attached_to`, `attachment_mode` |
+| `guide` | Restrains translation transverse to the pipe (or explicit `blocked_dof`) | `direction`, `blocked_dof`, `attached_to`, `attachment_mode` |
+| `rest` | One-way contact shoe: carries compression, slides with friction, and lifts off | `direction` (outward shoe normal, default `+Z`), `friction_coefficient`, `gap`, `normal_stiffness`, `tangential_stiffness`, `attached_to` |
+| `spring` | Elastic restraint on grounded or attached node | `stiffness` or 6-DOF `stiffness_matrix`, `direction`, `attached_to` |
+| `hanger` | Vertical / directional suspension restraint | `direction`, `stiffness`, `attached_to` |
+| `custom` | Explicit per-DOF restraint mask | `blocked_dof` (`[dx, dy, dz, rx, ry, rz]`), `imposed_displacement`, `mass`, `attached_to`, `attachment_mode` |
+
+A support is fixed in space (**grounded**) unless it names the node it is attached to, such as the rack beam node under a pipe shoe:
 
 ```python
 model.add_support(pipe_node, "rest", attached_to=rack_node, friction_coefficient=0.3)
 ```
 
-The restraint then acts between matching directions of the two nodes; the offset between their positions carries no lever arm. Every rest is a one-way contact shoe: it carries compression, slides with its friction coefficient and lifts off. Give the pipe its own node, because a pipe built through the structure node is welded to it.
+For an attached support, `attachment_mode` controls how the offset between the two nodes behaves:
+
+- `"rigid_offset"` *(default)* ties the pipe node to the supporting node with the rigid rotation lever arm (`u_pipe = u_support + θ_support × offset`).
+- `"dof_equality"` equates the selected global DOFs directly via Code_Aster `LIAISON_DDL` with no lever arm (for bilateral supports without contact, springs, mass, or imposed displacement).
+
+Every `rest` compiles to a one-way contact shoe (`DIS_CHOC`): it carries compression, slides with its friction coefficient, and lifts off. Give the pipe its own node rather than routing through the structure node, because sharing a node welds the pipe to the steel.
+
+## Pipe insulation
+
+Assign non-structural pipe insulation with `add_insulation_spec` and `assign_insulation`:
+
+```python
+model.add_insulation_spec(
+    "mineral_wool",
+    material="mineral wool",
+    thickness_m=0.05,
+    density_kg_m3=100.0,
+)
+for element in model.elements:
+    model.assign_insulation(f"element:{element.id}", "mineral_wool")
+```
+
+- Positive `thickness_m` requires positive `density_kg_m3` when solving gravity loads.
+- The 1D static compiler adds insulation weight through an equivalent material density `(steel mass/m + insulation mass/m) / steel area`, leaving steel stiffness, wall dimensions, and thermal expansion unchanged.
+- Beam wind loading uses the insulated outside diameter; clash checks use the insulated outer radius plus any requested clearance.
+- `TUYAU_3M` wind loading and insulated 3D-volume studies are explicitly refused rather than silently dropping loads.
+- In the viewer, assigned insulation renders as a separate **Insulation** shell layer and appears in `quantity_takeoff(model)`.
+
+## Tees and obstacles
+
+Mark explicit branch junctions with `define_tee` and physical space reservations with `add_obstacle`:
+
+```python
+model.define_tee(junction_node, type="welding_tee")  # or "unreinforced_tee", "reinforced_tee" (+ pad_thickness)
+model.add_obstacle(
+    id="pump_skid",
+    type="cuboid",
+    min_point=[4.0, -1.0, 0.0],
+    max_point=[6.0, 1.0, 2.2],
+)
+```
+
+`define_tee` records branch-junction metadata used by clash join-awareness, isometry annotations (`T`), and 3D solid volume tee studies (`VOLUME_EXPORT`). `add_obstacle` accepts axis-aligned `cuboid` bounds (or `mesh` reference bounds) checked by `model.verify()`, `ClashEngine`, and autorouting.
+
+## Applied loads and load paths
+
+Use `define_operation(...)` (the preferred alias for defining real-world operating states; `define_load_case(...)` creates the underlying `LoadCase` directly) to declare uniform pressure, temperature, reference temperature, gravity, and optional linear `buckling`:
+
+```python
+op = model.define_operation(
+    "Operating",
+    gravity=True,
+    pressure=1.5e6,
+    temperature=150.0,
+    ref_temperature=20.0,
+)
+op.add_nodal_force(tip_node, force=[0.0, -500.0, 0.0], moment=[0.0, 0.0, 250.0])
+op.add_field("line_load", 400.0, route_id="P-100", direction=[0.0, -1.0, 0.0])
+```
+
+- **Nodal loads**: `op.add_nodal_force(node, force=[Fx, Fy, Fz], moment=[Mx, My, Mz])` applies global forces (N) and moments (N·m).
+- **Imposed displacement**: pass `imposed_displacement=[dx, dy, dz, rx, ry, rz]` on a grounded support (`add_support`).
+- **Line loads vs. wind**: `line_load` (N/m along a fixed global `direction`) applies in full regardless of member orientation; `wind` (Pa along `direction`) projects onto the member's exposed (insulated) diameter scaled by `sin(angle)` to the axis. On beam models, `gravity=True` and a `line_load` field cannot share the same operation (Code_Aster allows one distributed load per beam model; use separate operations).
+- **Multi-stage load paths**: pass `load_path=["Cold", "Hot", "Cold", "Lift", "Reseat"]` (and optional `load_step`) in `SOLVER_OPTIONS` or `CodeAsterSolver(...)` with `pipe_modelization="POU_D_T"` to trace nonlinear friction/lift-off histories across existing absolute operations. See the [native friction example](examples/native-friction.md).
 
 ## Fluid contents by operation
 
@@ -181,11 +259,12 @@ add no gravity load. Pressure is authored independently: density does not create
 hydrostatic pressure, pressure head or fluid transients.
 
 Contents are qualified for linear 1D straight and bent `PipeSection` elements
-using `TUYAU_3M` or `POU_D_T`. Use `TUYAU_3M` when applying pressure;
-`POU_D_T` pressure and tee/branch flexibility are unsupported. Fluid fields are
-rejected for native contact/history, solid-volume and mixed/CAD studies,
-including explicit zero-density fields. Partial filling and free surfaces are
-not modeled.
+using `TUYAU_3M` or `POU_D_T`, and for straight `PipeSection` lines in native
+STEP/shell mixed studies. Use `TUYAU_3M` when applying pressure; `POU_D_T`
+pressure and tee/branch flexibility are unsupported. Fluid fields are rejected
+for native contact/history studies, solid-volume tee studies (`VOLUME_EXPORT`),
+and the legacy `mixed_study` exporter, including explicit zero-density fields.
+Partial filling and free surfaces are not modeled.
 
 `quantity_takeoff(model)` reports dry metal and insulation. Pass `operation=`
 to include that case's contents. The report's **Operation quantities (calculated

@@ -63,8 +63,9 @@ The thermal-expansion example selects its route geometrically, then checks the s
 - **[Setup](setup.md)** — create the shared Tuba and Code_Aster conda environment on Linux x86_64, or Ubuntu WSL2 on Windows, check the runtime, and launch Studio.
 - **[Try browser editing](setup.md#try-a-model-in-the-browser)** — choose **Build**, edit `model.py`, and **Update geometry**. The preview is unsolved; **Review** retains published Code_Aster results and marks them outdated after edits.
 - **[Tutorial](tutorial.md)** — build a pipe, run Code_Aster, and display the imported results.
-- **[Modeling](modeling.md)** — procedural authoring, sections, supports, construction units, fluid contents and verification.
-- **[Workflow](workflow.md#projects-in-studio-the-cli-and-agents)** — use the same `model.py` and `study.py` through Studio, CLI and MCP.
+- **[Modeling](modeling.md)** — procedural authoring, sections, supports, insulation, loads, construction units, fluid contents and verification.
+- **[Workflow](workflow.md#projects-in-studio-the-cli-and-agents)** — use the same `model.py` and `study.py` through Studio, CLI and MCP ([CLI & MCP reference](reference/cli-mcp.md) · [Study reference](reference/study.md)).
+- **[Isometry export](isometry.md)** — dimensioned A3 SVG/HTML review drawings and segment/support schedules from `model.py`.
 - **[Share a project](project-sharing.md)** — exchange source, CAD and optional saved evidence, or package a completed review.
 
 ## Process networks and retained search

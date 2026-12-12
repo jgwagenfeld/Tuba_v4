@@ -92,13 +92,13 @@ not piping-standard compliance.
 
 ## Run, inspect and review
 
-```powershell
-python -m tuba.search run examples/piping-search --run-dir D:/tuba-runs/Tuba_v4/search-001
-python -m tuba.search inspect --run-dir D:/tuba-runs/Tuba_v4/search-001
-python -m tuba.search inspect --run-dir D:/tuba-runs/Tuba_v4/search-001 --candidate C0005
-python -m tuba.search inspect --run-dir D:/tuba-runs/Tuba_v4/search-001 --json
-python -m tuba.search review --run-dir D:/tuba-runs/Tuba_v4/search-001 --candidate C0005 --output D:/tuba-runs/Tuba_v4/search-001/exports/C0005
-python -m tuba.visualization.viewer D:/tuba-runs/Tuba_v4/search-001/exports/C0005 --open
+```bash
+python -m tuba.search run examples/piping-search --run-dir /path/to/search-001
+python -m tuba.search inspect --run-dir /path/to/search-001
+python -m tuba.search inspect --run-dir /path/to/search-001 --candidate C0005
+python -m tuba.search inspect --run-dir /path/to/search-001 --json
+python -m tuba.search review --run-dir /path/to/search-001 --candidate C0005 --output /path/to/search-001/exports/C0005
+python -m tuba.visualization.viewer /path/to/search-001/exports/C0005 --open
 ```
 
 Use `review --attempt <ID>` to inspect an earlier retained retry. Solver setup or
@@ -144,8 +144,8 @@ For changed geometry, criteria or source, create a new run with
 solver input identity, after integrity/trust checks and reimport against the
 new candidate. New checks and decisions never replace old ones.
 
-```powershell
-python -m tuba.search export --run-dir D:/tuba-runs/Tuba_v4/search-001 --output D:/tuba-runs/Tuba_v4/search-001/exports/replay
+```bash
+python -m tuba.search export --run-dir /path/to/search-001 --output /path/to/search-001/exports/replay
 ```
 
 The `tuba.search.replay.v1` manifest and `events.jsonl` preserve ordering,
@@ -156,18 +156,19 @@ native IDs remain unambiguous. Inspection/export require no solver or agent.
 Export folders must be new. The manifest references the retained archive and is
 not a self-contained copy; native review bundles are complete handoffs.
 
-M1 provides these records and candidate reviews. M2 adds interactive replay in
-the existing viewer. Film rendering, richer autorouting strategies and learned
-proposal policies remain [roadmap milestones](https://github.com/jgwagenfeld/Tuba_v4/blob/main/docs/architecture/piping-search-roadmap.md).
+M1 provides these records and candidate reviews, M2 adds interactive replay in
+the existing viewer, and M3 adds recorded search film export below. Richer
+autorouting strategies and learned proposal policies remain
+[roadmap milestones](https://github.com/jgwagenfeld/Tuba_v4/blob/main/docs/architecture/piping-search-roadmap.md).
 
 ## Interactive replay
 
 Export a new viewer package from a retained search without an agent, new solve,
 or execution of the authored project:
 
-```powershell
-python -m tuba.search replay --run-dir D:/tuba-runs/Tuba_v4/search-001 --output D:/tuba-runs/Tuba_v4/search-001/exports/viewer-replay
-python -m tuba.visualization.viewer D:/tuba-runs/Tuba_v4/search-001/exports/viewer-replay --open
+```bash
+python -m tuba.search replay --run-dir /path/to/search-001 --output /path/to/search-001/exports/viewer-replay
+python -m tuba.visualization.viewer /path/to/search-001/exports/viewer-replay --open
 ```
 
 The Search history section steps through recorded events and UTC search time.
@@ -209,44 +210,15 @@ including builder failures with no scene. The history manifest still references
 the original archive for files not carried in native review bundles; retain that
 archive for a complete audit. No archive or authored project bytes are modified.
 
-Source-checkout users must select a viewer build that includes M2. Older packaged
-assets are refused with a clear requirement. Use the repository viewer build
-workflow and point `TUBA_VIEWER_ASSETS` at its output:
+Source-checkout users must select a viewer build that includes M2 search replay.
+Older packaged assets are refused with a clear requirement. Build the viewer
+from the checkout (`npm --prefix viewer run build`) or point `TUBA_VIEWER_ASSETS`
+at a current viewer build directory:
 
-```powershell
-$env:TUBA_VIEWER_ASSETS = 'D:/path/to/current-viewer-build'
-python -m tuba.visualization.viewer D:/path/to/viewer-replay --open
+```bash
+export TUBA_VIEWER_ASSETS=/path/to/current-viewer-build
+python -m tuba.visualization.viewer /path/to/viewer-replay --open
 ```
-
-The measured M2 handoff is
-`D:/tuba-runs/Tuba_v4/search-replay-m2-20261010`: `package/`, a read-only
-`viewer-build/`, `build-viewer.mjs`, `serve.py` and browser screenshots/validation.
-This focused viewer build reuses the existing renderer and npm dependencies; it
-omits the browser-Python authoring payload, which replay does not use. To open it:
-
-```powershell
-$env:TUBA_VIEWER_ASSETS = 'D:/tuba-runs/Tuba_v4/search-replay-m2-20261010/viewer-build'
-python -m tuba.visualization.viewer D:/tuba-runs/Tuba_v4/search-replay-m2-20261010/package --open
-```
-
-Final M2 validation passed **726 viewer unit checks**, **86 Python checks**
-(one Windows symlink-permission skip), and **10 real-archive browser scenarios
-with zero page errors**. Those scenarios
-covered all 12 candidates, Hot clearance and nozzle-force rejections with native
-downloads/highlights, C0009 selection, its interrupted retry, cold geometry,
-parameter comparison, event causality, a pre-selection report, cold-after-hot
-finding scope and delayed/rapid switching. Python regressions also covered malformed
-inventories, missing authored-source records, native crash recovery followed by
-retry, and missing/malformed transferred scenes. One controlled
-1200 ms response delay exercised UI ordering; it did not alter solver artifacts.
-The real Code_Aster 18.0.12 evidence is from M1's original qualification. M2
-performed no new physics solve.
-
-The fresh final review, regression failures/passes, native payload hash checks,
-current source revision, viewer build identity and measured storage are retained
-in `qualification.json` and `validation/`. Proposal `intent` remains inspectable
-in the archive; displaying it directly in the panel is deferred presentation
-polish. Every recorded rejection/check/decision explanation is available.
 
 The [hot-line example](https://github.com/jgwagenfeld/Tuba_v4/blob/main/examples/piping-search/README.md) provides the
 bounded authored benchmark and opt-in real Code_Aster qualification test.
@@ -256,9 +228,12 @@ bounded authored benchmark and opt-in real Code_Aster qualification test.
 From a source checkout with the existing viewer npm dependencies, select a current
 viewer build and an existing FFmpeg executable with VP8 support:
 
-```powershell
-$env:TUBA_VIEWER_ASSETS = 'D:/path/to/current-viewer-build'
-python -m tuba.search film --replay-dir D:/path/to/viewer-replay --output D:/path/to/new-film --ffmpeg C:/path/to/ffmpeg.exe
+```bash
+export TUBA_VIEWER_ASSETS=/path/to/current-viewer-build
+python -m tuba.search film \
+  --replay-dir /path/to/viewer-replay \
+  --output /path/to/new-film \
+  --ffmpeg /path/to/ffmpeg
 ```
 
 `--start 100 --end 160` selects an inclusive search-event range. The default
@@ -298,68 +273,14 @@ separate work. Missing Node, Playwright, current viewer assets or FFmpeg stops
 capture with a runtime requirement; nothing is installed automatically. Installed
 wheels without the source capture script require a source checkout.
 
-M3 qualification and reproducible helper scripts are retained in
-`D:/tuba-runs/Tuba_v4/search-film-m3-20261011`. They capture the existing M1
-Code_Aster evidence through the CLI, check native hashes, exercise Hot/cold scope,
-the interrupted retry, unavailable geometry and fixed presentation, and decode
-representative movie frames. This is film/replay qualification with zero new
-physics solves. The recorded benchmark is a deterministic grid search; the film
-does not claim that a new agent searched or provide hidden agent reasoning.
+## Measured qualification and readability
 
-## Measured qualification
+For the measured M1–M3 Code_Aster 18.0.12 benchmark outcomes (12 proposals, 16
+fresh solver calls, browser replay and film qualification), see the
+[retained piping search qualification record](engineering/piping-search-qualification.md).
 
-On 2026-10-10, the fixed example ran through Code_Aster **18.0.12** using the
-Python-managed external bridge. The Tuba host used Python 3.12.3 on WSL Ubuntu;
-the solver environment used Python 3.14.6. Portable validation used the existing
-Windows environment: **175 passed, 1 skipped** (Windows symlink permission) in
-the final search and adjacent native checks.
-The real integration test passed, including native attestations, complete
-Sustained/Hot results, selected-candidate review and inspection/export with solver
-access disabled.
-
-The final review added regressions for per-state evaluator target coverage,
-unsupported cold obstacle coverage, and the two restart gaps between geometry,
-evaluation and decision publication. All four findings were fixed. The corrected
-acceptance adapters also rechecked all 12 retained benchmark candidates using
-their verified native artifacts; every outcome matched with zero new solver
-calls. The original real integration and final acceptance recheck retain their
-separate source provenance.
-
-| Recorded outcome | Candidates |
-| --- | --- |
-| Cold-clearance rejection, no solve | C0001–C0004 |
-| Hot operating-clearance rejection, both operations solved | C0005–C0006 |
-| Hot nozzle-force rejection, both operations solved | C0007–C0008 |
-| Selected, every required demonstration check passed | C0009 |
-| Feasible alternatives retained after comparison | C0010–C0012 |
-
-There were **12 proposals and 16 fresh operation calls**. C0009 uses a 1.6 m
-wide, 1.8 m deep loop and end guides. Its pipe length is 11.170796326794896 m
-with four bends and four supports. C0010 has the same objective values and is
-retained as an alternative; proposal order resolves that tie. Force margin is
-not a declared selection objective.
-
-The durable archive is `D:/tuba-runs/Tuba_v4/search-qualification-20261010-03`.
-It contains `qualification.json`, the database, frozen sources, all trials,
-`exports/selected-review`, `exports/rejected-C0005`, and `exports/replay`.
-The manifest records exact source/check digests, Git provenance, interpreter
-paths, test logs and measured storage/free space.
-
-Two earlier diagnostic archives remain alongside it. Native validation caught
-overlapping restraints in run 01; a direct support-state test caught the
-held-axis mask error in run 02. Those boundary assumptions were corrected in a
-fresh run without changing the clearance, force or displacement limits. Run 03
-was interrupted to repair repeated unrelated cache verification and resumed
-against its unchanged frozen source/configuration; the interruption and both
-logs are retained. Every completed operation used real Code_Aster evidence.
-
-These results qualify this declared benchmark and M1 workflow. M2 replay is
-qualified separately above. Broader routing, support/contact physics,
-piping-standard evaluators remain separate roadmap work. Film capture is described
-and qualified separately above.
-
-For the corrected drawing layout, on-drawing failure annotations and native
+For the drawing layout, on-drawing failure annotations and native
 reaction/section-force/displacement views, see
 [film readability](https://github.com/jgwagenfeld/Tuba_v4/blob/main/docs/architecture/piping-search-film-readability.md).
-Use `--events iterations --hold-seconds 8` for the iteration-first movie.
-Use `--events review --hold-seconds 5` for a detailed result-field review.
+Use `--events iterations --hold-seconds 8` for the iteration-first movie, or
+`--events review --hold-seconds 5` for a detailed result-field review.

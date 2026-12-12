@@ -133,7 +133,7 @@ Sandbox-scale studies pass `scene_modifier=_add_labels` to
 
 - `study.py` declares `LOAD_CASES`, `SOLVER_OPTIONS`, `VOLUME_EXPORT`, and
   `build_review(namespace, output, ...)`. Standard managed studies use
-  `tuba.project.study.build_study_review`; custom review helpers must travel with
+  `tuba.study_review.build_study_review`; custom review helpers must travel with
   the project if they are not part of the installed Tuba package.
 - `python -m tuba.cli_studio <project-folder>` opens the live studio;
   `python -m tuba.project <project-folder> --output <dir>` builds the review.
@@ -149,7 +149,7 @@ Sandbox-scale studies pass `scene_modifier=_add_labels` to
 
 Studio, the CLI and MCP use the same local project files. Share a ZIP
 `.tubaproject` or a gzip-compressed tar `.tgz` through Studio's
-**Exchange → Export project** format selector, or the package CLI.
+**Tools & files → Files & export → Export project** format selector, or the package CLI.
 The local project chooser opens packages into explicit **new working folders**;
 the hosted gallery does not load arbitrary local projects. Studio also accepts
 the existing folder containing `model.py`:

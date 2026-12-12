@@ -150,6 +150,47 @@ class TestCurrentApiDocs(unittest.TestCase):
 
         self.assertEqual([], [item for item in removed if item in text])
 
+    def test_documented_tuba_imports_resolve_against_live_package(self):
+        import importlib
+
+        sources = [
+            ROOT / "README.md",
+            ROOT / "docs" / "isometry-export.md",
+            ROOT / "docs" / "agent_model_workflow.md",
+            *sorted(CONTENT.rglob("*.md")),
+            *sorted((ROOT / "tuba" / "skills").glob("*/SKILL.md")),
+        ]
+        multiline = re.compile(r"from (tuba(?:\.[a-zA-Z0-9_]+)*) import \(([^)]+)\)", re.S)
+        singleline = re.compile(r"from (tuba(?:\.[a-zA-Z0-9_]+)*) import ([^\n#]+)")
+        errors: list[str] = []
+
+        def check(source_label: str, module_name: str, names: list[str]) -> None:
+            try:
+                module = importlib.import_module(module_name)
+            except Exception as exc:  # pragma: no cover - failure reporting path
+                errors.append(f"{source_label}: import {module_name} failed ({exc})")
+                return
+            for name in names:
+                if not hasattr(module, name):
+                    errors.append(f"{source_label}: {module_name}.{name} does not exist")
+
+        for path in sources:
+            if not path.is_file():
+                continue
+            label = path.relative_to(ROOT).as_posix()
+            text = path.read_text(encoding="utf-8")
+            for match in multiline.finditer(text):
+                names = [item.strip().split(" as ")[0] for item in match.group(2).split(",") if item.strip()]
+                check(label, match.group(1), names)
+            for match in singleline.finditer(text):
+                rhs = match.group(2).strip()
+                if rhs.startswith("("):
+                    continue
+                names = [item.strip().split(" as ")[0].rstrip("`.,;") for item in rhs.split(",") if item.strip()]
+                check(label, match.group(1), names)
+
+        self.assertEqual([], errors)
+
 
 def _current_user_facing_sources():
     root = ROOT

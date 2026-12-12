@@ -43,9 +43,13 @@ and signals are drawing/model records, not simulated controls. See
 ## Web-scene contract
 
 `VisualizationScene` carries objects, geometry assets, layers, fields,
-overlays, issues, review records, diagnostics and saved view state. Ordinary
-geometry is embedded in the manifest; dense stress glyphs use separate
-payloads. Hashes cover geometry in either form, and older bundles with
+overlays, issues, review records, diagnostics and saved view state.
+`tuba.visualization.schema` defines the Draft 2020-12 `SCENE_SCHEMA_V1`
+(`visualization.scene.v1`) contract validated on bundle write and tested
+against the viewer's supported geometry formats. Ordinary geometry is embedded
+in the manifest; dense stress glyphs use separate payloads, and the Three.js
+renderer consumes mesh and TUYAU sub-point geometry through flat typed-array
+fast paths. Hashes cover geometry in either form, and older bundles with
 individual payload files remain readable. The viewer renders this contract
 without reconstructing engineering meaning from filenames.
 
