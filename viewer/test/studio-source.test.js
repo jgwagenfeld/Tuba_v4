@@ -1,29 +1,22 @@
 import assert from "node:assert/strict";
-import { readFile } from "node:fs/promises";
 import test from "node:test";
-import { runInNewContext } from "node:vm";
 import { editorSource, saveStudioSource } from "../src/studioSource.js";
-
-const app = await readFile(new URL("../src/app.js", import.meta.url), "utf8");
-const editorFunctions = [
-  app.slice(app.indexOf("function scriptLinesMoved()"), app.indexOf("function stopBrowserPreview()")),
-  app.slice(app.indexOf("function renderCodeFoot()"), app.indexOf("function renderScriptSelection()"))
-].join("\n");
-const runScriptFunction = app.slice(app.indexOf("async function runScript()"), app.indexOf("function showSourceConflict()"));
+import { createStudioCodeController } from "../src/app/studioCodeController.js";
 
 function editorHarness(studio, code, sourceView = { preview: null }) {
   const dom = {
     codeText: { value: code, selectionStart: 0 },
     codeFoot: { children: [], replaceChildren(...children) { this.children = children; } }
   };
-  const functions = runInNewContext(`${editorFunctions}\n({ scriptLinesMoved, renderCodeFoot })`, {
-    studio, sourceView, dom, editorSource,
+  const controller = createStudioCodeController({
+    studio,
+    sourceView,
+    dom,
+    meshClient: { snapshot: () => ({}) },
     isBuildMode: () => true,
-    lineCount: value => value.split("\n").length,
-    lineAtOffset: () => 1,
     document: { createElement: () => ({ dataset: {}, textContent: "" }) }
   });
-  return { ...functions, dom, footText: () => dom.codeFoot.children.map(child => child.textContent).join(" ") };
+  return { scriptLinesMoved: controller.scriptLinesMoved, renderCodeFoot: controller.renderCodeFoot, dom, footText: () => dom.codeFoot.children.map(child => child.textContent).join(" ") };
 }
 
 test("clean Windows source compares with the textarea's normalized line endings", () => {
@@ -107,14 +100,25 @@ test("geometry updates immediately refresh busy controls and restore them after 
     const controls = [];
     let finishSave;
     const saving = new Promise(resolve => { finishSave = resolve; });
-    const { runScript } = runInNewContext(`${runScriptFunction}\n({ runScript })`, {
-      studio, dom, sourceView: { available: false }, currentBundleUrl: "build", refreshExchange: null,
+    const { runScript } = createStudioCodeController({
+      studio,
+      dom,
+      sourceView: { available: false },
+      meshClient: { snapshot: () => ({}) },
+      getBundleUrl: () => "build",
+      getRefreshExchange: () => null,
       saveStudioSource: () => saving,
-      renderCodeTabs: () => controls.push(["geometry", studio.running]),
-      renderSolveControls: () => controls.push(["solve", studio.running]),
-      renderCodeFoot: () => {}, render: () => {}, showScriptError: () => {}, showSourceConflict: () => {},
-      refreshStudioProject: async () => {}, loadBundle: async () => {}, sourceIdentity: async () => "source",
-      showIdentity: () => {}, setStatus: () => {}
+      onRenderCodeTabs: () => controls.push(["geometry", studio.running]),
+      onRenderSolveControls: () => controls.push(["solve", studio.running]),
+      onRenderCodeFoot: () => {},
+      render: () => {},
+      showScriptError: () => {},
+      showSourceConflict: () => {},
+      refreshStudioProject: async () => {},
+      loadBundle: async () => {},
+      sourceIdentity: async () => "source",
+      showIdentity: () => {},
+      setStatus: () => {}
     });
     const pending = runScript();
     assert.equal(studio.running, true);

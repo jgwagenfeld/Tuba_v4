@@ -1,10 +1,6 @@
 import assert from "node:assert/strict";
-import { readFile } from "node:fs/promises";
 import test from "node:test";
-import { runInNewContext } from "node:vm";
-
-const app = await readFile(new URL("../src/app.js", import.meta.url), "utf8");
-const transitions = app.slice(app.indexOf("async function setMode(stage)"), app.indexOf("function setScriptText(code)"));
+import { createStudioCodeController } from "../src/app/studioCodeController.js";
 
 function deferred() {
   let resolve, reject;
@@ -26,11 +22,24 @@ function harness(load) {
       setAttribute: (name, value) => attributes.set(name, value),
       querySelectorAll: () => buttons
     } },
-    URL,
     window: { location: { href: "http://127.0.0.1:5188/?bundle=review" }, history: {
       replaceState: (_state, _unused, url) => { history.push(url.href); runtime.window.location.href = url.href; }
-    } },
-    bundleKey: value => value,
+    } }
+  };
+  const controller = createStudioCodeController({
+    dom: runtime.dom,
+    studio: runtime.studio,
+    sourceView: runtime.sourceView,
+    window: runtime.window,
+    meshClient: { snapshot: () => ({}) },
+    getState: () => runtime.currentState,
+    setState: next => { runtime.currentState = next; },
+    getBundle: () => runtime.currentBundle,
+    getBundleUrl: () => runtime.currentBundleUrl,
+    setBundleUrl: url => { runtime.currentBundleUrl = url; },
+    getReviewOpened: () => runtime.reviewOpened,
+    setReviewOpened: value => { runtime.reviewOpened = value; },
+    getUserChoseColor: () => runtime.userChoseColor,
     currentStage: () => runtime.currentState.stage,
     setStatus: message => status.push(message),
     setErrorStatus: (error, message) => { errors.push({ error, message }); status.push(message); },
@@ -42,11 +51,9 @@ function harness(load) {
       return true;
     },
     dispatch: action => { actions.push(action); if (action.type === "setStage") runtime.currentState = { ...runtime.currentState, stage: action.stage }; },
-    render: () => status.push("Ready"),
-    showBrowserBundle: () => {}
-  };
-  const functions = runInNewContext(`${transitions}\n({ setMode, showStudioBundle })`, runtime);
-  return { ...functions, runtime, buttons, attributes, status, errors, loads, actions, history };
+    render: () => status.push("Ready")
+  });
+  return { setMode: controller.setMode, showStudioBundle: controller.showStudioBundle, runtime, buttons, attributes, status, errors, loads, actions, history };
 }
 
 test("a deferred stage load gives feedback while preserving the displayed review and URL", async () => {

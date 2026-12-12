@@ -1,12 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';
-import { runInNewContext } from 'node:vm';
-import { studioSolveGuidance } from '../src/solveGuidance.js';
+import { createProcessController } from '../src/app/processController.js';
+import { createStudioCodeController } from '../src/app/studioCodeController.js';
 
-const app = await readFile(new URL('../src/app.js', import.meta.url), 'utf8');
-const controlSource = app.slice(app.indexOf('function renderSolveControls()'), app.indexOf('// A Code_Aster solve runs'));
-const runSource = app.slice(app.indexOf('async function runHydraulics()'), app.indexOf('// One stage transition'));
 const button = () => ({ hidden: true, disabled: false, dataset: {}, textContent: '',
   setAttribute(name, value) { this[name] = value; }, removeAttribute(name) { delete this[name]; } });
 
@@ -16,10 +12,19 @@ function setup(process = { available: true, status: 'not_evaluated', can_run: tr
     currentState: { embed: false }, currentBundle: { scene: { process: { schematic: {} } } },
     dom: { processActions: button(), processOpen: button(), processRun: button(), processStatus: button(), solveButton: button(),
       solveGuidance: button(), reviewEmptySolve: button(), reviewEmpty: button(), reviewEmptyText: button(), codeText: { value: 'model' } },
-    meshClient: { snapshot: () => ({ job: { busy: false } }) },
-    codePaneCases: () => ['Hot'], currentStage: () => 'build', studioSolveGuidance
+    meshClient: { snapshot: () => ({ job: { busy: false } }) }
   };
-  runInNewContext(controlSource, context);
+  const studioController = createStudioCodeController({
+    dom: context.dom,
+    studio: context.studio,
+    sourceView: {},
+    meshClient: context.meshClient,
+    getState: () => context.currentState,
+    getBundle: () => context.currentBundle,
+    codePaneCases: () => ['Hot'],
+    currentStage: () => 'build'
+  });
+  context.renderSolveControls = studioController.renderSolveControls;
   return context;
 }
 
@@ -77,18 +82,21 @@ test('rejection and stale state remain explicit and backend can_run is respected
 
 test('Run hydraulics posts an empty job request once and surfaces a rejected start', async () => {
   const context = setup(); let calls = 0, errorMessage;
-  context.render = () => context.renderSolveControls();
-  context.refreshStudioProject = async () => {};
-  context.setErrorStatus = error => { errorMessage = error.message; };
-  context.fetch = async (url, options) => {
-    calls++; assert.equal(url, '/api/process/run'); assert.equal(options.method, 'POST'); assert.equal(options.body, '{}');
-    assert.equal(options.headers['Content-Type'], 'application/json');
-    return { ok: false, status: 409, json: async () => ({ error: 'Another model job is running' }) };
-  };
-  runInNewContext(runSource, context);
-  await context.runHydraulics();
+  const controller = createProcessController({
+    dom: context.dom,
+    studio: context.studio,
+    render: () => context.renderSolveControls(),
+    refreshStudioProject: async () => {},
+    setErrorStatus: error => { errorMessage = error.message; },
+    fetch: async (url, options) => {
+      calls++; assert.equal(url, '/api/process/run'); assert.equal(options.method, 'POST'); assert.equal(options.body, '{}');
+      assert.equal(options.headers['Content-Type'], 'application/json');
+      return { ok: false, status: 409, json: async () => ({ error: 'Another model job is running' }) };
+    }
+  });
+  await controller.runHydraulics();
   assert.equal(calls, 1); assert.equal(errorMessage, 'Another model job is running');
   assert.equal(context.studio.processRunning, false);
   context.dom.processRun.disabled = true;
-  await context.runHydraulics(); assert.equal(calls, 1);
+  await controller.runHydraulics(); assert.equal(calls, 1);
 });

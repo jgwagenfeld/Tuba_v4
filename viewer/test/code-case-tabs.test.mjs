@@ -1,11 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';
-import { runInNewContext } from 'node:vm';
+import { createStudioCodeController } from '../src/app/studioCodeController.js';
 
-const app = await readFile(new URL('../src/app.js', import.meta.url), 'utf8');
-const tabsSource = app.slice(app.indexOf('function renderCodeTabs()'), app.indexOf('function renderCaseInputs()'));
-const commSource = app.slice(app.indexOf('async function loadComm()'), app.indexOf('function renderSolveControls()'));
 const element = () => ({ hidden: false, dataset: {}, textContent: '', setAttribute(name, value) { this[name] = value; } });
 
 function setup() {
@@ -15,17 +11,25 @@ function setup() {
   const context = {
     studio: { available: true, codeTab: 'Hot', commRequest: 0, running: false },
     currentState: { activeLoadCase: 'Cold' }, sourceView: {}, browserJob: null, browserProgress: 'Running Python…',
-    bundleSourceEdited: () => false,
     dom: { codeTabs: tabs, codeCase: { ...element(), parentElement: { parentElement: {} }, replaceChildren() {} },
-      codeGutter: element(), codeText: { parentElement: {} }, commText: { ...element(), textContent: 'Hot commands', scrollTop: 0 },
-      codeRun: element(), codeReset: element(), codeDownload: element(), codeState: element() },
+      codeGutter: element(), codeText: { parentElement: {}, value: '' }, commText: { ...element(), textContent: 'Hot commands', scrollTop: 0 },
+      codeRun: element(), codeReset: element(), codeDownload: element(), codeState: element() }
+  };
+  const controller = createStudioCodeController({
+    dom: context.dom,
+    studio: context.studio,
+    sourceView: context.sourceView,
+    meshClient: { snapshot: () => ({}) },
+    getState: () => context.currentState,
+    getBrowserJob: () => context.browserJob,
+    getBrowserProgress: () => context.browserProgress,
     codePaneCases: () => ['Hot', 'Cold'],
     getLoadCaseOptions: () => [{ id: 'Hot' }, { id: 'Cold' }, { id: 'Inputs only' }],
     codeTabButton: (tab, file) => ({ ...element(), dataset: { codeTab: tab ?? '' }, textContent: file }),
     Option: function Option(text, value) { this.text = text; this.value = value; },
     fetch: url => new Promise(resolve => requests.push({ url, finish: code => resolve({ json: async () => ({ ok: true, code }) }) }))
-  };
-  runInNewContext(tabsSource + commSource, context);
+  });
+  context.renderCodeTabs = () => controller.renderCodeTabs();
   return { context, requests };
 }
 
@@ -85,8 +89,8 @@ test('case changes keep an authored model.py open and name the geometry update a
 test('published .comm switches cases without regenerating input from a browser draft', async () => {
   const { context, requests } = setup();
   context.studio.available = false;
-  context.sourceView = { available: true, baseUrl: 'published',
-    loadCases: [{ name: 'Cold', uri: 'Cold.comm' }], text: new Map([['Cold.comm', 'Published Cold commands']]) };
+  Object.assign(context.sourceView, { available: true, baseUrl: 'published',
+    loadCases: [{ name: 'Cold', uri: 'Cold.comm' }], text: new Map([['Cold.comm', 'Published Cold commands']]) });
   context.renderCodeTabs();
   await settle();
   assert.equal(context.dom.commText.textContent, 'Published Cold commands');

@@ -1,21 +1,13 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import test from "node:test";
-import { REVIEW_STATUSES, dispositionTally } from "../src/reviewRecord.js";
+import { renderReviewRecordExport } from "../src/app/uiPrimitives.js";
 
-const app = readFileSync(new URL("../src/app.js", import.meta.url), "utf8");
-const source = app.match(/^function renderReviewRecordExport\(\) \{[\s\S]*?^}/m)?.[0];
-assert.ok(source, "the review record renderer must be present");
-// The renderer is part of app.js's live bootstrap; execute its function without
-// booting WebGL, connecting Studio, or opening a project.
-const render = new Function("document", "currentState", "REVIEW_STATUSES", "dispositionTally",
-  `${source}; return renderReviewRecordExport();`);
-const document = { createElement: () => ({
+const doc = { createElement: () => ({
   children: [], dataset: {}, append(...nodes) { this.children.push(...nodes); }, addEventListener() {}
 }) };
 
 function summary(reviewDispositions = {}, issues = []) {
-  const rendered = render(document, { reviewDispositions, issues }, REVIEW_STATUSES, dispositionTally);
+  const rendered = renderReviewRecordExport({ reviewDispositions, issues }, doc);
   return rendered.children[0].textContent;
 }
 

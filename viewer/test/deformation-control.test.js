@@ -1,10 +1,8 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import test from 'node:test';
+import { createDisplayPaletteController } from '../src/app/displayPaletteController.js';
 
 test('committing deformation scaling exits preview and refreshes the layer readout', () => {
-  const source = readFileSync(new URL('../src/app.js', import.meta.url), 'utf8');
-  const control = source.slice(source.indexOf('function deformationControl()'), source.indexOf('function animateButton()'));
   const elements = [];
   const document = { createElement() {
     const element = { dataset: {}, listeners: {}, setAttribute() {}, append() {},
@@ -17,11 +15,18 @@ test('committing deformation scaling exits preview and refreshes the layer reado
   const state = { scale: 38 };
   const viewport = { setDeformationInteraction(value) { const changed = active !== value; active = value; return changed; },
     renderDeformation() { return active; } };
-  new Function('document', 'currentState', 'getVisualDeformationDisplayScale', 'formatScale',
-    'stopDeformationAnimation', 'dispatch', 'viewportRenderer', 'renderCanvas', 'render', 'animateButton',
-    `${control}; deformationControl();`)(document, state, s => s.scale, String, () => {},
-      action => { state.scale = Number(action.scale); }, viewport, () => {},
-      () => { renderedScale = state.scale; }, () => ({}));
+  const controller = createDisplayPaletteController({
+    dom: {},
+    document,
+    getState: () => state,
+    getVisualDeformationDisplayScale: s => s.scale,
+    dispatch: action => { state.scale = Number(action.scale); },
+    getViewportRenderer: () => viewport,
+    renderCanvas: () => {},
+    render: () => { renderedScale = state.scale; },
+    animateButton: () => ({})
+  });
+  controller.deformationControl();
   const input = elements.find(element => element.type === 'range');
   input.listeners.pointerdown();
   input.value = '10';

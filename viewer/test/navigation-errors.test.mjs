@@ -2,6 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { runInNewContext } from 'node:vm';
+import { humanizeError } from '../src/app/uiPrimitives.js';
+import { openRunDiagram } from '../src/app/resultsPanelController.js';
+import { createStatusAndHeaderController } from '../src/app/statusAndHeader.js';
 
 const app = await readFile(new URL('../src/app.js', import.meta.url), 'utf8');
 function definition(name) {
@@ -9,8 +12,7 @@ function definition(name) {
   assert.ok(source, `the actual ${name} function must be present`);
   return source.replace(/^export /, '');
 }
-const hints = app.slice(app.indexOf('const ERROR_HINTS ='), app.indexOf('export function humanizeError'));
-const functions = [hints, ...['humanizeError', 'setStatus', 'setErrorStatus', 'renderHeader', 'openRunDiagram'].map(definition)].join('\n');
+const functions = ['setStatus', 'setErrorStatus'].map(definition).join('\n');
 
 function element() {
   return {
@@ -31,10 +33,19 @@ function setup() {
     reviewDrawer: element(), runDiagram: element()
   };
   const state = { sceneId: 'Live model', objects: [{ id: 'pipe' }], issues: [], review: null };
-  const context = { dom, currentState: state, studio: { project: {} }, searchManifest: null,
-    currentBundle: null, currentBundleUrl: 'build', document: { createElement: element } };
-  const api = runInNewContext(`${functions}\n({ setErrorStatus, renderHeader, openRunDiagram })`, context);
-  return { ...api, dom, state };
+  const context = { dom, currentState: state, humanizeError, document: { createElement: element } };
+  const api = runInNewContext(`${functions}\n({ setStatus, setErrorStatus })`, context);
+  const statusAndHeader = createStatusAndHeaderController({
+    dom,
+    studio: { project: {} },
+    getState: () => state,
+    getBundle: () => null,
+    getBundleUrl: () => 'build',
+    getBundleTitles: () => new Map(),
+    getSearchManifest: () => null,
+    setStatus: api.setStatus
+  });
+  return { setErrorStatus: api.setErrorStatus, renderHeader: statusAndHeader.renderHeader, openRunDiagram: () => openRunDiagram(dom), dom, state };
 }
 
 test('solver failure output survives header repaints while provenance changes', () => {

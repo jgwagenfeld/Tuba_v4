@@ -17,6 +17,21 @@ async function readViewerFile(...parts) {
     );
     return [base, ...extras].join("\n");
   }
+  if (joined === "src/app.js") {
+    const base = await readFile(new URL("src/app.js", viewerRoot), "utf8");
+    let extras = [];
+    try {
+      const extraNames = (await readdir(new URL("src/app/", viewerRoot)))
+        .filter((name) => name.endsWith(".js"))
+        .sort();
+      extras = await Promise.all(
+        extraNames.map((name) => readFile(new URL(`src/app/${name}`, viewerRoot), "utf8"))
+      );
+    } catch {
+      // No app/ modules yet.
+    }
+    return [base, ...extras].join("\n");
+  }
   return readFile(new URL(joined, viewerRoot), "utf8");
 }
 
@@ -161,7 +176,7 @@ test("empty diagnostic groups are not drawn, so the disclosure can hide", async 
 
   // And the <details> around the list hides with it: an empty disclosure is
   // not a quiet absence, it is an invitation to click and find nothing.
-  assert.match(render, /const nothingToShow = dom\.diagnosticList\.childElementCount === 0/);
+  assert.match(render, /const nothingToShow = (?:ctx\.)?dom\.diagnosticList\.childElementCount === 0/);
   assert.match(render, /disclosure\.hidden = nothingToShow/);
 });
 
@@ -238,8 +253,9 @@ test("the viewport key is asked for, and camera controls share the gizmo's corne
 test("the compliance caveat renders in the viewport, where the colour map is", async () => {
   const app = await readViewerFile("src/app.js");
   const css = await readViewerFile("src/styles.css");
-  const legend = app.slice(app.indexOf("function renderViewportLegend()"), app.indexOf("function legendTicks("));
-  assert.match(legend, /renderComplianceNotice\(\)/);
+  const legendStart = app.indexOf("function renderViewportLegend()");
+  const legend = app.slice(legendStart, app.indexOf("function renderCutViewControls(", legendStart));
+  assert.match(legend, /renderComplianceNotice\(/);
   // The panel that used to carry it detaches under Review/Model/Issues while
   // the scene stays colour-mapped, so the badge follows the colours.
   assert.match(css, /\.viewport-legend\s*\{[^}]*position:\s*absolute|\.viewport-legend,\s*\.body-legend\s*\{[^}]*position:\s*absolute/s);
@@ -251,7 +267,8 @@ test("display units convert at the boundary and never in stored state", async ()
 
   // A threshold read in one unit and compared in another silently filters out
   // everything, so the input has to round-trip through toStored.
-  const threshold = app.slice(app.indexOf("function thresholdControl()"), app.indexOf("function renderHeader()"));
+  const thresholdStart = app.indexOf("function thresholdControl()");
+  const threshold = app.slice(thresholdStart, app.indexOf("function scaleControls(", thresholdStart));
   assert.match(threshold, /toDisplay\(/);
   assert.match(threshold, /toStored\(/);
 
@@ -306,7 +323,7 @@ test("the rail is one scrollable column of sections, not swapped panels", async 
 
 test("the status chip carries exceptions only, and routes into the rail", async () => {
   const app = await readViewerFile("src/app.js");
-  const chip = app.slice(app.indexOf("function renderStatusChip()"), app.indexOf("function renderResultControls("));
+  const chip = app.slice(app.indexOf("function renderStatusChip()"), app.indexOf("function renderDiscretisationCheck("));
   // A clean review is not news; a warning is.
   assert.match(chip, /status\.warningCount > 0/);
   assert.doesNotMatch(chip, /governingLoadCase|governingRatio/);
@@ -314,7 +331,7 @@ test("the status chip carries exceptions only, and routes into the rail", async 
   // The chip moves stage through setMode rather than assigning a driver's mode
   // by hand, and brings the rail section it is talking about into view - there
   // is no tab list to claim a lens in any more.
-  assert.match(chip, /void setMode\("review"\)/);
+  assert.match(chip, /void (?:ctx\.)?setMode\("review"\)/);
   assert.match(chip, /scrollIntoView/);
   assert.doesNotMatch(chip, /activateTask/);
   assert.doesNotMatch(app, /activateEvidence|evidenceExpanded/);

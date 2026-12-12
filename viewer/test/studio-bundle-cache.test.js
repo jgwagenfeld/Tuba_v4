@@ -1,8 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { readFile } from "node:fs/promises";
-import { runInNewContext } from "node:vm";
 import { createStudioBundleCache } from "../src/studioBundleCache.js";
+import { createStudioCodeController } from "../src/app/studioCodeController.js";
 
 test("stage navigation reuses the two loaded scenes and their normalized state", async () => {
   const cache = createStudioBundleCache();
@@ -57,28 +56,31 @@ test("failed loads are retried and arbitrary gallery/search bundles are never re
 });
 
 test("socket startup discards pre-connection scenes, and errors and close disable reuse", async () => {
-  const app = await readFile(new URL("../src/app.js", import.meta.url), "utf8");
-  const source = app.slice(app.indexOf("function connectLivePreview("), app.indexOf("async function handleLivePreviewEvent("));
   const studioBundles = createStudioBundleCache();
   let revision = 0;
   const load = async () => ({ bundle: { revision: ++revision }, state: {} });
   const beforeConnection = await studioBundles.load("review", load);
   const handlers = new Map();
-  const runtime = {
-    studio: { connected: false }, studioBundles, currentState: {}, setStatus() {},
-    previewProtocols: () => [], handleLivePreviewEvent() {},
+  const studio = { connected: false };
+  const controller = createStudioCodeController({
+    dom: {},
+    studio,
+    sourceView: {},
+    studioBundles,
+    meshClient: { snapshot: () => ({}) },
+    getState: () => ({}),
+    setStatus() {},
     WebSocket: class { addEventListener(type, callback) { handlers.set(type, callback); } }
-  };
-  runInNewContext(source, runtime);
-  runtime.connectLivePreview("ws://127.0.0.1/preview/ws");
+  });
+  controller.connectLivePreview("ws://127.0.0.1/preview/ws");
   handlers.get("open")();
-  assert.equal(runtime.studio.connected, true);
+  assert.equal(studio.connected, true);
   const connected = await studioBundles.load("review", load, { reuse: true });
   assert.notEqual(connected, beforeConnection, "updates during startup had no live notification listener");
   for (const event of ["error", "close"]) {
-    runtime.studio.connected = true;
+    studio.connected = true;
     handlers.get(event)();
-    assert.equal(runtime.studio.connected, false);
+    assert.equal(studio.connected, false);
     assert.notEqual(await studioBundles.load("review", load, { reuse: true }), connected);
   }
 });

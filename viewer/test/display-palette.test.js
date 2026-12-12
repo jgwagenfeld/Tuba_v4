@@ -194,18 +194,15 @@ test("a typed value is read in the active unit system", () => {
 // does not reliably announce. Each checkbox now points at a hidden description
 // as well as at its status line.
 test("each Display row's checkbox is described by its description and its status", async () => {
-  const { readFile } = await import("node:fs/promises");
-  const app = await readFile(new URL("../src/app.js", import.meta.url), "utf8");
-  const slice = (from, to) => app.slice(app.indexOf(from), app.indexOf(to));
-  const source = [
-    slice("function bodyRow(", "// A cycle chip names its control"),
-    slice("function overlayRow(", "// The scale a vector family")
-  ].join("\n");
+  const { createDisplayPaletteController } = await import("../src/app/displayPaletteController.js");
   withDocument((document) => {
-    const { bodyRow, overlayRow } = new Function(
-      "document", "dispatch", "render", "expandedBodies", "opacityChip", "subpointModeChip", "subpointThresholdChip", "scaleChip",
-      `${source}; return { bodyRow, overlayRow };`
-    )(document, () => {}, () => {}, new Set(), () => null, () => null, () => null, () => null);
+    const { bodyRow, overlayRow } = createDisplayPaletteController({
+      dom: {},
+      document,
+      getState: () => ({}),
+      dispatch: () => {},
+      render: () => {}
+    });
     const describedBy = (row) => {
       const nodes = [...row.walk()];
       const input = nodes.find((node) => node.type === "checkbox");
@@ -233,8 +230,8 @@ test("V toggles Show values through its checkbox, but not while typing or with C
   const app = await readFile(new URL("../src/app.js", import.meta.url), "utf8");
   const slice = (from, to) => app.slice(app.indexOf(from), app.indexOf(to));
   const source = [
-    slice('dom.valueLabelsToggle.addEventListener("change"', "dom.bodyLegendToggle.addEventListener"),
-    slice("const SHORTCUTS = [", "// [ and ] walk the issue list")
+    slice('dom.valueLabelsToggle.addEventListener("change"', "// The open Display palette ends above"),
+    slice("const SHORTCUTS = [", "let shortcutOverlay = null;")
   ].join("\n");
   withDocument((document) => {
     const window = new FakeElement("window", document);
