@@ -542,6 +542,15 @@ def _validate_geometry(root: Path, scene: dict[str, Any]) -> None:
         expected = _geometry_hash({key: value for key, value in payload.items() if key != "hash"})
         if payload.get("hash") != expected or asset.get("hash") != expected:
             raise ValueError(f"Geometry hash does not match payload for {asset.get('id', '<unknown>')!r}.")
+    for buf in scene.get("buffers", []):
+        if not isinstance(buf, dict) or not isinstance(buf.get("uri"), str):
+            raise ValueError("Binary scene buffer is missing its URI.")
+        blob = _bundle_path(root, buf["uri"]).read_bytes()
+        if len(blob) != buf.get("byte_length"):
+            raise ValueError(f"Binary scene buffer {buf.get('id', '<unknown>')!r} byte_length mismatch.")
+        actual = f"sha256:{hashlib.sha256(blob).hexdigest()}"
+        if buf.get("sha256") != actual:
+            raise ValueError(f"Binary scene buffer hash does not match bytes for {buf.get('id', '<unknown>')!r}.")
 
 
 def _validate_contact_provenance(scene: dict[str, Any], review: dict[str, Any], identity: dict[str, Any]) -> None:

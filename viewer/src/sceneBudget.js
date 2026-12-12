@@ -197,7 +197,7 @@ export function validateSceneBudget(bundle = {}, generatedAssets) {
   return totals;
 }
 
-export async function readBoundedJson(response, budget = { bytes: 0 }, parse = (bytes) => validateJsonBudget(JSON.parse(new TextDecoder().decode(bytes)), budget)) {
+export async function readBoundedBytes(response, budget = { bytes: 0 }) {
   const declared = Number(response.headers?.get?.("content-length"));
   if (Number.isFinite(declared) && declared > SCENE_LIMITS.responseBytes) {
     await response.body?.cancel?.();
@@ -225,5 +225,10 @@ export async function readBoundedJson(response, budget = { bytes: 0 }, parse = (
   const bytes = new Uint8Array(size);
   let offset = 0;
   for (const chunk of chunks) { bytes.set(chunk, offset); offset += chunk.byteLength; }
+  return bytes;
+}
+
+export async function readBoundedJson(response, budget = { bytes: 0 }, parse = (bytes) => validateJsonBudget(JSON.parse(new TextDecoder().decode(bytes)), budget)) {
+  const bytes = await readBoundedBytes(response, budget);
   return parse(bytes);
 }

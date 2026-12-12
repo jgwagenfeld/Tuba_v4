@@ -3,8 +3,9 @@ import { colorChannelOf, sceneStage, visibilityPresetForStage } from "./workflow
 import { createColoringState, getActiveField } from "./coloring.js";
 import { contactColoringActive } from "./resultReview.js";
 import { selectedInterfaceMappingIds } from "./interfaceMappings.js";
-import { SCENE_LIMITS, SceneBudgetError, readBoundedJson, validateJsonBudget, validateSceneBudget } from "./sceneBudget.js";
+import { SCENE_LIMITS, SceneBudgetError, readBoundedBytes, readBoundedJson, validateJsonBudget, validateSceneBudget } from "./sceneBudget.js";
 import { unpackGeometryArrays } from "./geometryTransfer.js";
+import { hydrateAssetsAndPayloads, loadBinaryBufferViews } from "./binaryBuffers.js";
 
 let parser;
 let nextId = 0;
@@ -96,6 +97,14 @@ export async function loadSceneBundleFromUrl(baseUrl = ".", fetcher = globalThis
     }
     return readBoundedJson(response, budget, parseDocument);
   };
+  const readBytes = async (relativePath) => {
+    const url = `${normalized}/${relativePath}`;
+    const response = await fetcher(url);
+    if (!response.ok) {
+      throw new Error(`Failed to load ${relativePath}: ${response.status} ${response.statusText}`);
+    }
+    return readBoundedBytes(response, budget);
+  };
   const scene = await readJson("scene.json");
   const objects = Array.isArray(scene.objects) ? scene.objects : await readJson("metadata/objects.json");
   const objectMap = await readJson("metadata/object_map.json");
@@ -103,8 +112,18 @@ export async function loadSceneBundleFromUrl(baseUrl = ".", fetcher = globalThis
   const geometryAssets = Array.isArray(scene.geometry_assets)
     ? scene.geometry_assets
     : await readJson("geometry/geometry_assets.json");
+  const bufferViews = await loadBinaryBufferViews(scene, readBytes, budget);
+  if (bufferViews.size > 0) {
+    hydrateAssetsAndPayloads(scene.geometry_assets ?? geometryAssets, [], bufferViews);
+    if (geometryAssets !== scene.geometry_assets) {
+      hydrateAssetsAndPayloads(geometryAssets, [], bufferViews);
+    }
+  }
   validateSceneBudget({ scene, objects, geometryAssets }, []);
   const { payloads: geometryPayloads, fetchedExternal } = await readGeometryPayloads(scene.geometry_assets ?? geometryAssets, readJson);
+  if (fetchedExternal && bufferViews.size > 0) {
+    hydrateAssetsAndPayloads([], geometryPayloads, bufferViews);
+  }
   if (fetchedExternal) {
     validateSceneBudget({ scene, objects, geometryAssets, geometryPayloads }, []);
   }

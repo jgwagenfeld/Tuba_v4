@@ -91,6 +91,14 @@ SCENE_SCHEMA_V1: dict[str, Any] = {
             "type": "array",
             "items": {"$ref": "#/$defs/sceneDiagnostic"},
         },
+        "buffers": {
+            "type": "array",
+            "items": {"$ref": "#/$defs/binaryBuffer"},
+        },
+        "buffer_views": {
+            "type": "array",
+            "items": {"$ref": "#/$defs/binaryBufferView"},
+        },
     },
     "additionalProperties": True,
     "$defs": {
@@ -292,6 +300,32 @@ SCENE_SCHEMA_V1: dict[str, Any] = {
             },
             "additionalProperties": True,
         },
+        "binaryBuffer": {
+            "type": "object",
+            "required": ["id", "uri", "byte_length", "sha256"],
+            "properties": {
+                "id": {"type": "string", "minLength": 1},
+                "uri": {"type": "string", "minLength": 1},
+                "byte_length": {"type": "integer", "minimum": 0},
+                "sha256": {"type": "string", "pattern": "^sha256:[0-9a-f]{64}$"},
+            },
+            "additionalProperties": True,
+        },
+        "binaryBufferView": {
+            "type": "object",
+            "required": ["id", "buffer", "byte_offset", "byte_length", "dtype", "count", "components"],
+            "properties": {
+                "id": {"type": "string", "minLength": 1},
+                "buffer": {"type": "string", "minLength": 1},
+                "byte_offset": {"type": "integer", "minimum": 0},
+                "byte_length": {"type": "integer", "minimum": 0},
+                "dtype": {"enum": ["float32", "float64", "uint32"]},
+                "count": {"type": "integer", "minimum": 0},
+                "components": {"type": "integer", "minimum": 1, "maximum": 4},
+                "sha256": {"type": "string", "pattern": "^sha256:[0-9a-f]{64}$"},
+            },
+            "additionalProperties": True,
+        },
     },
 }
 
@@ -304,6 +338,58 @@ def validate_scene_document(data: dict[str, Any]) -> None:
     if errors:
         message = "\n".join(_format_error(error) for error in errors)
         raise SceneValidationError(message)
+    _validate_binary_buffers(data)
+
+
+def _validate_binary_buffers(data: dict[str, Any]) -> None:
+    from tuba.visualization.buffers import DTYPE_ITEMSIZE, iter_buffer_view_refs
+
+    buffers = data.get("buffers") or []
+    buffer_views = data.get("buffer_views") or []
+
+    buffer_lengths: dict[str, int] = {}
+    for entry in buffers:
+        buf_id = entry["id"]
+        if buf_id in buffer_lengths:
+            raise SceneValidationError(f"Duplicate binary buffer id {buf_id!r}.")
+        uri = entry["uri"]
+        parts = uri.split("/")
+        if uri.startswith("/") or "\\" in uri or "://" in uri or any(p in ("", ".", "..") for p in parts):
+            raise SceneValidationError(f"Unsafe binary buffer URI {uri!r}.")
+        buffer_lengths[buf_id] = int(entry["byte_length"])
+
+    view_ids: set[str] = set()
+    for view in buffer_views:
+        view_id = view["id"]
+        if view_id in view_ids:
+            raise SceneValidationError(f"Duplicate binary buffer_view id {view_id!r}.")
+        buf_id = view["buffer"]
+        if buf_id not in buffer_lengths:
+            raise SceneValidationError(f"Binary buffer_view {view_id!r} references unknown buffer {buf_id!r}.")
+        itemsize = DTYPE_ITEMSIZE[view["dtype"]]
+        byte_offset = int(view["byte_offset"])
+        byte_length = int(view["byte_length"])
+        expected_length = int(view["count"]) * int(view["components"]) * itemsize
+        if byte_offset % itemsize != 0:
+            raise SceneValidationError(
+                f"Binary buffer_view {view_id!r} byte_offset {byte_offset} is not aligned to {itemsize} bytes."
+            )
+        if byte_length != expected_length:
+            raise SceneValidationError(
+                f"Binary buffer_view {view_id!r} byte_length {byte_length} != expected {expected_length}."
+            )
+        if byte_offset + byte_length > buffer_lengths[buf_id]:
+            raise SceneValidationError(
+                f"Binary buffer_view {view_id!r} exceeds buffer {buf_id!r} byte_length {buffer_lengths[buf_id]}."
+            )
+        view_ids.add(view_id)
+
+    for asset in data.get("geometry_assets") or []:
+        for ref in iter_buffer_view_refs(asset.get("generation_config")):
+            if ref not in view_ids:
+                raise SceneValidationError(
+                    f"Geometry asset {asset.get('id')!r} references unknown binary buffer_view {ref!r}."
+                )
 
 
 def _format_error(error: ValidationError) -> str:

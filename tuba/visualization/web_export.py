@@ -27,31 +27,42 @@ def write_scene_bundle(
     path: str | Path,
     *,
     source: str | Path | None = None,
+    binary_buffers: bool = False,
+    binary_buffer_threshold: int = 32,
+    binary_coord_dtype: str = "float64",
 ) -> SceneBundle:
     """Write a browser-loadable semantic scene bundle.
 
     Ordinary geometry lives in the scene manifest. Only dense stress glyphs
     use separate payload files, keeping thousands of small duplicate files out
-    of multi-state reviews.
+    of multi-state reviews. When ``binary_buffers=True``, qualifying dense
+    numeric arrays are deduplicated and packed into ``geometry/buffers.bin``
+    referenced via top-level ``buffers`` and ``buffer_views`` descriptors.
 
     ``source`` copies the authoring Tuba script beside the scene as
     ``source.py`` and records it as ``source_uri``, so a reviewer can read the
     code that produced the geometry. It is a provenance record, not solver
     evidence, and not necessarily a standalone reproducer.
     """
+    from tuba.visualization.buffers import BinaryBufferPacker
+
     root = Path(path)
     metadata_dir = root / "metadata"
     geometry_dir = root / "geometry"
     metadata_dir.mkdir(parents=True, exist_ok=True)
     geometry_dir.mkdir(parents=True, exist_ok=True)
     previous_scene = root / "scene.json"
-    previous_assets = (
-        json.loads(previous_scene.read_text(encoding="utf-8")).get("geometry_assets", [])
-        if previous_scene.is_file() else []
+    previous_payload = (
+        json.loads(previous_scene.read_text(encoding="utf-8"))
+        if previous_scene.is_file() else {}
     )
+    previous_assets = previous_payload.get("geometry_assets", [])
+    previous_buffers = previous_payload.get("buffers", [])
 
     scene_payload = scene.to_dict()
     scene_payload["geometry_assets"] = []
+    scene_payload.pop("buffers", None)
+    scene_payload.pop("buffer_views", None)
     # Always resolve the source, including the absent case: a re-export into an
     # existing root would otherwise leave the previous run's script in place,
     # silently mislabelled as this scene's origin.
@@ -59,18 +70,32 @@ def write_scene_bundle(
     if staged_source is not None:
         scene_payload["source_uri"] = staged_source
 
+    packer = (
+        BinaryBufferPacker(min_scalars=binary_buffer_threshold, coord_dtype=binary_coord_dtype)
+        if binary_buffers
+        else None
+    )
+
     for asset in scene.geometry_assets:
         asset_payload = asset.to_dict()
         asset_payload["uri"] = (
             _relative_geometry_uri(asset.id) if asset.format == "tuyau_subpoint_glyphs" else ""
         )
-        asset_payload["generation_config"] = _manifest_generation_config(asset_payload)
+        manifest_config = _manifest_generation_config(asset_payload)
+        packed_config = (
+            packer.pack_config(dict(asset.generation_config))
+            if packer is not None
+            else dict(asset.generation_config)
+        )
+        asset_payload["generation_config"] = (
+            manifest_config if asset.format == "tuyau_subpoint_glyphs" else packed_config
+        )
         geometry_payload = {
             "asset_id": asset.id,
             "format": asset.format,
             "bounds": list(asset.bounds),
             "object_ids": list(asset.object_ids),
-            "generation_config": dict(asset.generation_config),
+            "generation_config": packed_config,
         }
         asset_hash = _content_hash(geometry_payload)
         asset_payload["hash"] = asset_hash
@@ -83,9 +108,20 @@ def write_scene_bundle(
         if asset_payload["uri"]:
             _write_json(root / asset_payload["uri"], geometry_payload, compact=True)
 
+    packed_bundle = packer.finalize() if packer is not None else None
+    if packed_bundle is not None and packed_bundle.buffers:
+        scene_payload["buffers"] = packed_bundle.buffers
+        scene_payload["buffer_views"] = packed_bundle.buffer_views
+
     # Validate the payload that consumers will actually read.
     validate_scene_document(scene_payload)
     VisualizationScene.from_dict(scene_payload).validate()
+
+    if packed_bundle is not None:
+        from tuba._io import atomic_write_bytes
+
+        for uri, blob in packed_bundle.blobs.items():
+            atomic_write_bytes(root / uri, blob, skip_if_unchanged=True)
 
     _write_json(metadata_dir / "objects.json", scene_payload["objects"])
     _write_json(metadata_dir / "object_map.json", _object_map(scene_payload["objects"]))
@@ -104,6 +140,12 @@ def write_scene_bundle(
         uri = asset.get("uri")
         if (uri and uri not in retained and isinstance(asset.get("id"), str)
                 and uri == _relative_geometry_uri(asset["id"])):
+            (root / uri).unlink(missing_ok=True)
+    retained_buffers = {buf["uri"] for buf in scene_payload.get("buffers", [])}
+    for buf in previous_buffers:
+        uri = buf.get("uri")
+        if (uri and uri not in retained_buffers and isinstance(uri, str)
+                and uri == "geometry/buffers.bin"):
             (root / uri).unlink(missing_ok=True)
 
     return SceneBundle(

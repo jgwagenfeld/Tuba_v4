@@ -95,17 +95,34 @@ export function visualDeformationMorphConfigs(asset, payload, preparedConfig) {
 
 export function scaledSectionPoints(config, scale) {
   const base = config.base_vertices ?? config.base_points;
-  const count = base.length / config.section_origins.length;
-  return base.map((point, index) => {
+  const flat = isNumericView(base) || (Array.isArray(base) && typeof base[0] === "number");
+  const totalPoints = flat ? Math.floor(base.length / 3) : base.length;
+  const count = totalPoints / config.section_origins.length;
+  const result = new Array(totalPoints);
+  const origin = new THREE.Vector3();
+  const rotation = new THREE.Vector3();
+  const offset = new THREE.Vector3();
+  const translation = new THREE.Vector3();
+  for (let index = 0; index < totalPoints; index += 1) {
     const station = Math.floor(index / count);
-    const origin = new THREE.Vector3(...config.section_origins[station]);
+    const originCoords = config.section_origins[station];
+    origin.set(originCoords[0], originCoords[1], originCoords[2]);
     const dof = config.section_deformations[station];
-    const rotation = new THREE.Vector3(...dof.slice(3)).multiplyScalar(scale);
+    rotation.set(dof[3], dof[4], dof[5]).multiplyScalar(scale);
     const angle = rotation.length();
-    const offset = new THREE.Vector3(...point).sub(origin);
+    if (flat) {
+      const i3 = index * 3;
+      offset.set(base[i3], base[i3 + 1], base[i3 + 2]).sub(origin);
+    } else {
+      const point = base[index];
+      offset.set(point[0], point[1], point[2]).sub(origin);
+    }
     if (angle > 1e-15) offset.applyAxisAngle(rotation.divideScalar(angle), angle);
-    return offset.add(origin).add(new THREE.Vector3(...dof.slice(0, 3)).multiplyScalar(scale)).toArray();
-  });
+    translation.set(dof[0], dof[1], dof[2]).multiplyScalar(scale);
+    offset.add(origin).add(translation);
+    result[index] = [offset.x, offset.y, offset.z];
+  }
+  return result;
 }
 
 export function scaleVisualDeformationConfig(asset, config, state) {
