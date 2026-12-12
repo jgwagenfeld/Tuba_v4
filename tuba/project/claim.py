@@ -35,6 +35,17 @@ def solve_claimed(project_root: str | Path, *, stale_after_s: float = STALE_AFTE
     return bool(cleanup_claim(project_root)) or time.time() - touched < stale_after_s
 
 
+def claim_held_by(project_root: str | Path, token: str) -> bool:
+    """Whether *token* matches the active solve claim file on disk."""
+    if not token:
+        return False
+    try:
+        record = json.loads((Path(project_root) / CLAIM).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return False
+    return isinstance(record, dict) and record.get("token") == token
+
+
 def cleanup_claim(project_root):
     """Read the exact durable job obligation, independent of owner heartbeat/death."""
     try:

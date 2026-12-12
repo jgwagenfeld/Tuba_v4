@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import shutil
 from collections.abc import Mapping
+from contextlib import nullcontext
 from dataclasses import dataclass
 from pathlib import Path
 from types import SimpleNamespace
@@ -22,7 +23,7 @@ from tuba.analysis.run import AnalysisRun
 from tuba.analysis.study import AnalysisStudy
 from tuba.model import TubaModel
 from tuba.project import STUDY_SCRIPT, Project
-from tuba.project.claim import claim_solve
+from tuba.project.claim import SolveBusy, claim_held_by, claim_solve
 from tuba.project.evidence import evidence_dir, evidence_verdict, promote_evidence
 from tuba.project.freshness import expected_identity, export_study
 from tuba.validation import ModelValidationError
@@ -78,6 +79,7 @@ def solve_project(
     study_file: str = STUDY_SCRIPT,
     force: bool = False,
     solver: Solver | None = None,
+    claim_token: str | None = None,
 ) -> ProjectSolve:
     """Solve the study's operations whose evidence no longer matches the model and study, or all with *force*.
 
@@ -103,7 +105,13 @@ def solve_project(
         operation: expected_identity(model, operation, solver_options=options, volume_export=volume_export)
         for operation in operations
     }
-    with claim_solve(project.root):
+    if claim_token is not None:
+        if not claim_held_by(project.root, claim_token):
+            raise SolveBusy(f"{project.name} solve claim is no longer held by this caller.")
+        claim_context = nullcontext(claim_token)
+    else:
+        claim_context = claim_solve(project.root)
+    with claim_context:
         solve = operations if force else tuple(
             operation
             for operation in operations

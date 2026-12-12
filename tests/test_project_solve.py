@@ -38,7 +38,10 @@ VOLUME_EXPORT = {"element_ids": ("pipe_0",), "max_element_size": 0.005}
 def _copy(tmp_path: Path, source: Path, *, evidence: bool = True):
     """A project copied into *tmp_path*, with or without its committed evidence."""
     root = tmp_path / source.name
-    shutil.copytree(source, root, ignore=None if evidence else shutil.ignore_patterns("evidence"))
+    ignored = [".tuba", "__pycache__"]
+    if not evidence:
+        ignored.append("evidence")
+    shutil.copytree(source, root, ignore=shutil.ignore_patterns(*ignored))
     return load_project(root)
 
 

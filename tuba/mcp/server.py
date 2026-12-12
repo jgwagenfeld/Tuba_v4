@@ -18,6 +18,7 @@ See docs/content/project-sharing.md for the general handoff guide.
 
 from __future__ import annotations
 
+import asyncio
 import contextlib
 import copy
 from functools import wraps
@@ -26,6 +27,7 @@ import os
 import shlex
 import subprocess
 import sys
+import threading
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional, TypeVar
 
@@ -69,7 +71,8 @@ from tuba.project.script import (
 from tuba.project.study import ensure_study_file
 from tuba.project.source import SourceConflict, read_source, save_source, source_revision
 
-# Global session state
+# Global session state (serialized across worker threads via _SESSION_LOCK)
+_SESSION_LOCK = threading.RLock()
 _ACTIVE_MODEL: Optional[TubaModel] = None
 _ACTIVE_PATH: Optional[Path] = None
 #: The text a session last wrote to, or read from, its model.py. A save refuses to
@@ -86,10 +89,15 @@ def _tool():
     def register(fn):
         @wraps(fn)
         async def call(*args, **kwargs):
-            # ponytail: one project session is serial; isolate server processes for parallel projects.
+            # One project session is serial; offload blocking work so the asyncio
+            # event loop stays responsive to MCP pings and cancellation.
+            def _invoke():
+                with _SESSION_LOCK:
+                    with contextlib.redirect_stdout(sys.stderr):
+                        return fn(*args, **kwargs)
+
             try:
-                with contextlib.redirect_stdout(sys.stderr):
-                    result = fn(*args, **kwargs)
+                result = await asyncio.to_thread(_invoke)
                 if isinstance(result, dict) and result.get("status") == "error":
                     raise ToolError(json.dumps(result))
                 return result
@@ -1206,8 +1214,12 @@ def verify_model(clearance_m: float = 0.0) -> Dict[str, Any]:
     from tuba.verify import verify_model as _verify
 
     namespace = _fresh_namespace()
-    return _verify(namespace["model"], clearance_m=clearance_m,
-                   script=_ACTIVE_PATH.read_text(encoding="utf-8")).to_dict()
+    report = _verify(namespace["model"], clearance_m=clearance_m,
+                     script=_ACTIVE_PATH.read_text(encoding="utf-8"))
+    payload = report.to_dict()
+    payload["script_style_blocks_solve"] = bool(report.script_findings)
+    payload["solve_ready"] = bool(report.passed and not report.script_findings)
+    return payload
 
 
 @_tool()
@@ -1266,6 +1278,20 @@ def solve_model(
 
     try:
         namespace = _fresh_namespace()
+        if namespace.get("process") is not None:
+            from tuba.process.studio import process_bound
+
+            bound = process_bound(namespace)
+            model = namespace["model"]
+            if (
+                bound is not None
+                and bound.scenario.id not in model.operations
+                and bound.scenario.id not in model.load_cases
+            ):
+                raise ValueError(
+                    f"Project declares a bound process network ({bound.scenario.id!r}) without mapped hydraulic loads; "
+                    "run hydraulics with verified evidence and map fluid loads before structural solving."
+                )
         project = load_project(_ACTIVE_PATH.parent)
         with contextlib.redirect_stdout(sys.stderr):
             settings = project.load_settings()

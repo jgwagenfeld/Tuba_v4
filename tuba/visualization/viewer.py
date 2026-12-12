@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import gzip
 from importlib.resources import files
 import json
 import os
@@ -92,10 +93,41 @@ def viewer_assets_path():
 
 
 class _ViewerRequestHandler(SimpleHTTPRequestHandler):
+    _GZIP_MIN_BYTES = 1024
+    _GZIP_MEDIA_TYPES = frozenset(
+        {
+            "application/json",
+            "application/javascript",
+            "text/javascript",
+            "text/css",
+            "text/html",
+            "text/plain",
+            "image/svg+xml",
+        }
+    )
+
     def __init__(self, *args, viewer_root: Path, bundle_root: Path, **kwargs):
         self.viewer_root = viewer_root
         self.bundle_root = bundle_root
         super().__init__(*args, directory=str(viewer_root), **kwargs)
+
+    def do_GET(self) -> None:
+        if "gzip" in (self.headers.get("Accept-Encoding") or "").lower():
+            local_path = Path(self.translate_path(self.path))
+            if local_path.is_file():
+                ctype = self.guess_type(str(local_path))
+                media_type = ctype.split(";", 1)[0].strip().lower()
+                if media_type in self._GZIP_MEDIA_TYPES and local_path.stat().st_size >= self._GZIP_MIN_BYTES:
+                    compressed = gzip.compress(local_path.read_bytes(), compresslevel=5)
+                    self.send_response(200)
+                    self.send_header("Content-Type", ctype)
+                    self.send_header("Content-Encoding", "gzip")
+                    self.send_header("Vary", "Accept-Encoding")
+                    self.send_header("Content-Length", str(len(compressed)))
+                    self.end_headers()
+                    self.wfile.write(compressed)
+                    return
+        super().do_GET()
 
     def end_headers(self) -> None:
         self.send_header("X-Content-Type-Options", "nosniff")

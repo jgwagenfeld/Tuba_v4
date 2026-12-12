@@ -9,6 +9,7 @@ review builders.
 from __future__ import annotations
 
 import base64
+import gzip
 import hashlib
 import json
 import mimetypes
@@ -430,13 +431,7 @@ def _handler_factory(
                     status, result = 400, {"ok": False, "error": str(exc)}
                 else:
                     status, result = solve_handler(force=force)
-                data = json.dumps(result).encode("utf-8")
-                self.send_response(status)
-                self._response_headers()
-                self.send_header("Content-Type", "application/json")
-                self.send_header("Content-Length", str(len(data)))
-                self.end_headers()
-                self.wfile.write(data)
+                self._json_response(status, result)
                 return
             if parsed.path in {"/api/mesh", "/api/mesh/convergence"} and mesh_handler is not None:
                 try:
@@ -466,20 +461,13 @@ def _handler_factory(
                         raise ValueError('a script save needs the "expected_revision" returned by GET /api/script')
                     if script_post_handler is not None:
                         result = script_post_handler(code, expected_revision=expected_revision)
-                        self.send_response(409 if result.get("conflict") else (200 if result.get("ok") else 400))
-                        self._response_headers()
-                        self.send_header("Content-Type", "application/json")
-                        self.end_headers()
-                        self.wfile.write(json.dumps(result).encode("utf-8"))
+                        status = 409 if result.get("conflict") else (200 if result.get("ok") else 400)
+                        self._json_response(status, result)
                         return
                     else:
                         raise ValueError("No script handler configured on server.")
                 except Exception as exc:
-                    self.send_response(400)
-                    self._response_headers()
-                    self.send_header("Content-Type", "application/json")
-                    self.end_headers()
-                    self.wfile.write(json.dumps({"ok": False, "error": str(exc)}).encode("utf-8"))
+                    self._json_response(400, {"ok": False, "error": str(exc)})
                     return
             self.send_response(404)
             self._response_headers()
@@ -606,9 +594,14 @@ def _handler_factory(
                 self.end_headers()
                 return
             data = target.read_bytes()
+            content_type = mimetypes.guess_type(str(target))[0] or "application/octet-stream"
+            data, encoded = _maybe_gzip(data, content_type, self.headers.get("Accept-Encoding", ""))
             self.send_response(200)
             self._response_headers(bundle=target.is_relative_to(out_dir))
-            self.send_header("Content-Type", mimetypes.guess_type(str(target))[0] or "application/octet-stream")
+            self.send_header("Content-Type", content_type)
+            if encoded:
+                self.send_header("Content-Encoding", "gzip")
+                self.send_header("Vary", "Accept-Encoding")
             self.send_header("Cache-Control", "no-store")
             self.send_header("Content-Length", str(len(data)))
             self.end_headers()
@@ -644,16 +637,29 @@ def _handler_factory(
                         frame = self.rfile.read(2)
                     except OSError:
                         break
-                    if not frame:
+                    if len(frame) < 2:
                         break
                     opcode = frame[0] & 0x0F
                     length = frame[1] & 0x7F
                     if length == 126:
-                        length = struct.unpack("!H", self.rfile.read(2))[0]
+                        ext = self.rfile.read(2)
+                        if len(ext) < 2:
+                            break
+                        length = struct.unpack("!H", ext)[0]
                     elif length == 127:
-                        length = struct.unpack("!Q", self.rfile.read(8))[0]
+                        ext = self.rfile.read(8)
+                        if len(ext) < 8:
+                            break
+                        length = struct.unpack("!Q", ext)[0]
+                    if length > _MAX_WS_CLIENT_FRAME_BYTES:
+                        client.close(code=1009)
+                        break
                     mask = self.rfile.read(4) if frame[1] & 0x80 else b""
+                    if (frame[1] & 0x80) and len(mask) < 4:
+                        break
                     payload = self.rfile.read(length) if length else b""
+                    if len(payload) < length:
+                        break
                     if mask and payload:
                         payload = bytes(byte ^ mask[index % 4] for index, byte in enumerate(payload))
                     if opcode == 0x8:
@@ -740,9 +746,10 @@ class _WebSocketClient:
     def send_pong(self, payload: bytes) -> None:
         self._send_frame(0xA, payload)
 
-    def close(self) -> None:
+    def close(self, *, code: int | None = None) -> None:
         try:
-            self._send_frame(0x8, b"")
+            payload = struct.pack("!H", code) if code is not None else b""
+            self._send_frame(0x8, payload)
             # shutdown before close: the handler's rfile still references the socket, so
             # close() alone would leave its blocking read waiting forever.
             self.connection.shutdown(socket.SHUT_RDWR)
@@ -775,5 +782,30 @@ def file_fingerprint(path: Path) -> bytes | None:
 _WEBSOCKET_GUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11"
 # Studio request bodies are small model scripts.
 _MAX_BODY_BYTES = 16 * 1024 * 1024
+# Studio WebSocket clients only listen and send small control frames (ping/close).
+_MAX_WS_CLIENT_FRAME_BYTES = 64 * 1024
+_GZIP_MIN_BYTES = 1024
+_GZIP_MEDIA_TYPES = frozenset(
+    {
+        "application/json",
+        "application/javascript",
+        "text/javascript",
+        "text/css",
+        "text/html",
+        "text/plain",
+        "image/svg+xml",
+    }
+)
+
+
+def _maybe_gzip(data: bytes, content_type: str, accept_encoding: str) -> tuple[bytes, bool]:
+    media_type = content_type.split(";", 1)[0].strip().lower()
+    if (
+        len(data) >= _GZIP_MIN_BYTES
+        and media_type in _GZIP_MEDIA_TYPES
+        and "gzip" in accept_encoding.lower()
+    ):
+        return gzip.compress(data, compresslevel=5), True
+    return data, False
 
 

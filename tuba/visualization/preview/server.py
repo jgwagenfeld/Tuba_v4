@@ -749,6 +749,21 @@ class ProjectStudioServer(PreviewServer):
                 break
             except OSError:
                 if attempt == 4:
+                    if target.exists():
+                        expected = {
+                            rel.relative_to(source)
+                            for rel in Path(source).rglob("*")
+                        }
+                        for existing in sorted(target.rglob("*"), reverse=True):
+                            rel = existing.relative_to(target)
+                            if rel not in expected:
+                                try:
+                                    if existing.is_dir():
+                                        existing.rmdir()
+                                    else:
+                                        existing.unlink()
+                                except OSError:
+                                    pass
                     shutil.copytree(source, target, dirs_exist_ok=True)
                     shutil.rmtree(source, ignore_errors=True)
                     shutil.rmtree(retired, ignore_errors=True)
@@ -1152,6 +1167,8 @@ class ProjectStudioServer(PreviewServer):
             namespace = self._analysis_namespace()
         except (TypeError, ValueError) as exc:
             return 422, {"ok": False, "error": str(exc)}
+        from tuba.project.claim import SolveBusy, claim_solve
+
         with self._solve_lock:
             if self.mesh_jobs.busy:
                 return 409, {"ok": False, "error": "A mesh job is running; wait or cancel it before solving."}
@@ -1160,13 +1177,33 @@ class ProjectStudioServer(PreviewServer):
                 return 409, {"ok": False, "error": busy}
             if solve_claimed(self.project.root):
                 return 409, {"ok": False, "error": "Another process is solving this project."}
+            claim = claim_solve(self.project.root)
+            try:
+                claim_token = claim.__enter__()
+            except SolveBusy:
+                return 409, {"ok": False, "error": "Another process is solving this project."}
             self._solving = True
-        threading.Thread(
-            target=self._solve, args=(namespace, force), name="tuba-studio-solve", daemon=True
-        ).start()
+        try:
+            threading.Thread(
+                target=self._solve,
+                args=(namespace, force, claim, claim_token),
+                name="tuba-studio-solve",
+                daemon=True,
+            ).start()
+        except Exception:
+            claim.__exit__(None, None, None)
+            with self._solve_lock:
+                self._solving = False
+            raise
         return 202, {"ok": True}
 
-    def _solve(self, namespace: dict[str, Any], force: bool = False) -> None:
+    def _solve(
+        self,
+        namespace: dict[str, Any],
+        force: bool = False,
+        claim: Any = None,
+        claim_token: str | None = None,
+    ) -> None:
         from tuba.project.evidence import study_artifact_dir
         from tuba.project.solve import solve_project
 
@@ -1176,7 +1213,13 @@ class ProjectStudioServer(PreviewServer):
             artifact_dir = None
             if operations:
                 # Spec decisions 11 and 13: bring the project's evidence up to date, then review it.
-                self.unverified = solve_project(self.project, namespace, force=force, solver=self.solver).unverified
+                self.unverified = solve_project(
+                    self.project,
+                    namespace,
+                    force=force,
+                    solver=self.solver,
+                    claim_token=claim_token,
+                ).unverified
                 artifact_dir = study_artifact_dir(self.project.root, operations)
             self._produce_review(namespace, artifact_dir=artifact_dir)
         except KeyboardInterrupt:
@@ -1192,6 +1235,8 @@ class ProjectStudioServer(PreviewServer):
                 "review_stale": self.review_stale,
             })
         finally:
+            if claim is not None:
+                claim.__exit__(None, None, None)
             with self._solve_lock:
                 self._solving = False
 

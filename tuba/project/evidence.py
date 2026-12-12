@@ -11,6 +11,7 @@ damaged, or missing, and whether its attested solver input identity still matche
 from __future__ import annotations
 
 import os
+import threading
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
@@ -161,17 +162,20 @@ def exported_study_matches(work_dir: str | Path, identity: SolverInputIdentity) 
 
 
 _ATTESTATION_CACHE: dict[tuple[Any, ...], dict[str, Any] | None] = {}
+_ATTESTATION_CACHE_LOCK = threading.Lock()
 _ATTESTATION_CACHE_LIMIT = 32
 
 
 def _cached_attestation(root: Path) -> dict[str, Any] | None:
     key = _folder_signature(root)
-    if key in _ATTESTATION_CACHE:
-        return _ATTESTATION_CACHE[key]
+    with _ATTESTATION_CACHE_LOCK:
+        if key in _ATTESTATION_CACHE:
+            return _ATTESTATION_CACHE[key]
     payload = load_code_aster_execution_attestation(root)
-    if len(_ATTESTATION_CACHE) >= _ATTESTATION_CACHE_LIMIT:
-        _ATTESTATION_CACHE.clear()
-    _ATTESTATION_CACHE[key] = payload
+    with _ATTESTATION_CACHE_LOCK:
+        if len(_ATTESTATION_CACHE) >= _ATTESTATION_CACHE_LIMIT:
+            _ATTESTATION_CACHE.clear()
+        _ATTESTATION_CACHE[key] = payload
     return payload
 
 
