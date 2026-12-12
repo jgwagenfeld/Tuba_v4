@@ -470,16 +470,18 @@ def build_result_tables(
             raise EngineeringReviewError(
                 f"Result state {state.id!r} does not reference a supplied study."
             )
+    analysis_meshes_by_id = {mesh.id: mesh for mesh in analysis_meshes}
     history = tuple(contact_states) if contact_states is not None else states
     return (
         build_result_summary_table(
             model,
             study_by_id,
             states,
+            analysis_meshes_by_id=analysis_meshes_by_id,
         ),
         build_equilibrium_table(model, study_by_id, states, analysis_meshes),
         build_displacements_table(study_by_id, states),
-        build_reactions_table(model, study_by_id, states),
+        build_reactions_table(model, study_by_id, states, analysis_meshes_by_id=analysis_meshes_by_id),
         build_element_forces_table(model, study_by_id, states),
           build_fe_stress_table(study_by_id, states),
           build_buckling_table(study_by_id, states),
@@ -749,8 +751,10 @@ def build_reactions_table(
     model: TubaModel,
     studies_by_id: Mapping[str, AnalysisStudy],
     result_states: Iterable[ResultState],
+    *,
+    analysis_meshes_by_id: Mapping[str, Any] | None = None,
 ) -> ReportTable:
-    rows = tuple(_reaction_rows(model, studies_by_id, result_states))
+    rows = tuple(_reaction_rows(model, studies_by_id, result_states, analysis_meshes_by_id=analysis_meshes_by_id))
     return ReportTable(
         id="reactions",
         title="Support reactions",
@@ -829,6 +833,8 @@ def build_result_summary_table(
     model: TubaModel,
     studies_by_id: Mapping[str, AnalysisStudy],
     result_states: Iterable[ResultState],
+    *,
+    analysis_meshes_by_id: Mapping[str, Any] | None = None,
 ) -> ReportTable:
     states = tuple(result_states)
     rows: list[dict[str, Any]] = []
@@ -852,7 +858,7 @@ def build_result_summary_table(
                     governing_location=governing["node_id"],
                 )
             )
-        reaction_rows = list(_reaction_rows(model, studies_by_id, (state,)))
+        reaction_rows = list(_reaction_rows(model, studies_by_id, (state,), analysis_meshes_by_id=analysis_meshes_by_id))
         if reaction_rows:
             governing = max(
                 reaction_rows,
@@ -1048,7 +1054,11 @@ def _reaction_rows(
     model: TubaModel,
     studies_by_id: Mapping[str, AnalysisStudy],
     result_states: Iterable[ResultState],
+    *,
+    analysis_meshes_by_id: Mapping[str, Any] | None = None,
 ) -> Iterable[dict[str, Any]]:
+    from tuba.analysis.derived import volume_terminal_reactions
+
     support_ids_by_node: dict[str, list[str]] = {}
     for support in model.supports:
         if support.id is not None:
@@ -1058,6 +1068,29 @@ def _reaction_rows(
 
     for state in result_states:
         identity = _solver_identity(studies_by_id[state.study_id], state)
+        if state.metadata.get("volume_analysis") and analysis_meshes_by_id is not None:
+            mesh = analysis_meshes_by_id.get(state.mesh_id or "")
+            terminal = volume_terminal_reactions(model, state, mesh)
+            if terminal:
+                for node_id, (force, moment) in sorted(terminal.items()):
+                    fx, fy, fz = (float(force[0]), float(force[1]), float(force[2]))
+                    mx, my, mz = (float(moment[0]), float(moment[1]), float(moment[2]))
+                    yield {
+                        **identity,
+                        "entity_ref": f"node:{node_id}",
+                        "location_kind": "model_node",
+                        "node_id": node_id,
+                        "support_ids": list(support_ids_by_node.get(node_id, ())),
+                        "fx": fx,
+                        "fy": fy,
+                        "fz": fz,
+                        "mx": mx,
+                        "my": my,
+                        "mz": mz,
+                        "force_magnitude": _optional_magnitude(fx, fy, fz),
+                        "moment_magnitude": _optional_magnitude(mx, my, mz),
+                    }
+                continue
         analysis_node_ids = _analysis_node_ids(state)
         for node_id, values in sorted(state.node_reactions.items()):
             fx, fy, fz, mx, my, mz = values

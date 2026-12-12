@@ -5,6 +5,14 @@ from dataclasses import replace
 from typing import Any
 import math
 import numpy as np
+from tuba.analysis.derived import (
+    allowable_unavailable_reason as _unavailable_reason,
+    compact_result_state_payload as _compact_result_state_payload,
+    format_celsius as _format_celsius,
+    interpolate_allowable_stress as _allowable_at,
+    is_temperature_field as _is_temperature_field,
+    volume_terminal_reactions,
+)
 from tuba.analysis.mesh import AnalysisMesh
 from tuba.analysis.tuyau import (
     CODE_ASTER_TUYAU_NCOU,
@@ -65,38 +73,13 @@ def _build_result_state_record(result_state: ResultState) -> tuple[SceneObject, 
         data=payload,
     )
     return scene_object, overlay
-def _compact_result_state_payload(result_state: ResultState) -> dict[str, Any]:
-    payload = result_state.to_dict()
-    metadata = dict(payload.get("metadata", {}))
-    subpoints = metadata.pop("tuyau_subpoints", None)
-    if isinstance(subpoints, list):
-        metadata["tuyau_subpoint_count"] = len(subpoints)
-        source_file = result_state.files.get("tuyau_subpoints") or result_state.files.get("sieq")
-        if source_file:
-            metadata["tuyau_subpoints_file"] = source_file
-    volume_values = metadata.pop("volume_von_mises", None)
-    if isinstance(volume_values, dict):
-        metadata["volume_von_mises_count"] = len(volume_values)
-        source_file = result_state.files.get("sieq")
-        if source_file:
-            metadata["volume_von_mises_file"] = source_file
-    shell_samples = metadata.pop("shell_stress_samples", None)
-    if isinstance(shell_samples, list):
-        metadata["shell_stress_sample_count"] = len(shell_samples)
-        if source_file := result_state.files.get("sieq"):
-            metadata["shell_stress_samples_file"] = source_file
-    if metadata.get("volume_analysis"):
-        metadata["volume_displacement_count"] = len(payload.get("node_displacements", {}))
-        metadata["volume_reaction_node_count"] = len(payload.get("node_reactions", {}))
-        payload["node_displacements"] = {}
-        payload["node_reactions"] = {}
-    payload["metadata"] = metadata
-    return payload
+
+
 def _build_result_state_result_scene(
     model: TubaModel,
     result_state: ResultState,
     analysis_mesh: AnalysisMesh | None,
-) -> tuple[list[SceneObject], list[GeometryAsset], list[Overlay], list[SceneDiagnostic]]:
+) -> SceneContribution:
     objects: list[SceneObject] = []
     assets: list[GeometryAsset] = []
     overlays: list[Overlay] = []
@@ -869,67 +852,6 @@ def _temperature_independent_reference(
     return float(temperature), "load_case_uniform_temperature_c"
 
 
-def _is_temperature_field(field: Any) -> bool:
-    """Whether an authored field varies the metal temperature.
-
-    Keys off ``quantity`` because that is the key an ``OperationField`` serialises
-    to. An earlier version looked for ``field`` and ``kind``, which an
-    ``OperationField`` never emits - so the guard did not fire, the ratio was
-    published, and it looked honestly evaluated while being wrong at the hot spot.
-    A guard that silently does nothing is worse than no guard, because it is
-    indistinguishable from the guard having done its job.
-    """
-    if not isinstance(field, dict):
-        return False
-    for key in ("quantity", "field", "kind"):
-        if "temperature" in str(field.get(key, "")).lower():
-            return True
-    return False
-
-
-def _allowable_at(model: TubaModel, material_name: str, temperature_c: float) -> float | None:
-    """Linear interpolation inside the schedule's span, or None outside it.
-
-    No interpolation between schedule points is a guess; extrapolating past either
-    end is a guess with a number attached, which is worse. Both are refused.
-    """
-    material = model.materials.get(material_name)
-    if material is None or not material.allowable_stress:
-        return None
-    schedule = sorted((float(temperature), float(stress)) for temperature, stress in material.allowable_stress.items())
-    if not schedule:
-        return None
-    if len(schedule) == 1:
-        return schedule[0][1] if abs(temperature_c - schedule[0][0]) <= 1e-9 else None
-    low, high = schedule[0][0], schedule[-1][0]
-    if temperature_c < low - 1e-9 or temperature_c > high + 1e-9:
-        return None
-    for (left_t, left_s), (right_t, right_s) in zip(schedule, schedule[1:]):
-        if left_t - 1e-9 <= temperature_c <= right_t + 1e-9:
-            if abs(right_t - left_t) <= 1e-12:
-                return min(left_s, right_s)
-            ratio = (temperature_c - left_t) / (right_t - left_t)
-            return left_s + (right_s - left_s) * ratio
-    return None
-
-
-def _unavailable_reason(model: TubaModel, material_name: str, temperature_c: float) -> str:
-    material = model.materials.get(material_name)
-    if material is None:
-        return f"element has no material ({material_name!r})"
-    if not material.allowable_stress:
-        return f"material {material_name!r} declares no allowable stress schedule"
-    span = sorted(float(temperature) for temperature in material.allowable_stress)
-    return (
-        f"case temperature {_format_celsius(temperature_c)} is outside the "
-        f"{_format_celsius(span[0])} to {_format_celsius(span[-1])} schedule for {material_name!r}"
-    )
-
-
-def _format_celsius(value: float) -> str:
-    return f"{float(value):.6g} C"
-
-
 def _result_state_internal_forces_overlay(
     model: TubaModel,
     result_state: ResultState,
@@ -1170,42 +1092,9 @@ def _result_state_volume_reaction_overlays(
     result_state: ResultState,
     analysis_mesh: AnalysisMesh | None,
 ) -> list[Overlay]:
-    if analysis_mesh is None or not result_state.node_reactions:
+    resultants = volume_terminal_reactions(model, result_state, analysis_mesh)
+    if not resultants:
         return []
-    selected = set(result_state.metadata.get("compiler_inputs", {}).get("element_ids", ()))
-    planes: dict[str, tuple[np.ndarray, np.ndarray, float]] = {}
-    for support in model.supports:
-        if support.type != "anchor" or support.node in planes:
-            continue
-        for element_id in selected:
-            element = model.get_element(element_id)
-            if element is None:
-                continue
-            other_id = element.n2 if element.n1 == support.node else element.n1 if element.n2 == support.node else None
-            if other_id is None:
-                continue
-            origin = np.asarray(model.nodes[support.node].coords, dtype=float)
-            inward = np.asarray(model.nodes[other_id].coords, dtype=float) - origin
-            length = float(np.linalg.norm(inward))
-            planes[support.node] = (origin, inward / length, max(length * 1.0e-7, 1.0e-9))
-            break
-
-    resultants: dict[str, tuple[np.ndarray, np.ndarray]] = {}
-    for support_node, (origin, normal, tolerance) in planes.items():
-        force = np.zeros(3)
-        moment = np.zeros(3)
-        for node_id, reaction in result_state.node_reactions.items():
-            if node_id not in analysis_mesh.nodes or any(value is None for value in reaction[:3]):
-                continue
-            point = np.asarray(analysis_mesh.nodes[node_id], dtype=float)
-            if abs(float(np.dot(point - origin, normal))) > tolerance:
-                continue
-            nodal_force = np.asarray(reaction[:3], dtype=float)
-            if not np.isfinite(nodal_force).all():
-                continue
-            force += nodal_force
-            moment += np.cross(point - origin, nodal_force)
-        resultants[support_node] = (force, moment)
 
     overlays: list[Overlay] = []
     for result_type, index, value_key, magnitude_key, unit, label in (

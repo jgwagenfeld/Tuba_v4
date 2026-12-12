@@ -5,6 +5,11 @@ import json
 import math
 import numpy as np
 
+from tuba.analysis.contact_findings import (
+    FORCE_TOLERANCE_N,
+    GAP_TOLERANCE_M,
+    RELATIVE_FORCE_TOLERANCE,
+)
 from tuba.solver import parse_tables
 from tuba.solver.aster_contact import shoes
 from tuba.solver.base import ContactResult
@@ -53,7 +58,7 @@ def read_contact_history(model, root, study):
         results.metadata.update(pseudo_time=instant, stage_index=stage_index,
             stage_label='Reference' if instant == 0 else path[stage_index-1],
             run_id=study.solver_input_identity.fingerprint, formulation=f"{inputs['pipe_modelization']} / DIS_CHOC",
-            convergence_status='converged', contact_status_tolerances={'force_N':1.,'relative_force':.001,'slip_m':1e-9,'gap_m':1e-9},
+            convergence_status='converged', contact_status_tolerances={'force_N':FORCE_TOLERANCE_N,'relative_force':RELATIVE_FORCE_TOLERANCE,'slip_m':GAP_TOLERANCE_M,'gap_m':GAP_TOLERANCE_M},
             contact_variable_mapping={'N':'local compression negative','V4':'0 sticking, 1 sliding, 2 open','V5':'local y slip','V6':'local z slip'},
             source='Code_Aster study_contact.json')
         for spec in specs:
@@ -75,8 +80,8 @@ def read_contact_history(model, root, study):
             gap = spec.support.gap + float(np.dot(displacement,normal))
             limit = spec.support.friction_coefficient * max(0.,normal_force)
             ft = float(np.linalg.norm(tangential_force))
-            tolerance = max(1., .001*max(abs(normal_force),limit))
-            if gap > 1e-9 and normal_force > tolerance:
+            tolerance = max(FORCE_TOLERANCE_N, RELATIVE_FORCE_TOLERANCE*max(abs(normal_force),limit))
+            if gap > GAP_TOLERANCE_M and normal_force > tolerance:
                 raise ValueError('Separated native contact has a nonzero normal force.')
             if normal_force < -tolerance or ft > limit + tolerance:
                 raise ValueError('Native contact result violates the normal/Coulomb force bounds.')
@@ -85,14 +90,14 @@ def read_contact_history(model, root, study):
             status = {0: 'sticking', 1: 'sliding', 2: 'open'}[row['status']]
             source = 'solver'
             results.metadata.setdefault('native_contact_status', {})[spec.support.id] = row['status']
-            if instant == 0 and gap > 1e-9 and abs(normal_force) <= tolerance and ft <= tolerance:
+            if instant == 0 and gap > GAP_TOLERANCE_M and abs(normal_force) <= tolerance and ft <= tolerance:
                 status, source = 'open', 'derived'
                 results.metadata.setdefault('contact_status_basis', {})[spec.support.id] = 'Unloaded reference: positive authored/solved gap and zero contact force; native variables initially zero.'
             if spec.support.friction_coefficient == 0:
                 # Code_Aster 18 DIS_CHOC symmetric LOCAL branch retains V4=2
                 # after reseating. Report normal opening from solved gap/force;
                 # a closed frictionless shoe has no stick/slip classification.
-                status = 'open' if gap > 1e-9 and abs(normal_force) <= tolerance else 'indeterminate'
+                status = 'open' if gap > GAP_TOLERANCE_M and abs(normal_force) <= tolerance else 'indeterminate'
                 source = 'derived'
                 results.metadata.setdefault('contact_status_basis', {})[spec.support.id] = (
                     'Frictionless: open from solved gap/normal force; closed has no stick/slip classification. Native V4 retained separately.')
@@ -102,7 +107,7 @@ def read_contact_history(model, root, study):
                 support_id=spec.support.id,node_id=spec.support.node,status=status,normal=spec.normal,
                 normal_force=normal_force,tangential_force=tuple(tangential_force),gap=gap,
                 relative_displacement=tuple(displacement),slip=tuple(slip),friction_limit=limit,
-                utilization=ft/limit if limit > 1e-9 and status != 'open' else None,status_source=source)
+                utilization=ft/limit if limit > GAP_TOLERANCE_M and status != 'open' else None,status_source=source)
         # The true nodal reaction at the shared shoe node excludes its connector.
         # Publish the isolated support force on the pipe as its reaction instead.
         for node_id in {spec.support.node for spec in specs}:

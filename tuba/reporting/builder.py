@@ -432,19 +432,9 @@ def _validate_solver_identity(
 
 
 def _compact_result_metadata(state: ResultState) -> dict[str, Any]:
-    metadata = dict(state.metadata)
-    subpoints = metadata.pop("tuyau_subpoints", None)
-    if isinstance(subpoints, list):
-        metadata["tuyau_subpoint_count"] = len(subpoints)
-        source_file = state.files.get("tuyau_subpoints") or state.files.get("sieq")
-        if source_file:
-            metadata["tuyau_subpoints_file"] = source_file
-    volume_values = metadata.pop("volume_von_mises", None)
-    if isinstance(volume_values, dict):
-        metadata["volume_von_mises_count"] = len(volume_values)
-        if state.files.get("sieq"):
-            metadata["volume_von_mises_file"] = state.files["sieq"]
-    return metadata
+    from tuba.analysis.derived import compact_result_state_metadata
+
+    return compact_result_state_metadata(state)
 
 
 def _compiler_contract(metadata: dict[str, Any]) -> tuple[str, dict[str, Any] | None]:
