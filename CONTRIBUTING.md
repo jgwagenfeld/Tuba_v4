@@ -47,10 +47,20 @@ decides to replace one of the existing paths.
 
 ## Useful Checks
 
-```powershell
-python -m unittest tests.test_current_api_docs tests.test_static_site_docs -v
-python -m unittest tests.test_code_aster_real_smoke -v
+```bash
+uv run python -m pytest tests/test_architecture_boundaries.py tests/test_visualization_scene_schema.py tests/test_visualization_binary_buffers.py -q
+uv run python -m pytest tests/test_code_aster_docs.py tests/test_static_site_docs.py tests/test_current_api_docs.py tests/test_docs_figures.py -q
+uv run --group docs zensical build --clean --strict
+npm --prefix viewer test
+```
+
+For solver changes, opt in to the real Code_Aster smoke test after checking the runtime:
+
+```bash
+TUBA_RUN_CODE_ASTER_INTEGRATION=1 uv run python -m pytest tests/test_code_aster_real_smoke.py -v
 ```
 
 The real solver smoke test requires a configured Code_Aster runtime and the
 integration opt-in documented in [Setup](docs/content/setup.md#run-the-real-solver-smoke-test).
+See the [Developer guide](docs/content/developer.md) for the full module map,
+architecture boundaries, and figure generators.

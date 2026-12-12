@@ -878,12 +878,14 @@ class TubaModel:
         WT: float,
         corrosion_allowance: float = 0.0,
     ) -> PipeSection:
+        """Register a circular pipe cross-section with outside diameter, wall thickness, and optional corrosion allowance in metres."""
         sec = PipeSection(name=name, OD=OD, WT=WT, corrosion_allowance=corrosion_allowance)
         sec.source_line, sec.source_call_line = script_lines()
         self.sections[name] = sec
         return sec
 
     def add_bar_section(self, name: str, OD: float, WT: float) -> BarSection:
+        """Register a circular hollow (CHS) or solid bar cross-section in metres (use WT=0 for a solid bar)."""
         sec = BarSection(name=name, OD=OD, WT=WT)
         sec.source_line, sec.source_call_line = script_lines()
         self.sections[name] = sec
@@ -896,6 +898,7 @@ class TubaModel:
         pretension: float = 0.0,
         compression_modulus_ratio: float = 1.0,
     ) -> CableSection:
+        """Register a tension-only cable cross-section with radius in metres and optional pretension in newtons."""
         sec = CableSection(
             name=name,
             radius=radius,
@@ -914,6 +917,7 @@ class TubaModel:
         thickness_y: float = 0.0,
         thickness_z: float = 0.0,
     ) -> RectangularSection:
+        """Register a solid (thicknesses=0) or hollow rectangular structural section with outer heights and wall thicknesses in metres."""
         sec = RectangularSection(
             name=name,
             height_y=height_y,
@@ -926,6 +930,7 @@ class TubaModel:
         return sec
 
     def add_ibeam_section(self, name: str, profile_name: str) -> IBeamSection:
+        """Register a rolled steel I-beam cross-section loaded from SectionCatalog by profile name (for example 'IPE200' or 'HE300B')."""
         sec = IBeamSection.load_from_db(name=name, profile_name=profile_name)
         sec.source_line, sec.source_call_line = script_lines()
         self.sections[name] = sec
@@ -968,6 +973,7 @@ class TubaModel:
                             influence_distance_m=influence_distance_m, transition_distance_m=transition_distance_m)
 
     def remove_mesh_refinement(self, id):
+        """Remove a previously added local mesh refinement rule by id."""
         from tuba.meshing.policy import remove_mesh_refinement
         remove_mesh_refinement(self, id)
 
@@ -1128,6 +1134,7 @@ class TubaModel:
     # -- Elements ------------------------------------------------------------
 
     def add_element(self, **kwargs) -> Element:
+        """Add a structural or piping element connecting two existing nodes and update the model element index."""
         elem = Element(**kwargs)
         elem.source_line, elem.source_call_line = script_lines()
         self.elements.append(elem)
@@ -1248,6 +1255,7 @@ class TubaModel:
         cost_per_m: float = 0.0,
         metadata: Optional[Dict[str, Any]] = None,
     ) -> InsulationSpec:
+        """Define a named non-structural pipe insulation specification with thickness in metres and density in kg/m³."""
         spec = InsulationSpec(
             id=id,
             material=material,
@@ -1289,6 +1297,7 @@ class TubaModel:
         source: Optional[str] = None,
         metadata: Optional[Dict[str, Any]] = None,
     ) -> AttributeAssignment:
+        """Assign an existing insulation specification to a target entity ref (such as 'element:pipe_0' or 'group:hot')."""
         if insulation_spec_id not in self.specs.get("insulation", {}):
             raise ValueError(f"Unknown insulation spec {insulation_spec_id!r}.")
         return self.assign_attribute(
@@ -1356,6 +1365,7 @@ class TubaModel:
         fields: Optional[List[Dict[str, Any] | OperationField]] = None,
         buckling: Optional[BucklingOptions | Dict[str, Any]] = None,
     ) -> LoadCase:
+        """Define a solver load case with uniform gravity, internal pressure (Pa), temperatures (°C), optional fields, and linear buckling."""
         if name in self.operations:
             raise ValueError(
                 f"Cannot define load case {name!r}: an operation already uses that name; "
@@ -1386,6 +1396,7 @@ class TubaModel:
         fields: Optional[List[Dict[str, Any] | OperationField]] = None,
         buckling: Optional[BucklingOptions | Dict[str, Any]] = None,
     ) -> Operation:
+        """Define a named operating state (gravity, pressure in Pa, temperatures in °C, local fields, metadata, and optional buckling)."""
         if name in self.load_cases:
             raise ValueError(
                 f"Cannot define operation {name!r}: a load case already uses that name; "

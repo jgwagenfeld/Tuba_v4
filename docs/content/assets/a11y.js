@@ -14,6 +14,14 @@ const patchDocument = () => {
   for (const nav of document.querySelectorAll("nav.md-code__nav:not([role])")) {
     nav.setAttribute("role", "none");
   }
+  // Horizontally scrollable code blocks must be keyboard-reachable (WCAG 2.1.1).
+  for (const code of document.querySelectorAll("code.md-code__content")) {
+    if (code.scrollWidth > code.clientWidth) {
+      code.tabIndex = 0;
+    } else if (code.hasAttribute("tabindex")) {
+      code.removeAttribute("tabindex");
+    }
+  }
   // The drawer scrim is a decorative click target; its header toggle stays exposed.
   document.querySelector("label.md-overlay")?.setAttribute("aria-hidden", "true");
 };

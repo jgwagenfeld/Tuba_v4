@@ -170,6 +170,11 @@ def _comparison(report):
 
 def run_mesh_convergence(model, load_case_name, *, scales, output_dir, solver_options=None,
                          volume_export=None, relative_tolerance=.05, execution_controller=None, progress=None):
+    """Run verified Code_Aster solves across requested mesh-size scales and write a comparison.json report.
+
+    Each scale level executes real Code_Aster in its own directory under *output_dir*
+    and is independently re-verified before computing relative field changes.
+    """
     from tuba.solver.aster import CodeAsterSolver
     from tuba.analysis.code_aster_artifacts import import_code_aster_artifacts
     from tuba._io import atomic_json

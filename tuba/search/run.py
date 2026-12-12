@@ -274,6 +274,11 @@ def _manifest(loaded, archive, parent_run_id, *, capture=True):
 
 
 def run_search(project_root: Path, run_dir: Path, *, resume: bool = False, parent_run_dir: Path | None = None, solver=None) -> dict:
+    """Execute or resume a bounded parameter-grid search against real Code_Aster and record every outcome in *run_dir*.
+
+    Freezes project sources, logs cold rejections, solver blockers, check results,
+    and selection decisions into an append-only SQLite archive outside *project_root*.
+    """
     project = load_project(project_root)
     no_links(Path(run_dir).absolute())
     root = Path(run_dir).absolute()

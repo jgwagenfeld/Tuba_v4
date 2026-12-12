@@ -58,6 +58,12 @@ class QuantityTakeoff:
 
 
 def quantity_takeoff(model: TubaModel, *, operation: str | None = None) -> QuantityTakeoff:
+    """Compute per-element, grouped, and total physical quantities (lengths, masses, areas, insulation) from the model.
+
+    Defaults to dry metal plus insulation; pass *operation* to include that case's
+    authored ``fluid_density`` bore contents. Outputs are model-derived inputs, not
+    imported Code_Aster reactions.
+    """
     case = model.resolve_load_case(operation)[1] if operation is not None else None
     densities = _fluid_density_by_element(model, case)
     records: list[QuantityRecord] = []

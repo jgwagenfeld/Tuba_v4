@@ -21,7 +21,14 @@ const PHONE_WIDTH = 520;
 
 const NARROW_VIEWPORTS = new Set(["narrow", "phone"]);
 
-const DOCUMENTATION_PAGES = ["/index.html", "/setup.html"];
+const DOCUMENTATION_PAGES = [
+  "/index.html",
+  "/setup.html",
+  "/isometry.html",
+  "/process-networks.html",
+  "/troubleshooting.html",
+  "/reference/cli-mcp.html",
+];
 
 test("review keeps technical details optional and stress fields distinguishable", async ({ page }) => {
   await page.goto("/viewer/?bundle=code-aster-review");
@@ -439,9 +446,11 @@ test("gallery download links are legible on the card surface", async ({ page }) 
   expect(violations.violations).toEqual([]);
 });
 
-test("assembled Pages documentation is accessible", async ({ page }) => {
-  for (const path of DOCUMENTATION_PAGES) {
-    await page.goto(path, { waitUntil: "load" });
+const SEARCH_DIALOG_PAGES = new Set(["/index.html", "/setup.html"]);
+
+for (const docPath of DOCUMENTATION_PAGES) {
+  test(`assembled Pages documentation is accessible (${docPath})`, async ({ page }) => {
+    await page.goto(docPath, { waitUntil: "load" });
     // The theme mounts its search dialog and clipboard buttons after load, and
     // docs/content/assets/a11y.js repairs them as they appear.
     await page.waitForFunction(
@@ -450,13 +459,15 @@ test("assembled Pages documentation is accessible", async ({ page }) => {
         !document.querySelector("nav.md-code__nav:not([role])")
     );
     const loaded = await new AxeBuilder({ page }).analyze();
-    expect(loaded.violations).toEqual([]);
+    expect(loaded.violations, `loaded axe violations on ${docPath}`).toEqual([]);
+
+    if (!SEARCH_DIALOG_PAGES.has(docPath)) return;
 
     const input = page.locator('input[aria-label="Search"]');
     await page.locator("button.md-search__button").click();
     await expect(input).toBeFocused();
     const opened = await new AxeBuilder({ page }).analyze();
-    expect(opened.violations).toEqual([]);
+    expect(opened.violations, `search-open axe violations on ${docPath}`).toEqual([]);
 
     await input.fill("code");
     await page.waitForFunction(() => {
@@ -468,12 +479,9 @@ test("assembled Pages documentation is accessible", async ({ page }) => {
     // the inline code chips in result titles. That palette defect is upstream
     // and unfixed here; every other check still gates this state.
     const results = await new AxeBuilder({ page }).disableRules(["color-contrast"]).analyze();
-    expect(results.violations).toEqual([]);
-  }
-  // Console and network errors are deliberately not asserted here: the theme's
-  // release badge requests /releases/latest, which 404s until the repository
-  // publishes its first GitHub release.
-});
+    expect(results.violations, `search-results axe violations on ${docPath}`).toEqual([]);
+  });
+}
 
 test("assembled Pages renders the native 3D tee result fields", async ({ page, request }) => {
   await page.goto("/viewer/?bundle=pipe-tee-volume-review", { waitUntil: "domcontentloaded" });

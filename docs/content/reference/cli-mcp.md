@@ -36,7 +36,8 @@ python -m tuba.project <project-folder> --output <dir> [--study study.py] [--art
 ### Local Studio (`tuba.cli_studio` / `tuba.studio`)
 
 ```bash
-python -m tuba.cli_studio [project-or-package] [--out DIR] [--host 127.0.0.1] [--port 8765] [--no-open] [--extract-to DIR]
+python -m tuba.cli_studio [project-or-package] \
+  [--out DIR] [--host 127.0.0.1] [--port 8765] [--no-open] [--extract-to DIR]
 ```
 
 | Flag | Default | Purpose |
@@ -83,7 +84,9 @@ See [STEP and meshing](../step-meshing.md) for sizing rules and `MESH_CONVERGENC
 ### Isometry export (`tuba.reporting.isometry`)
 
 ```bash
-python -m tuba.reporting.isometry <project> --output <new-dir> [--units mm|m|in] [--precision 1] [--elements-per-sheet 8] [--orientation 0] [--route NAME] [--revision TEXT]
+python -m tuba.reporting.isometry <project> --output <new-dir> \
+  [--units mm|m|in] [--precision 1] [--elements-per-sheet 8] \
+  [--orientation 0] [--route NAME] [--revision TEXT]
 ```
 
 See [Isometry export](../isometry.md) for output layout and limitations.
@@ -96,7 +99,10 @@ python -m tuba.search inspect --run-dir <dir> [--candidate ID] [--json]
 python -m tuba.search review --run-dir <dir> --candidate ID [--attempt ID] --output <new-dir>
 python -m tuba.search export --run-dir <dir> --output <new-dir>
 python -m tuba.search replay --run-dir <dir> --output <new-dir>
-python -m tuba.search film --replay-dir <dir> --output <new-dir> [--events iterations|milestones|all|review] [--start N] [--end N] [--hold-seconds 8] [--fps 25] [--width 1600] [--height 900] [--ffmpeg PATH] [--node PATH]
+python -m tuba.search film --replay-dir <dir> --output <new-dir> \
+  [--events iterations|milestones|all|review] [--start N] [--end N] \
+  [--hold-seconds 8] [--fps 25] [--width 1600] [--height 900] \
+  [--ffmpeg PATH] [--node PATH]
 ```
 
 Exit codes: `0` success/selected, `2` invalid input/configuration, `3` completed
@@ -117,7 +123,9 @@ harness folder among `~/.config/opencode/skills`, `~/.claude/skills`,
 ### Runtime doctor (`tuba.solver.code_aster_doctor`)
 
 ```bash
-python -m tuba.solver.code_aster_doctor [--exec-method auto|python_bridge|wsl|command|docker] [--wsl-distro Ubuntu] [--check] [--json]
+python -m tuba.solver.code_aster_doctor \
+  [--exec-method auto|python_bridge|wsl|command|docker] \
+  [--wsl-distro Ubuntu] [--check] [--json]
 ```
 
 See [Setup](../setup.md#environment-variable-reference) for environment variables.

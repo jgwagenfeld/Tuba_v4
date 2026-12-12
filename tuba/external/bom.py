@@ -12,6 +12,7 @@ from tuba.quantities import quantity_takeoff
 
 
 def bom_to_dict(model: TubaModel) -> dict[str, Any]:
+    """Return a structured bill-of-materials dictionary with per-element rows, group subtotals, and model totals."""
     takeoff = quantity_takeoff(model)
     rows = []
     for record in takeoff.records:
@@ -40,6 +41,7 @@ def bom_to_dict(model: TubaModel) -> dict[str, Any]:
 
 
 def bom_to_csv(model: TubaModel) -> str:
+    """Serialize the model bill of materials to CSV text with spreadsheet-safe cell escaping."""
     data = bom_to_dict(model)
     fieldnames = [
         "element_id",
