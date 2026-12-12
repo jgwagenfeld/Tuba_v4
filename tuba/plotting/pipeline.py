@@ -12,7 +12,6 @@ for rendering. Handles:
 from __future__ import annotations
 
 from dataclasses import dataclass
-from pathlib import Path
 from types import SimpleNamespace
 from typing import TYPE_CHECKING, Optional
 

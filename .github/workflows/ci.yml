@@ -48,17 +48,20 @@ jobs:
         working-directory: viewer
       - name: Lint Python core defects and refactored packages
         run: >-
-          uvx ruff check --select E9,F63,F7,F811,F821 tuba/
+          uvx ruff check --select E9,F63,F7,F401,F811,F821 tuba/
           && uvx ruff check
           tuba/_io.py tuba/_gmsh.py tuba/_worker.py tuba/canonical.py
-          tuba/script_lint.py tuba/study_review.py tuba/geometry/bends.py
+          tuba/script_lint.py tuba/study_review.py tuba/model_io.py
+          tuba/geometry/bends.py tuba/plotting/routes.py
           tuba/analysis/ tuba/studio/
-          tuba/visualization/schema.py tuba/visualization/scene.py tuba/visualization/web_export.py
+          tuba/visualization/buffers.py tuba/visualization/schema.py
+          tuba/visualization/scene.py tuba/visualization/web_export.py
       - name: Verify architecture boundaries, scene schema, and hardening gates
         run: >-
           uv run python -m pytest
           tests/test_architecture_boundaries.py
           tests/test_visualization_scene_schema.py
+          tests/test_visualization_binary_buffers.py
           tests/test_runtime_hardening.py
           tests/test_derived_evaluators.py
           tests/test_brand_tokens.py -q
@@ -69,6 +72,7 @@ jobs:
           test/stylesheet.test.js
           test/build-identity.test.js
           test/typed-array-rendering.test.js
+          test/binary-buffers.test.js
           test/scene-budget.test.js
       - run: git diff --exit-code
 

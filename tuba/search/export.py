@@ -19,7 +19,7 @@ from tuba.visualization import Issue, SceneBuildOptions, SceneRequest, build_vis
 
 from .artifacts import ArtifactStore, atomic_json, digest_file, no_links
 from .checks import render_reason
-from .contracts import CheckResult, Evaluation, safe_id
+from .contracts import Evaluation, safe_id
 from .history import History, encode
 
 

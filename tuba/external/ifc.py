@@ -6,7 +6,6 @@ and enrich elements with FEA stress analysis Property Sets.
 
 from __future__ import annotations
 
-import os
 from pathlib import Path
 from typing import TYPE_CHECKING, Dict, List, Optional, Tuple, Any
 
@@ -609,7 +608,7 @@ class IfcImporter:
 
     def _import_model_native(self, file_path: str | Path) -> TubaModel:
         """Parse an IFC file and extract piping, beams, columns, supports, and obstacles into a TubaModel."""
-        from tuba.model import TubaModel, IBeamSection, RectangularSection, BarSection, CableSection, SUPPORT_TYPES
+        from tuba.model import TubaModel, IBeamSection, RectangularSection, BarSection, SUPPORT_TYPES
 
         ifc_file = ifcopenshell.open(str(file_path))
         from tuba.external.ifc_reference import validate_file_budget

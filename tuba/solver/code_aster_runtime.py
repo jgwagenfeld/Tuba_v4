@@ -2,45 +2,43 @@
 
 from __future__ import annotations
 
-import hashlib
 import json
 import os
-import re
 import shlex
 import subprocess
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
 from tempfile import TemporaryDirectory
-from typing import Any, Literal, Mapping, Sequence
+from typing import Any, Mapping, Sequence
 from uuid import uuid4
 
 from tuba.analysis.attestation import (
-    ATTESTED_CODE_ASTER_FILES,
+    ATTESTED_CODE_ASTER_FILES as ATTESTED_CODE_ASTER_FILES,
     BUCKLING_ATTESTED_CODE_ASTER_FILES,
-    VOLUME_ATTESTED_CODE_ASTER_FILES,
-    _ARTIFACT_INTEGRITY_FIELDS,
-    _EXECUTION_ATTESTATION_FIELDS,
+    VOLUME_ATTESTED_CODE_ASTER_FILES as VOLUME_ATTESTED_CODE_ASTER_FILES,
+    _ARTIFACT_INTEGRITY_FIELDS as _ARTIFACT_INTEGRITY_FIELDS,
+    _EXECUTION_ATTESTATION_FIELDS as _EXECUTION_ATTESTATION_FIELDS,
     _EXECUTION_ATTESTATION_SCHEMA,
-    _SOLVER_INPUT_IDENTITY_FIELDS,
+    _SOLVER_INPUT_IDENTITY_FIELDS as _SOLVER_INPUT_IDENTITY_FIELDS,
     _SOLVER_VERSION_PATTERN,
-    _attestation_identity,
+    _attestation_identity as _attestation_identity,
     _file_integrity,
-    _require_exact_fields,
-    _validate_solved_at,
+    _require_exact_fields as _require_exact_fields,
+    _validate_solved_at as _validate_solved_at,
     attested_code_aster_files,
-    execution_trust,
-    expected_code_aster_artifact_files,
+    execution_trust as execution_trust,
+    expected_code_aster_artifact_files as expected_code_aster_artifact_files,
     load_code_aster_execution_attestation,
-    validate_code_aster_execution_attestation,
-    validate_code_aster_execution_attestation_payload,
+    validate_code_aster_execution_attestation as validate_code_aster_execution_attestation,
+    validate_code_aster_execution_attestation_payload as validate_code_aster_execution_attestation_payload,
 )
 from tuba.analysis.provenance import (
-    CODE_ASTER_COMPILER_ID,
-    MIXED_CODE_ASTER_COMPILER_ID,
-    VOLUME_CODE_ASTER_COMPILER_ID,
+    CODE_ASTER_COMPILER_ID as CODE_ASTER_COMPILER_ID,
+    MIXED_CODE_ASTER_COMPILER_ID as MIXED_CODE_ASTER_COMPILER_ID,
+    VOLUME_CODE_ASTER_COMPILER_ID as VOLUME_CODE_ASTER_COMPILER_ID,
     SolverInputIdentity,
-    require_matching_solver_input_identities,
+    require_matching_solver_input_identities as require_matching_solver_input_identities,
 )
 
 

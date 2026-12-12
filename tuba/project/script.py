@@ -27,10 +27,10 @@ from tuba.project.source import SourceConflict, replace_source, source_lock
 from tuba.refs import EntityRef
 from tuba.script_lint import (
     GENERATED_HEADER,
-    RAW_STRUCTURE_BUDGET,
-    check_model_script,
+    RAW_STRUCTURE_BUDGET as RAW_STRUCTURE_BUDGET,
+    check_model_script as check_model_script,
     is_generated,
-    require_model_script_style,
+    require_model_script_style as require_model_script_style,
 )
 
 

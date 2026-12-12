@@ -16,7 +16,7 @@ from typing import Any, Literal
 from tuba.analysis.provenance import (
     attached_support_coupling,
     CODE_ASTER_COMPILER_ID,
-    compiler_id_for,
+    compiler_id_for as compiler_id_for,
     MIXED_CODE_ASTER_COMPILER_ID,
     VOLUME_CODE_ASTER_COMPILER_ID,
 )
