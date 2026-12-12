@@ -7,6 +7,11 @@ Both contain the same readable `manifest.json` and unchanged files under
 `project/`. Studio extracts it to a new working folder; Studio, the
 CLI and MCP agents then use that same folder.
 
+<figure markdown>
+  ![Three Tuba handoff formats compared: source-only package, package with verified results, and read-only completed review bundle.](assets/figures/project_package_anatomy.svg)
+  <figcaption>Choose the handoff that matches what the recipient needs: editable source-only, editable project with attested evidence, or a read-only browser review bundle.</figcaption>
+</figure>
+
 ## Export a project
 
 In local Studio, open **Tools & files → Files & export → Export project**, choose **ZIP (.tubaproject)**
@@ -148,19 +153,22 @@ and select the folder containing `model.py`. **Projects** in Studio returns to
 the chooser. **Open Folder** preserves authored files; **New Project** creates a
 starter in a new or empty folder.
 
-You can also open the folder directly:
+You can also open the folder or package directly from the terminal:
 
-```bash
-python -m tuba.cli_studio "/path/to/my-project"
-python -m tuba.cli_studio "/path/to/my-project.tubaproject" --extract-to "/path/to/new-working-folder"
-python -m tuba.cli_studio "/path/to/my-project.tgz" --extract-to "/path/to/new-working-folder"
-```
+=== "Linux / WSL"
 
-In the Windows developer setup, run from the Tuba checkout:
+    ```bash
+    python -m tuba.cli_studio "/path/to/my-project"
+    python -m tuba.cli_studio "/path/to/my-project.tubaproject" --extract-to "/path/to/new-working-folder"
+    python -m tuba.cli_studio "/path/to/my-project.tgz" --extract-to "/path/to/new-working-folder"
+    ```
 
-```powershell
-.\.venv\Scripts\python.exe -m tuba.cli_studio "D:\Projects\my-project"
-```
+=== "Windows (.venv developer setup)"
+
+    ```powershell
+    .\.venv\Scripts\python.exe -m tuba.cli_studio "D:\Projects\my-project"
+    .\.venv\Scripts\python.exe -m tuba.cli_studio "D:\Projects\my-project.tubaproject" --extract-to "D:\Projects\my-project-unpacked"
+    ```
 
 When Tuba runs inside WSL, use its Linux path, such as
 `/mnt/d/Projects/my-project`. Studio's chooser browses the filesystem visible to

@@ -1,0 +1,79 @@
+<svg xmlns="http://www.w3.org/2000/svg" class="process-pid" width="1260" height="790" viewBox="0 0 1260 790" role="group" aria-label="P and ID for WaterCircuit">
+    <title>WaterCircuit - P&amp;ID</title>
+    <desc>Declared equipment and instrumentation; serial process connectivity, not physical scale. Not evaluated; declarations only. Electrical control signals declare intent and are not simulated.</desc>
+    <metadata>{&quot;schema&quot;:&quot;tuba.process.pid.svg.v1&quot;,&quot;schematic&quot;:{&quot;schema&quot;:&quot;tuba.process.schematic.v1&quot;,&quot;network_id&quot;:&quot;WaterCircuit&quot;,&quot;bound_fingerprint&quot;:&quot;1435927706c4d01a8332d54776a5281b2e0fa9df666135915faf08409290d1d9&quot;,&quot;components&quot;:[{&quot;kind&quot;:&quot;mass_flow_source&quot;,&quot;id&quot;:&quot;SRC-101&quot;,&quot;outlet_port&quot;:&quot;SRC-101.out&quot;,&quot;element_ids&quot;:[],&quot;velocity_check_ids&quot;:[]},{&quot;kind&quot;:&quot;pipe&quot;,&quot;bend_loss_coefficient&quot;:0.2,&quot;bend_loss_source&quot;:&quot;Demo assumption: excess zeta per bend&quot;,&quot;id&quot;:&quot;L-101&quot;,&quot;inlet_port&quot;:&quot;L-101.in&quot;,&quot;outlet_port&quot;:&quot;L-101.out&quot;,&quot;roughness_m&quot;:0.000046,&quot;route_id&quot;:&quot;L-101&quot;,&quot;element_ids&quot;:[&quot;pipe_str_0&quot;,&quot;pipe_bend_0&quot;,&quot;pipe_str_1&quot;,&quot;pipe_bend_1&quot;,&quot;pipe_str_2&quot;,&quot;pipe_bend_2&quot;,&quot;pipe_str_3&quot;,&quot;pipe_bend_3&quot;,&quot;pipe_str_4&quot;],&quot;velocity_check_ids&quot;:[&quot;flow.velocity.0&quot;,&quot;flow.velocity.1&quot;,&quot;flow.velocity.2&quot;,&quot;flow.velocity.3&quot;,&quot;flow.velocity.4&quot;,&quot;flow.velocity.5&quot;,&quot;flow.velocity.6&quot;,&quot;flow.velocity.7&quot;,&quot;flow.velocity.8&quot;],&quot;length_m&quot;:9.884955592153876,&quot;bore_m&quot;:0.07792},{&quot;kind&quot;:&quot;fixed_loss&quot;,&quot;bore_m&quot;:0.07792,&quot;id&quot;:&quot;V-101&quot;,&quot;inlet_port&quot;:&quot;V-101.in&quot;,&quot;loss_coefficient&quot;:5,&quot;loss_source&quot;:&quot;Demo downstream restriction&quot;,&quot;mechanical_domain&quot;:&quot;external&quot;,&quot;outlet_port&quot;:&quot;V-101.out&quot;,&quot;element_ids&quot;:[],&quot;velocity_check_ids&quot;:[&quot;flow.velocity.9&quot;]},{&quot;kind&quot;:&quot;pressure_sink&quot;,&quot;id&quot;:&quot;SNK-101&quot;,&quot;inlet_port&quot;:&quot;SNK-101.in&quot;,&quot;element_ids&quot;:[],&quot;velocity_check_ids&quot;:[]}],&quot;connections&quot;:[{&quot;source_port&quot;:&quot;SRC-101.out&quot;,&quot;target_port&quot;:&quot;L-101.in&quot;},{&quot;source_port&quot;:&quot;L-101.out&quot;,&quot;target_port&quot;:&quot;V-101.in&quot;},{&quot;source_port&quot;:&quot;V-101.out&quot;,&quot;target_port&quot;:&quot;SNK-101.in&quot;}],&quot;scenario&quot;:{&quot;external_pressure_pa&quot;:101325,&quot;id&quot;:&quot;WaterOperating&quot;,&quot;mass_flow_kg_s&quot;:10,&quot;mechanical_reference_temperature_k&quot;:293.15,&quot;medium&quot;:&quot;Modelica.Media.Water.ConstantPropertyLiquidWater&quot;,&quot;sink_pressure_pa&quot;:300000,&quot;source_temperature_k&quot;:333.15,&quot;units&quot;:{&quot;mass_flow_kg_s&quot;:&quot;kg/s&quot;,&quot;source_temperature_k&quot;:&quot;K&quot;,&quot;sink_pressure_pa&quot;:&quot;Pa&quot;,&quot;external_pressure_pa&quot;:&quot;Pa&quot;,&quot;mechanical_reference_temperature_k&quot;:&quot;K&quot;},&quot;pressure_reference&quot;:&quot;absolute&quot;},&quot;requirements&quot;:{&quot;id&quot;:&quot;WaterRequirements&quot;,&quot;max_source_pressure_pa&quot;:600000,&quot;max_velocity_m_s&quot;:3,&quot;min_delivered_mass_flow_kg_s&quot;:10,&quot;min_sink_pressure_pa&quot;:300000,&quot;units&quot;:{&quot;max_velocity_m_s&quot;:&quot;m/s&quot;,&quot;min_delivered_mass_flow_kg_s&quot;:&quot;kg/s&quot;,&quot;max_source_pressure_pa&quot;:&quot;Pa&quot;,&quot;min_sink_pressure_pa&quot;:&quot;Pa&quot;},&quot;pressure_reference&quot;:&quot;absolute&quot;},&quot;pid&quot;:{&quot;schema&quot;:&quot;tuba.process-pid.v1&quot;,&quot;equipment&quot;:[{&quot;component_id&quot;:&quot;SRC-101&quot;,&quot;description&quot;:&quot;Supply tank; prescribed mass-flow boundary&quot;,&quot;kind&quot;:&quot;tank&quot;,&quot;tag&quot;:&quot;TK-101&quot;},{&quot;component_id&quot;:&quot;SNK-101&quot;,&quot;description&quot;:&quot;Receiving tank; prescribed pressure boundary&quot;,&quot;kind&quot;:&quot;tank&quot;,&quot;tag&quot;:&quot;TK-102&quot;},{&quot;component_id&quot;:&quot;V-101&quot;,&quot;description&quot;:&quot;Illustrative K=5 operating point; no valve characteristic or control dynamics&quot;,&quot;kind&quot;:&quot;control_valve&quot;,&quot;tag&quot;:&quot;FCV-101&quot;}],&quot;instruments&quot;:[{&quot;description&quot;:&quot;Calculated pipe inlet absolute pressure&quot;,&quot;kind&quot;:&quot;PT&quot;,&quot;port_id&quot;:&quot;L-101.in&quot;,&quot;tag&quot;:&quot;PT-101&quot;},{&quot;description&quot;:&quot;Calculated pipe outlet mass flow&quot;,&quot;kind&quot;:&quot;FT&quot;,&quot;port_id&quot;:&quot;L-101.out&quot;,&quot;tag&quot;:&quot;FT-101&quot;},{&quot;description&quot;:&quot;Declared flow-control loop; not simulated&quot;,&quot;kind&quot;:&quot;FIC&quot;,&quot;port_id&quot;:null,&quot;tag&quot;:&quot;FIC-101&quot;}],&quot;signals&quot;:[{&quot;source_tag&quot;:&quot;FT-101&quot;,&quot;target_tag&quot;:&quot;FIC-101&quot;},{&quot;source_tag&quot;:&quot;FIC-101&quot;,&quot;target_tag&quot;:&quot;FCV-101&quot;}]}},&quot;basis&quot;:null,&quot;operation&quot;:&quot;WaterOperating&quot;,&quot;pressure_reference&quot;:&quot;absolute&quot;,&quot;pressure_display_unit&quot;:&quot;kPa&quot;,&quot;controls&quot;:&quot;design intent, not simulated&quot;}</metadata>
+    <style>.process-pid text{font:16px sans-serif;fill:#20313b}.process-pid .tag{font-weight:700}.process-pid .note{font-size:14px;fill:#445864}.process-pid .reading{font-size:14px}.process-pid .component{cursor:pointer}.process-pid .hit-box{fill:transparent;stroke:transparent}.process-pid .symbol,.process-pid .process-line,.process-pid .tap-line{fill:none;stroke:#263f4c;stroke-width:2.5}.process-pid .tap-line{stroke-width:1.5}.process-pid .tap-dot{fill:#263f4c}.process-pid .signal-line{fill:none;stroke:#566b7b;stroke-width:1.8;stroke-dasharray:7 5}.process-pid .component.failed .symbol{stroke:#b3261e;stroke-width:3}.process-pid .failure{fill:#a21c15;font-size:15px;font-weight:700}.process-pid .component.selected>.hit-box,.process-pid .component:focus>.hit-box{stroke:#00678a;stroke-width:2;fill:#e2f5fb;fill-opacity:.55}.process-pid .component:focus{outline:none}</style>
+    <rect width="100%" height="100%" fill="white"/>
+    <text x="30" y="32" class="tag">WaterCircuit - P&amp;ID</text>
+    <text x="30" y="58" class="note">Not evaluated | WaterOperating | Declarations only</text>
+    <text x="30" y="82" class="note">Select an equipment, line or instrument tag to review its hydraulic basis and linked 3D route.</text>
+    <g role="button" tabindex="0" data-process-component="0" data-focus-key="process:component:0" data-component-id="SRC-101" data-pid-tag="TK-101" aria-pressed="false" aria-label="TK-101. Tank. Not evaluated. Supply tank; prescribed mass-flow boundary. Hydraulic component SRC-101; Mass-flow boundary.. Prescribed source temperature 333.15 K. Prescribed mass flow 10 kg/s. Equipment uses a declared hydraulic boundary approximation; outside the mechanical model." class="component"><title>TK-101
+Tank
+Not evaluated
+Supply tank; prescribed mass-flow boundary
+Hydraulic component SRC-101; Mass-flow boundary.
+Prescribed source temperature 333.15 K
+Prescribed mass flow 10 kg/s
+Equipment uses a declared hydraulic boundary approximation; outside the mechanical model.</title><rect class="hit-box" x="40" y="368" width="280" height="294" rx="7"/><g class="symbol"><path d="M130 385v100a50 12 0 0 0 100 0v-100m-100 0a50 12 0 0 0 100 0a50 12 0 0 0 -100 0"/></g>
+      <text x="180" y="526" class="tag" text-anchor="middle">TK-101</text>
+      <text x="180" y="549" class="note" text-anchor="middle">Tank</text>
+      <text x="180" y="573" text-anchor="middle">Not evaluated</text>
+      </g><path class="process-line" d="M230 440H362V440"/><path class="process-line" d="M291 435l8 5l-8 5"/><g role="button" tabindex="0" data-process-component="1" data-focus-key="process:component:1" data-component-id="L-101" aria-pressed="false" aria-label="L-101. Pipe route. Not evaluated. Route L-101. Length 9.885 m; bore 77.92 mm. 9 mechanical elements. Bend K 0.2: Demo assumption: excess zeta per bend. Velocity limit 3 m/s" class="component"><title>L-101
+Pipe route
+Not evaluated
+Route L-101
+Length 9.885 m; bore 77.92 mm
+9 mechanical elements
+Bend K 0.2: Demo assumption: excess zeta per bend
+Velocity limit 3 m/s</title><rect class="hit-box" x="340" y="368" width="280" height="294" rx="7"/><g class="symbol"><path d="M362 440h236"/></g>
+      <text x="480" y="526" class="tag" text-anchor="middle">L-101</text>
+      <text x="480" y="549" class="note" text-anchor="middle">Pipe route</text>
+      <text x="480" y="573" text-anchor="middle">Not evaluated</text>
+      </g><path class="process-line" d="M598 440H750V440"/><path class="process-line" d="M669 435l8 5l-8 5"/><g role="button" tabindex="0" data-process-component="2" data-focus-key="process:component:2" data-component-id="V-101" data-pid-tag="FCV-101" aria-pressed="false" aria-label="FCV-101. Control valve. Not evaluated. Illustrative K=5 operating point; no valve characteristic or control dynamics. Hydraulic component V-101; External fixed loss.. K 5: Demo downstream restriction. Outside the mechanical model; no 3D element.. Velocity limit 3 m/s" class="component"><title>FCV-101
+Control valve
+Not evaluated
+Illustrative K=5 operating point; no valve characteristic or control dynamics
+Hydraulic component V-101; External fixed loss.
+K 5: Demo downstream restriction
+Outside the mechanical model; no 3D element.
+Velocity limit 3 m/s</title><rect class="hit-box" x="640" y="368" width="280" height="294" rx="7"/><g class="symbol"><path d="M750 420l60 40v-40l-60 40ZM780 440v-36"/><path d="M759 404a21 20 0 0 1 42 0Z"/></g>
+      <text x="780" y="526" class="tag" text-anchor="middle">FCV-101</text>
+      <text x="780" y="549" class="note" text-anchor="middle">Control valve</text>
+      <text x="780" y="573" text-anchor="middle">Not evaluated</text>
+      </g><path class="process-line" d="M810 440H1030V440"/><path class="process-line" d="M915 435l8 5l-8 5"/><g role="button" tabindex="0" data-process-component="3" data-focus-key="process:component:3" data-component-id="SNK-101" data-pid-tag="TK-102" aria-pressed="false" aria-label="TK-102. Tank. Not evaluated. Receiving tank; prescribed pressure boundary. Hydraulic component SNK-101; Pressure boundary.. Prescribed sink pressure 300 kPa abs. Equipment uses a declared hydraulic boundary approximation; outside the mechanical model." class="component"><title>TK-102
+Tank
+Not evaluated
+Receiving tank; prescribed pressure boundary
+Hydraulic component SNK-101; Pressure boundary.
+Prescribed sink pressure 300 kPa abs
+Equipment uses a declared hydraulic boundary approximation; outside the mechanical model.</title><rect class="hit-box" x="940" y="368" width="280" height="294" rx="7"/><g class="symbol"><path d="M1030 385v100a50 12 0 0 0 100 0v-100m-100 0a50 12 0 0 0 100 0a50 12 0 0 0 -100 0"/></g>
+      <text x="1080" y="526" class="tag" text-anchor="middle">TK-102</text>
+      <text x="1080" y="549" class="note" text-anchor="middle">Tank</text>
+      <text x="1080" y="573" text-anchor="middle">Not evaluated</text>
+      </g><path class="signal-line" data-signal-source="FT-101" data-signal-target="FIC-101" d="M555 239V145H751m-8 -5l8 5l-8 5"/><path class="signal-line" data-signal-source="FIC-101" data-signal-target="FCV-101" d="M809 145h65V361H780v23m-5 -8l5 8l5 -8"/><path class="tap-line" d="M377 267H330V365H362V440"/><circle class="tap-dot" cx="362" cy="440" r="4"/><g role="button" tabindex="0" data-process-component="4" data-focus-key="process:component:4" data-component-id="PT-101" aria-pressed="false" aria-label="PT-101. Pressure transmitter. Port L-101.in. Not evaluated. Calculated pipe inlet absolute pressure" class="component"><title>PT-101
+Pressure transmitter
+Port L-101.in
+Not evaluated
+Calculated pipe inlet absolute pressure</title><rect class="hit-box" x="333" y="231" width="144" height="120" rx="7"/><circle class="symbol" cx="405" cy="267" r="28"/>
+      <text x="405" y="273" class="tag" text-anchor="middle">PT</text><text x="405" y="312" class="tag" text-anchor="middle">PT-101</text>
+      <text x="405" y="336" class="reading" text-anchor="middle">Not evaluated</text></g><path class="tap-line" d="M583 267H630V365H598V440"/><circle class="tap-dot" cx="598" cy="440" r="4"/><g role="button" tabindex="0" data-process-component="5" data-focus-key="process:component:5" data-component-id="FT-101" aria-pressed="false" aria-label="FT-101. Flow transmitter. Port L-101.out. Not evaluated. Calculated pipe outlet mass flow. Electrical signal: FT-101 -&gt; FIC-101 (declared, not simulated)." class="component"><title>FT-101
+Flow transmitter
+Port L-101.out
+Not evaluated
+Calculated pipe outlet mass flow
+Electrical signal: FT-101 -&gt; FIC-101 (declared, not simulated).</title><rect class="hit-box" x="483" y="231" width="144" height="120" rx="7"/><circle class="symbol" cx="555" cy="267" r="28"/>
+      <text x="555" y="273" class="tag" text-anchor="middle">FT</text><text x="555" y="312" class="tag" text-anchor="middle">FT-101</text>
+      <text x="555" y="336" class="reading" text-anchor="middle">Not evaluated</text></g><g role="button" tabindex="0" data-process-component="6" data-focus-key="process:component:6" data-component-id="FIC-101" aria-pressed="false" aria-label="FIC-101. Flow controller. Design intent only; no controller output calculated.. Declared flow-control loop; not simulated. Electrical signal: FT-101 -&gt; FIC-101 (declared, not simulated).. Electrical signal: FIC-101 -&gt; FCV-101 (declared, not simulated)." class="component"><title>FIC-101
+Flow controller
+Design intent only; no controller output calculated.
+Declared flow-control loop; not simulated
+Electrical signal: FT-101 -&gt; FIC-101 (declared, not simulated).
+Electrical signal: FIC-101 -&gt; FCV-101 (declared, not simulated).</title><rect class="hit-box" x="700" y="107" width="160" height="114" rx="7"/><circle class="symbol" cx="780" cy="145" r="29"/><path class="symbol" d="M751 145h58"/>
+      <text x="780" y="140" class="tag" text-anchor="middle">FIC</text><text x="780" y="191" class="tag" text-anchor="middle">FIC-101</text>
+      <text x="780" y="212" class="note" text-anchor="middle">Control intent only</text></g>
+    <path class="process-line" d="M30 701h50"/><text x="90" y="707" class="note">Process / pressure or flow tap</text>
+    <path class="signal-line" d="M400 701h50"/><text x="460" y="707" class="note">Electrical signal (design intent)</text>
+    <circle class="symbol" cx="835" cy="701" r="14"/><path class="symbol" d="M821 701h28"/><text x="859" y="707" class="note">Panel controller</text>
+    <text x="30" y="742" class="note">Equipment uses boundary / fixed-K hydraulic approximations. Controllers do not simulate valve motion or flow control.</text>
+    <text x="30" y="769" class="note">Not physical scale. Symbols follow this legend; this drawing does not certify compliance with a P&amp;ID standard.</text>
+  </svg>

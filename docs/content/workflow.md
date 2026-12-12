@@ -119,6 +119,11 @@ orientation, linear buckling and solver diagnostics for pipe-free frames.
 
 ## Execution sequence
 
+<figure markdown>
+  ![Result provenance: exporting study files is a handoff, not a result; stress, displacement, reaction, and compliance require a completed Code_Aster run and imported artifacts.](assets/figures/provenance.svg)
+  <figcaption>Exported <code>study.comm</code> / <code>study.mail</code> / <code>study.export</code> files prove export only. Engineering results require an executed Code_Aster run and imported attested artifacts.</figcaption>
+</figure>
+
 1. Author through `model.pipe(...)` and other model APIs.
 2. Run `model.verify()` and resolve its blocking errors. This combines
    structural validation, join-aware cold-model clashes and rules.

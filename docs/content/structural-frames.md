@@ -11,6 +11,11 @@ element semantics will fail a solve if you do not know them.
 with cambered bowstring roof trusses that solves for both gravity and wind. Its
 `model.py` docstring records the same findings as this page.
 
+<figure markdown>
+  [![Seven-frame steel portal hall solved in Code_Aster for gravity, wind, and linear buckling.](https://jgwagenfeld.github.io/Tuba_v4/viewer/gallery/steel-portal-frame-review.png)](https://jgwagenfeld.github.io/Tuba_v4/viewer/?bundle=steel-portal-frame-review)
+  <figcaption>Solved portal-frame hall (<code>examples/steel-portal-frame</code>) in the Tuba viewer — click to inspect displacements, reactions, section forces, and linear buckling modes.</figcaption>
+</figure>
+
 Open it in the studio:
 
 ```bash
@@ -21,6 +26,9 @@ Its committed evidence lives in `evidence/<case>/` and is checked against the
 model fingerprint on import, so editing `model.py` correctly invalidates it.
 
 ## Result coverage: no von Mises for frame members
+
+!!! warning "No von Mises stress on pipe-free frames"
+    Code_Aster's `SIEQ` equivalent-stress field is requested only for pipe elements. On a pure structural frame, `max_von_mises` is `None` (not computed — never `0.0`). Use **Beam normal stress** (`max_normal_stress`) and member-end section forces (`N, Vy, Vz, Mt, My, Mz`) instead.
 
 Tuba requests Code_Aster's `SIEQ` equivalent-stress field only for pipe
 elements. A `POU_D_T` frame member has no stress tensor in Code_Aster, so it
@@ -141,6 +149,11 @@ this table to diagonals and bracing; design those axially and read `N`. Export
 the twist beside the forces and the table stops being ambiguous —
 `examples/steel-portal-frame/study.py` writes `section-forces.csv` with a
 `twist_deg` column for exactly this reason.
+
+<figure markdown>
+  ![Code_Aster cantilever deflection vs analytical Euler-Bernoulli theory across 0, 45, and 90 degree I-section roll angles.](assets/figures/profile_displacement_profile.svg)
+  <figcaption markdown>Measured Code_Aster vs. analytical cantilever bending along 97 mesh stations at 0°, 45°, and 90° section roll (from [Profile orientation walkthrough](examples/profile-orientation.md)).</figcaption>
+</figure>
 
 ## What these results are not
 

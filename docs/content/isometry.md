@@ -3,6 +3,14 @@
 Generate dimensioned A3 SVG sheets, a printable HTML set, and CSV/JSON schedules
 from an authored Tuba piping model:
 
+<figure markdown>
+  ![Real A3 monochrome piping review isometry sheet generated directly from examples/code-aster-review/model.py.](assets/figures/isometry_sheet.svg)
+  <figcaption>A3 vector SVG sheet emitted directly by <code>write_isometry()</code> on <code>examples/code-aster-review/model.py</code>: centerline dimensions, true bend arcs, supports, title block, and segment schedule.</figcaption>
+</figure>
+
+!!! note "Unsolved geometry review"
+    Isometry sheets are generated from the authored model alone without running Code_Aster. They carry no stress, displacement, reaction, fabrication, or standards-compliance claim.
+
 ```bash
 python -m tuba.reporting.isometry path/to/project --output .build/isometry-review
 ```

@@ -101,6 +101,11 @@ geometry without depth clipping.
 
 ## Review controls and evidence
 
+<figure markdown>
+  ![Tuba web review workspace showing the left control rail, 3D viewport with FE von Mises stress coloring and reaction vectors, display controls, and status strip.](../assets/figures/code_aster_review.png)
+  <figcaption>Review stage of the Tuba viewer: left rail (Colour by, refinements, Objects), viewport Display / Cut view controls, and bottom Tables &amp; issues / Report surfaces.</figcaption>
+</figure>
+
 The left rail contains result and object controls. Visibility, findings and
 file actions are in the following places:
 

@@ -5,6 +5,14 @@ Code_Aster evaluation and processed-result review. It retains rejected layouts
 and their reasons so the search can be reviewed and improved later. The initial
 strategy is a deterministic sequential parameter grid.
 
+<figure markdown>
+  ![Retained piping search pipeline showing propose, cold verify, Code_Aster solve, checks, delivery, and the append-only SQLite history retaining every failure and decision.](assets/figures/search_loop.svg)
+  <figcaption>Every candidate proposal, cold rejection, solver blocker, check verdict, and selection is archived append-only; replay and film read the retained archive without re-solving.</figcaption>
+</figure>
+
+!!! note "Runtime blockers are never recorded as engineering rejections"
+    A missing or broken Code_Aster runtime stops scheduling (exit code `4`) and retains diagnostic logs; it is never treated as an engineering pass or failure.
+
 | Stage | Retained record |
 | --- | --- |
 | Propose parameters and call authored `build_model` | Proposal, source identity and built geometry, or build failure |

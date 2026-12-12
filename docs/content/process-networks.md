@@ -7,6 +7,14 @@ separate authored inputs connected by stable route and component IDs. The graph
 also supplies a P&ID with declared equipment and instruments, linked to the same
 route and results.
 
+<figure markdown>
+  ![Linked P&ID SVG generated from examples/process_network/model.py showing supply tank TK-101, route L-101 with PT-101 and FT-101 taps, flow controller FIC-101, control valve FCV-101, and receiving tank TK-102.](assets/figures/process_pid.svg)
+  <figcaption>Linked P&amp;ID SVG generated directly from <code>examples/process_network/model.py</code> via Tuba's schematic renderer before hydraulic evaluation (declarations only; controls are drawn, not simulated).</figcaption>
+</figure>
+
+!!! warning "Declared controls are drawn, not simulated"
+    P&amp;ID symbols and electrical signal paths declare engineering intent and link tags to the 3D pipe route. Pandapipes evaluates steady hydraulics only; valve curves, tank dynamics, and control loops are not simulated.
+
 | Stage | Output |
 | --- | --- |
 | Author process graph, requirements and mechanical route | Stable associations between circuit components and physical pipe geometry |
@@ -22,25 +30,24 @@ The [authored model](https://github.com/jgwagenfeld/Tuba_v4/blob/main/examples/p
 [study](https://github.com/jgwagenfeld/Tuba_v4/blob/main/examples/process_network/study.py) form an ordinary Studio
 project. Install the optional `process` dependency in the same Python
 environment as Tuba and configure the existing Code_Aster runtime as described
-in [Setup](setup.md). In the recommended shared Linux/WSL environment, from the
-checkout:
+in [Setup](setup.md):
 
-```bash
-conda activate tuba
-python -m pip install '.[process]'
-python -m tuba.solver.code_aster_doctor --check
-python -m tuba.cli_studio examples/process_network \
-  --out "$HOME/tuba-runs/my-process-studio"
-```
+=== "Linux / WSL (recommended conda env)"
 
-For the separate Windows Tuba/WSL solver setup, use that Tuba environment
-instead. With its dependencies installed and runtime selected, launch from
-PowerShell:
+    ```bash
+    conda activate tuba
+    python -m pip install '.[process]'
+    python -m tuba.solver.code_aster_doctor --check
+    python -m tuba.cli_studio examples/process_network \
+      --out "$HOME/tuba-runs/my-process-studio"
+    ```
 
-```powershell
-python -m tuba.cli_studio examples/process_network `
-  --out 'D:\tuba-runs\Tuba_v4\my-process-studio'
-```
+=== "Windows (.venv developer env)"
+
+    ```powershell
+    python -m tuba.cli_studio examples/process_network `
+      --out 'D:\tuba-runs\Tuba_v4\my-process-studio'
+    ```
 
 Keep the output outside tracked source. For a separate working project, copy
 only `model.py` and `study.py` to a new folder and launch that folder with the

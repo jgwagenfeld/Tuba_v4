@@ -6,7 +6,8 @@ This tutorial builds a pipe model, runs Code_Aster, and displays the imported re
 model -> verify -> export -> Code_Aster solve -> import -> processed result review
 ```
 
-The exported study files are a handoff. A `.comm`, `.mail`, or `.export` file does not prove that Code_Aster ran or that any stress, displacement, reaction, or compliance result exists.
+!!! warning "Exported study files are a handoff, not results"
+    The exported study files are a handoff. A `.comm`, `.mail`, or `.export` file does not prove that Code_Aster ran or that any stress, displacement, reaction, or compliance result exists.
 
 ## What you are building
 

@@ -19,6 +19,14 @@ STEP volumes, a material and explicit analysis interfaces.
 
 ## Author the solid and continuation
 
+<figure markdown>
+  ![Imported STEP spool with fixed base, confirmed outlet port, and 1.0 m pipe continuation rendered in the Tuba viewer.](assets/figures/step_spool.png)
+  <figcaption>The <code>examples/mesh-refinement-review</code> model: translucent STEP spool (<code>spool.step</code>), confirmed <code>port:spool_outlet</code>, and 1.0 m pipe continuation under tip force.</figcaption>
+</figure>
+
+!!! note "Unit basis: millimetres for STEP selectors, metres everywhere else"
+    Gmsh normalizes declared STEP units to **millimetres** before selection, so `interfaces` positions, radii, and CAD face selectors use source-local millimetres. The default `unit_scale_to_m=0.001` converts once to model metres; ports, placements, pipe dimensions, and requested mesh sizes all use **metres**.
+
 Gmsh normalizes declared STEP units to **millimetres** before selection. Interface
 positions, radii and CAD face selectors use that source-local basis, before
 placement. The default `unit_scale_to_m=0.001` converts it once to model metres.

@@ -167,9 +167,19 @@ For an attached support, `attachment_mode` controls how the offset between the t
 - `"rigid_offset"` *(default)* ties the pipe node to the supporting node with the rigid rotation lever arm (`u_pipe = u_support + θ_support × offset`).
 - `"dof_equality"` equates the selected global DOFs directly via Code_Aster `LIAISON_DDL` with no lever arm (for bilateral supports without contact, springs, mass, or imposed displacement).
 
+<figure markdown>
+  ![Comparison of attachment_mode="rigid_offset" with beam-rotation lever arm versus attachment_mode="dof_equality" direct DOF equality.](assets/figures/attached_support_modes.svg)
+  <figcaption>Offset coupling on a rotating rack beam: <code>rigid_offset</code> (default) carries the lever arm <code>θ × r</code>, while <code>dof_equality</code> matches global DOFs directly.</figcaption>
+</figure>
+
 Every `rest` compiles to a one-way contact shoe (`DIS_CHOC`): it carries compression, slides with its friction coefficient, and lifts off. Give the pipe its own node rather than routing through the structure node, because sharing a node welds the pipe to the steel.
 
 ## Pipe insulation
+
+<figure markdown>
+  ![Live viewer scene showing a 50 mm mineral-wool insulated pipe run, a welding tee, a bare branch with guide support, and an equipment obstacle.](assets/figures/insulation_and_obstacles.png)
+  <figcaption>Insulated main run (50 mm mineral-wool jacket), explicit <code>welding_tee</code>, bare branch, and <code>pump_skid</code> obstacle rendered in the Tuba viewer.</figcaption>
+</figure>
 
 Assign non-structural pipe insulation with `add_insulation_spec` and `assign_insulation`:
 

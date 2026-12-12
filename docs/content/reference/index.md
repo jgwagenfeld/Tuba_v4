@@ -19,12 +19,54 @@ has run and Tuba has imported the result artifacts.
 
 ## Project, CLI and MCP contracts
 
-- **[Study configuration (`study.py`)](study.md)** — `LOAD_CASES`, `SOLVER_OPTIONS`, `VOLUME_EXPORT`, `MESH_CONVERGENCE`, `build_review`, `check`, and managed vs. user-owned studies.
-- **[CLI and MCP reference](cli-mcp.md)** — all CLI entry points and flags, MCP client configuration JSON, and the complete 22-tool MCP catalog.
+<div class="grid cards" markdown>
+
+-   **[Public API](public-api.md)**
+
+    ---
+
+    Live `mkdocstrings` signatures for `TubaModel`, `PipingBuilder`, `Operation`, assemblies, meshing, reporting, visualization, process networks, and search.
+
+-   **[Study configuration (`study.py`)](study.md)**
+
+    ---
+
+    `LOAD_CASES`, `SOLVER_OPTIONS`, `VOLUME_EXPORT`, `MESH_CONVERGENCE`, `build_review`, `check`, and managed vs. user-owned studies.
+
+-   **[CLI and MCP reference](cli-mcp.md)**
+
+    ---
+
+    All CLI entry points and flags, MCP client configuration JSON, and the complete 22-tool MCP catalog.
+
+</div>
 
 ## Workflow guides
 
-- [Autorouting](../autorouting.md) — geometric route requests and candidate review.
-- [Retained piping search](../piping-search.md) — bounded solver-backed evaluations, decisions, replay and film.
-- [Process networks](../process-networks.md) — typed graphs, hydraulic evidence, P&ID and Code_Aster load mapping.
-- [Isometry export](../isometry.md) — dimensioned A3 SVG/HTML review drawings and schedules.
+<div class="grid cards" markdown>
+
+-   **[Autorouting](../autorouting.md)**
+
+    ---
+
+    Geometric route requests, obstacle clearance, U-loop candidates, and solver-loop review.
+
+-   **[Retained piping search](../piping-search.md)**
+
+    ---
+
+    Bounded solver-backed evaluations, decisions, interactive replay, and recorded search films.
+
+-   **[Process networks & P&ID](../process-networks.md)**
+
+    ---
+
+    Typed hydraulic graphs, pandapipes evidence, linked P&IDs, DEXPI import, and Code_Aster load mapping.
+
+-   **[Isometry export](../isometry.md)**
+
+    ---
+
+    Dimensioned A3 SVG/HTML review drawings and segment/support schedules.
+
+</div>

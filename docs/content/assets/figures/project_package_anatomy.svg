@@ -1,0 +1,207 @@
+<?xml version="1.0" encoding="utf-8" standalone="no"?>
+<!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 1.1//EN"
+  "http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd">
+<svg xmlns:xlink="http://www.w3.org/1999/xlink" width="820.8pt" height="316.8pt" viewBox="0 0 820.8 316.8" xmlns="http://www.w3.org/2000/svg" version="1.1">
+ <metadata>
+  <rdf:RDF xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:cc="http://creativecommons.org/ns#" xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">
+   <cc:Work>
+    <dc:type rdf:resource="http://purl.org/dc/dcmitype/StillImage"/>
+    <dc:date>2026-12-12T16:57:03.175681</dc:date>
+    <dc:format>image/svg+xml</dc:format>
+    <dc:creator>
+     <cc:Agent>
+      <dc:title>Matplotlib v3.10.9, https://matplotlib.org/</dc:title>
+     </cc:Agent>
+    </dc:creator>
+   </cc:Work>
+  </rdf:RDF>
+ </metadata>
+ <defs>
+  <style type="text/css">*{stroke-linejoin: round; stroke-linecap: butt}</style>
+ </defs>
+ <g id="figure_1">
+  <g id="patch_1">
+   <path d="M 0 316.8 
+L 820.8 316.8 
+L 820.8 0 
+L 0 0 
+z
+" style="fill: #ffffff"/>
+  </g>
+  <g id="axes_1">
+   <g id="patch_2">
+    <path d="M 29.943158 289.918182 
+L 259.220351 289.918182 
+Q 269.251228 289.918182 269.251228 279.965455 
+L 269.251228 58.161818 
+Q 269.251228 48.209091 259.220351 48.209091 
+L 29.943158 48.209091 
+Q 19.912281 48.209091 19.912281 58.161818 
+L 19.912281 279.965455 
+Q 19.912281 289.918182 29.943158 289.918182 
+z
+" clip-path="url(#p602657daf7)" style="fill: #ffffff; stroke: #0b7684; stroke-width: 1.6; stroke-linejoin: miter"/>
+   </g>
+   <g id="patch_3">
+    <path d="M 295.044912 289.918182 
+L 524.322105 289.918182 
+Q 534.352982 289.918182 534.352982 279.965455 
+L 534.352982 58.161818 
+Q 534.352982 48.209091 524.322105 48.209091 
+L 295.044912 48.209091 
+Q 285.014035 48.209091 285.014035 58.161818 
+L 285.014035 279.965455 
+Q 285.014035 289.918182 295.044912 289.918182 
+z
+" clip-path="url(#p602657daf7)" style="fill: #ffffff; stroke: #2f7d55; stroke-width: 1.6; stroke-linejoin: miter"/>
+   </g>
+   <g id="patch_4">
+    <path d="M 560.146667 289.918182 
+L 789.42386 289.918182 
+Q 799.454737 289.918182 799.454737 279.965455 
+L 799.454737 58.161818 
+Q 799.454737 48.209091 789.42386 48.209091 
+L 560.146667 48.209091 
+Q 550.115789 48.209091 550.115789 58.161818 
+L 550.115789 279.965455 
+Q 550.115789 289.918182 560.146667 289.918182 
+z
+" clip-path="url(#p602657daf7)" style="fill: #ffffff; stroke: #16324f; stroke-width: 1.6; stroke-linejoin: miter"/>
+   </g>
+   <g id="text_1">
+    <text style="font-weight: 700; font-size: 12px; font-family: 'DejaVu Sans'; text-anchor: middle; fill: #16324f" x="410.4" y="25.216705" transform="rotate(-0 410.4 25.216705)">PROJECT HANDOFF FORMATS — CHOOSE WHAT THE RECIPIENT NEEDS</text>
+   </g>
+   <g id="patch_5">
+    <path d="M 29.943158 101.527273 
+L 259.220351 101.527273 
+Q 269.251228 101.527273 269.251228 91.574545 
+L 269.251228 58.161818 
+Q 269.251228 48.209091 259.220351 48.209091 
+L 29.943158 48.209091 
+Q 19.912281 48.209091 19.912281 58.161818 
+L 19.912281 91.574545 
+Q 19.912281 101.527273 29.943158 101.527273 
+z
+" clip-path="url(#p602657daf7)" style="fill: #eaf4f6; stroke: #0b7684; stroke-width: 1.3; stroke-linejoin: miter"/>
+   </g>
+   <g id="line2d_1">
+    <path d="M 30.659649 249.396364 
+L 258.50386 249.396364 
+" clip-path="url(#p602657daf7)" style="fill: none; stroke: #dde3e7; stroke-linecap: square"/>
+   </g>
+   <g id="patch_6">
+    <path d="M 295.044912 101.527273 
+L 524.322105 101.527273 
+Q 534.352982 101.527273 534.352982 91.574545 
+L 534.352982 58.161818 
+Q 534.352982 48.209091 524.322105 48.209091 
+L 295.044912 48.209091 
+Q 285.014035 48.209091 285.014035 58.161818 
+L 285.014035 91.574545 
+Q 285.014035 101.527273 295.044912 101.527273 
+z
+" clip-path="url(#p602657daf7)" style="fill: #e7f0ea; stroke: #2f7d55; stroke-width: 1.3; stroke-linejoin: miter"/>
+   </g>
+   <g id="line2d_2">
+    <path d="M 295.761404 249.396364 
+L 523.605614 249.396364 
+" clip-path="url(#p602657daf7)" style="fill: none; stroke: #dde3e7; stroke-linecap: square"/>
+   </g>
+   <g id="patch_7">
+    <path d="M 560.146667 101.527273 
+L 789.42386 101.527273 
+Q 799.454737 101.527273 799.454737 91.574545 
+L 799.454737 58.161818 
+Q 799.454737 48.209091 789.42386 48.209091 
+L 560.146667 48.209091 
+Q 550.115789 48.209091 550.115789 58.161818 
+L 550.115789 91.574545 
+Q 550.115789 101.527273 560.146667 101.527273 
+z
+" clip-path="url(#p602657daf7)" style="fill: #f4f6f7; stroke: #16324f; stroke-width: 1.3; stroke-linejoin: miter"/>
+   </g>
+   <g id="line2d_3">
+    <path d="M 560.863158 249.396364 
+L 788.707368 249.396364 
+" clip-path="url(#p602657daf7)" style="fill: none; stroke: #dde3e7; stroke-linecap: square"/>
+   </g>
+   <g id="text_2">
+    <text style="font-weight: 700; font-size: 10.3px; font-family: 'DejaVu Sans'; text-anchor: middle; fill: #16324f" x="144.581754" y="70.205558" transform="rotate(-0 144.581754 70.205558)">1. Source-only package</text>
+   </g>
+   <g id="text_3">
+    <text style="font-size: 8.3px; font-family: 'DejaVu Sans Mono'; text-anchor: middle; fill: #5b636d" x="144.581754" y="90.992659" transform="rotate(-0 144.581754 90.992659)">.tubaproject (ZIP) or .tgz</text>
+   </g>
+   <g id="text_4">
+    <text style="font-size: 8px; font-family: 'DejaVu Sans Mono'; text-anchor: start; fill: #1b2026" x="31.37614" y="127.926932" transform="rotate(-0 31.37614 127.926932)">manifest.json  (SHA-256 inventory)</text>
+   </g>
+   <g id="text_5">
+    <text style="font-size: 8px; font-family: 'DejaVu Sans Mono'; text-anchor: start; fill: #1b2026" x="31.37614" y="152.097841" transform="rotate(-0 31.37614 152.097841)">project/model.py</text>
+   </g>
+   <g id="text_6">
+    <text style="font-size: 8px; font-family: 'DejaVu Sans Mono'; text-anchor: start; fill: #1b2026" x="31.37614" y="176.26875" transform="rotate(-0 31.37614 176.26875)">project/study.py</text>
+   </g>
+   <g id="text_7">
+    <text style="font-size: 8px; font-family: 'DejaVu Sans Mono'; text-anchor: start; fill: #1b2026" x="31.37614" y="200.390909" transform="rotate(-0 31.37614 200.390909)">project/units/  geometry/  data/</text>
+   </g>
+   <g id="text_8">
+    <text style="font-size: 8px; font-family: 'DejaVu Sans Mono'; text-anchor: start; fill: #5b636d" x="31.37614" y="224.610568" transform="rotate(-0 31.37614 224.610568)">(no evidence/ — smallest file)</text>
+   </g>
+   <g id="text_9">
+    <text style="font-weight: 700; font-size: 8.2px; font-family: 'DejaVu Sans'; text-anchor: middle; fill: #0b7684" x="144.581754" y="272.161384" transform="rotate(-0 144.581754 272.161384)">Recipient edits &amp; re-solves with Code_Aster</text>
+   </g>
+   <g id="text_10">
+    <text style="font-weight: 700; font-size: 10.3px; font-family: 'DejaVu Sans'; text-anchor: middle; fill: #16324f" x="409.683509" y="70.205558" transform="rotate(-0 409.683509 70.205558)">2. Project + results</text>
+   </g>
+   <g id="text_11">
+    <text style="font-size: 8.3px; font-family: 'DejaVu Sans Mono'; text-anchor: middle; fill: #5b636d" x="409.683509" y="91.043237" transform="rotate(-0 409.683509 91.043237)">export --include-results</text>
+   </g>
+   <g id="text_12">
+    <text style="font-size: 8px; font-family: 'DejaVu Sans Mono'; text-anchor: start; fill: #1b2026" x="296.477895" y="127.926932" transform="rotate(-0 296.477895 127.926932)">manifest.json  (SHA-256 inventory)</text>
+   </g>
+   <g id="text_13">
+    <text style="font-size: 8px; font-family: 'DejaVu Sans Mono'; text-anchor: start; fill: #1b2026" x="296.477895" y="152.097841" transform="rotate(-0 296.477895 152.097841)">project/model.py  +  study.py</text>
+   </g>
+   <g id="text_14">
+    <text style="font-size: 8px; font-family: 'DejaVu Sans Mono'; text-anchor: start; fill: #1b2026" x="296.477895" y="176.22" transform="rotate(-0 296.477895 176.22)">project/units/  geometry/  data/</text>
+   </g>
+   <g id="text_15">
+    <text style="font-size: 8px; font-family: 'DejaVu Sans Mono'; text-anchor: start; fill: #1b2026" x="296.477895" y="200.439659" transform="rotate(-0 296.477895 200.439659)">project/evidence/&lt;operation&gt;/</text>
+   </g>
+   <g id="text_16">
+    <text style="font-size: 8px; font-family: 'DejaVu Sans Mono'; text-anchor: start; fill: #1b2026" x="296.477895" y="224.478068" transform="rotate(-0 296.477895 224.478068)">  study_execution.json + CSV/RMED</text>
+   </g>
+   <g id="text_17">
+    <text style="font-weight: 700; font-size: 8.2px; font-family: 'DejaVu Sans'; text-anchor: middle; fill: #2f7d55" x="409.683509" y="272.243384" transform="rotate(-0 409.683509 272.243384)">Opens saved results in Studio without solving</text>
+   </g>
+   <g id="text_18">
+    <text style="font-weight: 700; font-size: 10.3px; font-family: 'DejaVu Sans'; text-anchor: middle; fill: #16324f" x="674.785263" y="70.245793" transform="rotate(-0 674.785263 70.245793)">3. Completed review bundle</text>
+   </g>
+   <g id="text_19">
+    <text style="font-size: 8.3px; font-family: 'DejaVu Sans Mono'; text-anchor: middle; fill: #5b636d" x="674.785263" y="91.043237" transform="rotate(-0 674.785263 91.043237)">tuba.project --output &lt;dir&gt;</text>
+   </g>
+   <g id="text_20">
+    <text style="font-size: 8px; font-family: 'DejaVu Sans Mono'; text-anchor: start; fill: #1b2026" x="561.579649" y="127.794432" transform="rotate(-0 561.579649 127.794432)">review_scene/scene.json</text>
+   </g>
+   <g id="text_21">
+    <text style="font-size: 8px; font-family: 'DejaVu Sans Mono'; text-anchor: start; fill: #1b2026" x="561.579649" y="151.965341" transform="rotate(-0 561.579649 151.965341)">review_scene/review.json  +  report/</text>
+   </g>
+   <g id="text_22">
+    <text style="font-size: 8px; font-family: 'DejaVu Sans Mono'; text-anchor: start; fill: #1b2026" x="561.579649" y="176.13625" transform="rotate(-0 561.579649 176.13625)">review_scene/artifacts/&lt;operation&gt;/</text>
+   </g>
+   <g id="text_23">
+    <text style="font-size: 8px; font-family: 'DejaVu Sans Mono'; text-anchor: start; fill: #1b2026" x="561.579649" y="200.307159" transform="rotate(-0 561.579649 200.307159)">review_scene/source.py  (snapshot)</text>
+   </g>
+   <g id="text_24">
+    <text style="font-size: 8px; font-family: 'DejaVu Sans Mono'; text-anchor: start; fill: #5b636d" x="561.579649" y="224.610568" transform="rotate(-0 561.579649 224.610568)">(open via tuba-viewer or static host)</text>
+   </g>
+   <g id="text_25">
+    <text style="font-weight: 700; font-size: 8.2px; font-family: 'DejaVu Sans'; text-anchor: middle; fill: #16324f" x="674.785263" y="272.243384" transform="rotate(-0 674.785263 272.243384)">Browser-only inspection; not an editable project</text>
+   </g>
+  </g>
+ </g>
+ <defs>
+  <clipPath id="p602657daf7">
+   <rect x="2" y="2" width="816.8" height="312.8"/>
+  </clipPath>
+ </defs>
+</svg>

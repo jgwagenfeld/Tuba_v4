@@ -211,6 +211,52 @@ def fig_route_candidates() -> VisualizationScene:
     return scene
 
 
+def fig_insulation_and_obstacles() -> VisualizationScene:
+    """Insulated main run with a welding tee, bare branch, and equipment obstacle."""
+    model = Model(project_name="InsulationAndObstacles")
+    _materials(model)
+    with model.pipe(section="DN100", material="steel", route="MAIN") as pipe:
+        pipe.start([0.0, 0.0, 0.0], support="anchor")
+        pipe.run(1.8)
+        junction = model.elements[-1].n2
+        pipe.run(1.8)
+        pipe.end(support="anchor")
+    model.define_tee(junction, type="welding_tee")
+    with model.pipe(section="DN100", material="steel", route="BRANCH") as branch:
+        branch.start(list(model.nodes[junction].coords))
+        branch.set_direction([0.0, 1.0, 0.0])
+        branch.run(1.4)
+        branch.end(support="guide")
+    model.add_insulation_spec("wool", material="mineral wool", thickness_m=0.05, density_kg_m3=100.0)
+    for element in model.elements:
+        if element.route_id == "MAIN":
+            model.assign_insulation(f"element:{element.id}", "wool")
+    model.add_obstacle(
+        id="pump_skid",
+        type="cuboid",
+        min_point=[2.55, 0.45, -0.30],
+        max_point=[3.55, 1.25, 0.50],
+    )
+    scene = build_visualization_scene(SceneRequest(model))
+    add_scene_label(scene, "insulated run (50 mm)", [0.85, 0.0, 0.35], label_id="lbl-insulated", height=LABEL_HEIGHT)
+    add_scene_label(scene, "welding tee", [1.8, -0.35, 0.32], label_id="lbl-tee", height=LABEL_HEIGHT)
+    add_scene_label(scene, "bare branch", [1.35, 1.05, 0.32], label_id="lbl-branch", height=LABEL_HEIGHT)
+    add_scene_label(scene, "obstacle (pump_skid)", [3.05, 0.85, 0.72], label_id="lbl-obstacle", height=LABEL_HEIGHT)
+    return scene
+
+
+def fig_step_spool() -> VisualizationScene:
+    """The documented STEP spool cantilever with outlet port and 1.0 m pipe continuation."""
+    from tuba.project import load_project
+
+    model = load_project(REPO_ROOT / "examples" / "mesh-refinement-review").run_model()["model"]
+    scene = build_visualization_scene(SceneRequest(model))
+    add_scene_label(scene, "STEP spool (fixed base)", [0.06, 0.0, 0.21], label_id="lbl-spool", height=0.042)
+    add_scene_label(scene, "port:spool_outlet", [0.22, 0.0, -0.15], label_id="lbl-port", height=0.042)
+    add_scene_label(scene, "1.0 m pipe continuation", [0.75, 0.0, 0.19], label_id="lbl-pipe", height=0.042)
+    return scene
+
+
 FIGURES: dict[str, Callable[[], VisualizationScene]] = {
     "tutorial_model": fig_tutorial_model,
     "element_triad": fig_element_triad,
@@ -218,6 +264,8 @@ FIGURES: dict[str, Callable[[], VisualizationScene]] = {
     "builder_route": fig_builder_route,
     "supports": fig_supports,
     "route_candidates": fig_route_candidates,
+    "insulation_and_obstacles": fig_insulation_and_obstacles,
+    "step_spool": fig_step_spool,
 }
 
 

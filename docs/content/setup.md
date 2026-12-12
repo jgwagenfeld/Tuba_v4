@@ -8,10 +8,11 @@ Windows browser:
 Tuba model -> Code_Aster solve -> imported result artifacts -> result display
 ```
 
-New stress, displacement, reaction and operating-state results require a
-completed Code_Aster solve and imported artifacts. You can view preserved
-Code_Aster results without a local solver. Export-only studies and browser
-geometry previews are incomplete for engineering evaluation.
+!!! warning "New results require a completed Code_Aster solve"
+    New stress, displacement, reaction and operating-state results require a
+    completed Code_Aster solve and imported artifacts. You can view preserved
+    Code_Aster results without a local solver. Export-only studies and browser
+    geometry previews are incomplete for engineering evaluation.
 
 ## Recommended: one environment
 
@@ -294,19 +295,19 @@ Browser edits are kept while switching examples in the tab, not after a reload.
 
 ## Open the notebooks
 
-In the shared Linux environment:
+=== "Linux / WSL (shared conda env)"
 
-```bash
-jupyter lab notebooks/04_visualization_gallery.ipynb
-jupyter lab notebooks/07_bim_data_exchange.ipynb
-```
+    ```bash
+    jupyter lab notebooks/04_visualization_gallery.ipynb
+    jupyter lab notebooks/07_bim_data_exchange.ipynb
+    ```
 
-In the Windows `.venv` developer alternative:
+=== "Windows (.venv developer alternative)"
 
-```powershell
-.\.venv\Scripts\jupyter.exe lab notebooks\04_visualization_gallery.ipynb
-.\.venv\Scripts\jupyter.exe lab notebooks\07_bim_data_exchange.ipynb
-```
+    ```powershell
+    .\.venv\Scripts\jupyter.exe lab notebooks\04_visualization_gallery.ipynb
+    .\.venv\Scripts\jupyter.exe lab notebooks\07_bim_data_exchange.ipynb
+    ```
 
 Both load preserved Code_Aster artifacts by default. Set a notebook to solve only after the runtime check passes. For the ordinary review path, open the [gallery](examples.md) instead; the [Tutorial](tutorial.md) says which two notebooks survive and why.
 

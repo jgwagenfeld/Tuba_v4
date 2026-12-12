@@ -1,6 +1,9 @@
 # Profile orientation: the same force at 0, 45 and 90 degrees
 
-[Open the solved comparison](https://jgwagenfeld.github.io/Tuba_v4/viewer/?bundle=profile-orientation-review)
+<figure markdown>
+  [![Three I-section cantilevers rolled at 0, 45, and 90 degrees under an identical 500 N tip force.](https://jgwagenfeld.github.io/Tuba_v4/viewer/gallery/profile-orientation-review.png)](https://jgwagenfeld.github.io/Tuba_v4/viewer/?bundle=profile-orientation-review)
+  <figcaption><a href="https://jgwagenfeld.github.io/Tuba_v4/viewer/?bundle=profile-orientation-review">Open the solved interactive comparison</a> — deformed IPE100 profiles and solved section frames at 0°, 45°, and 90° roll.</figcaption>
+</figure>
 
 One model contains three disconnected, identical 3 m IPE100 cantilevers with
 0, 45 and 90 degree section roll. All roots are anchored. Gravity is disabled;
@@ -35,6 +38,17 @@ against cantilever bending equations. These beam results are not a piping-code
 compliance assessment.
 
 For the committed real solve, tip displacements are:
+
+<div class="figure-pair" markdown>
+<figure markdown>
+  ![Code_Aster deflection curve vs analytical beam theory along all 97 stations for 0, 45, and 90 degree roll angles.](../assets/figures/profile_displacement_profile.svg)
+  <figcaption>Displacement along all 97 mesh stations: Code_Aster vs. closed-form cantilever theory (agreement to 2.5e-12 m).</figcaption>
+</figure>
+<figure markdown>
+  ![Tip displacement comparison in global Z and Y across 0, 45, and 90 degree roll angles.](../assets/figures/profile_tip_response.svg)
+  <figcaption>Tip global Z and Y response across roll angles (weak/strong Z stiffness ratio 10.708).</figcaption>
+</figure>
+</div>
 
 | Roll | Tip global Z (mm) |
 | --- | ---: |
