@@ -7,9 +7,23 @@ import { defineConfig } from "vite";
 const PUBLIC_DIR = "public";
 const LICENSE_FILES = ["font-notices.txt", "OFL-1.1.txt"];
 
+function collectSourceFiles(dir, prefix = "") {
+  const files = [];
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    const rel = prefix ? `${prefix}/${entry.name}` : entry.name;
+    const full = join(dir, entry.name);
+    if (entry.isDirectory()) {
+      files.push(...collectSourceFiles(full, rel));
+    } else if (/\.(js|css)$/.test(entry.name)) {
+      files.push(rel);
+    }
+  }
+  return files;
+}
+
 function viewerIdentity() {
   const hash = createHash("sha256");
-  for (const name of readdirSync("src").filter(name => /\.(js|css)$/.test(name)).sort()) {
+  for (const name of collectSourceFiles("src").sort()) {
     hash.update(name).update(readFileSync(join("src", name), "utf8").replace(/\r\n/g, "\n"));
   }
   hash.update(readFileSync("index.html", "utf8").replace(/\r\n/g, "\n"));

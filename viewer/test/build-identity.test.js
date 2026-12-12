@@ -23,6 +23,13 @@ test("viewer identity ignores checkout line endings but detects source changes",
     const lf = identity("\n");
     assert.equal(identity("\r\n"), lf);
     assert.notEqual(identity("\n", 2), lf);
+
+    mkdirSync(join(root, "src/renderer"), { recursive: true });
+    writeFileSync(join(root, "src/renderer/camera.js"), "export const x = 1;\n");
+    const withSubdir = identity("\n");
+    assert.notEqual(withSubdir, lf);
+    writeFileSync(join(root, "src/renderer/camera.js"), "export const x = 2;\n");
+    assert.notEqual(identity("\n"), withSubdir);
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
