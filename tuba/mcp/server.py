@@ -54,22 +54,28 @@ except ImportError as _error:
     mcp = _MissingMCP()
 
 
-from tuba.assemblies import RackRow, check_unit_style
-from tuba.builder import BuildStep, PipeRunRecipe
+from tuba.mcp import building as _building, inspection as _inspection, units as _units
 from tuba.model import TubaModel
-from tuba.patches import ModelPatch, ModelTransaction
 from tuba.project import load_project, run_model_script
-from tuba.project.execution import project_namespace
 from tuba.project.script import (
     AuthoredModelScript,
     ModelScriptChanged,
     is_generated,
-    prologue_namespace,
-    prologue_nodes,
     write_model_script,
 )
 from tuba.project.study import ensure_study_file
-from tuba.project.source import SourceConflict, read_source, save_source, source_revision
+from tuba.project.source import source_revision
+
+# Retain module-level helper bindings for internal callers and unit tests.
+_parse_shoe_specs = _building.parse_shoe_specs
+_check_shoes_centred = _building.check_shoes_centred
+_clash_warnings_for_new = _inspection.clash_warnings_for_new
+_json_safe = _inspection.json_safe
+_element_inspection = _inspection.element_inspection
+_support_inspection = _inspection.support_inspection
+_route_inspection = _inspection.route_inspection
+_attachment_points_inspection = _inspection.attachment_points_inspection
+_unit_ref = _units.unit_ref
 
 # Global session state (serialized across worker threads via _SESSION_LOCK)
 _SESSION_LOCK = threading.RLock()
@@ -409,66 +415,6 @@ def add_ibeam_section(
     return {"status": "success", "section": section.name, "profile": section.profile_name}
 
 
-def _parse_shoe_specs(shoes: Optional[List[Dict[str, Any]]], bays: int) -> List[tuple]:
-    """Shoe entries to ``(pipe node id, station)`` pairs, or a usage error."""
-    shoe_specs: List[tuple] = []
-    for entry in shoes or []:
-        try:
-            shoe_specs.append((entry["node"], int(entry["station"])))
-        except (KeyError, TypeError, ValueError) as exc:
-            raise ValueError(f"Each shoe needs {{'node': <pipe node id>, 'station': <0..{bays}>}}, got {entry!r}.") from exc
-    return shoe_specs
-
-
-def _check_shoes_centred(model: TubaModel, row: Any, shoe_specs: List[tuple]) -> None:
-    """Refuse pipe nodes that do not ride the row's hanger midpoints."""
-    for pipe_node, station in shoe_specs:
-        if pipe_node not in model.nodes:
-            raise ValueError(f"Shoe pipe node {pipe_node!r} does not exist in the model.")
-        here = model.nodes[pipe_node].coords
-        want = row.station_point(station)
-        if abs(float(here[0]) - want[0]) > 1e-3 or abs(float(here[1]) - want[1]) > 1e-3:
-            raise ValueError(
-                f"Pipe node {pipe_node!r} at [{here[0]:.4f}, {here[1]:.4f}] is not above "
-                f"the rack midpoint at [{want[0]:.4f}, {want[1]:.4f}] (station {station}): "
-                f"route the pipe along the rack centreline first."
-            )
-
-
-def _clash_warnings_for_new(
-    model: TubaModel, *, element_ids: Any = (), node_ids: Any = ()
-) -> List[Dict[str, Any]]:
-    """Clash results touching freshly built records, for inline tool feedback.
-
-    The agent acts on these immediately instead of discovering them later in
-    the studio: a non-empty list means the last build overlapped something and
-    must be corrected (move the row, use ``build_rack_corner`` for bends, or
-    detail the joint by hand) before solving.
-    """
-    from tuba.clash import ClashEngine
-
-    engine = ClashEngine()
-    return [
-        clash.to_dict()
-        for clash in engine.check_new(model, new_element_ids=element_ids, new_node_ids=node_ids)
-    ]
-
-
-def _json_safe(value: Any) -> Any:
-    """Best-effort JSON payload: literals pass through, anything else stringifies."""
-    import json as _json
-
-    try:
-        _json.dumps(value)
-        return value
-    except (TypeError, ValueError):
-        if isinstance(value, dict):
-            return {str(key): _json_safe(item) for key, item in value.items()}
-        if isinstance(value, (list, tuple)):
-            return [_json_safe(item) for item in value]
-        return repr(value)
-
-
 @_tool()
 def build_rack(
     material: str,
@@ -510,51 +456,27 @@ def build_rack(
     response carries ``clash_warnings`` for anything this row newly overlaps;
     a non-empty list must be corrected before solving (see ``check_clashes``).
     """
-    base = tuple(origin) if origin is not None else (0.0, 0.0, 0.0)
-    if len(base) != 3:
-        raise ValueError(f"Rack origin must be [x, y, z], got {list(base)!r}.")
-    shoe_specs = _parse_shoe_specs(shoes, bays)
-    row = RackRow(
-        name_prefix=name_prefix,
-        origin=base,
+    return _building.build_rack_action(
+        edit_fn=_edit,
+        get_model_fn=get_active_model,
         material=material,
         section=section,
+        name_prefix=name_prefix,
+        origin=origin,
         direction=direction,
         bays=bays,
         bay_length=bay_length,
         width=width,
         height=height,
-        levels=(level,),
-        shoe_level=level if shoe_specs else None,
-        shoes=tuple(shoe_specs),
-        anchor_feet=anchor_feet,
-        friction_coefficient=friction_coefficient,
-        zone=zone,
+        level=level,
         column_section=column_section,
         longitudinal_section=longitudinal_section,
         transverse_section=transverse_section,
+        shoes=shoes,
+        friction_coefficient=friction_coefficient,
+        anchor_feet=anchor_feet,
+        zone=zone,
     )
-
-    def build(model: TubaModel) -> Any:
-        _check_shoes_centred(model, row, shoe_specs)
-        return ModelTransaction(model).apply(row.to_patch(), validate=True)
-
-    result = _edit(build)
-    model = get_active_model()
-    return {
-        "status": "success",
-        "bays": [f"{name_prefix}{bay}" for bay in range(bays)],
-        "stations": [list(row.station_point(station)) for station in range(bays + 1)],
-        "shoe_count": len(shoe_specs),
-        "support_count": result.support_count,
-        "total_nodes": len(model.nodes),
-        "total_elements": len(model.elements),
-        "clash_warnings": _clash_warnings_for_new(
-            model,
-            element_ids=result.element_ids.values(),
-            node_ids=result.node_ids.values(),
-        ),
-    }
 
 
 @_tool()
@@ -599,69 +521,30 @@ def build_rack_corner(
     The response carries ``clash_warnings`` like :func:`build_rack`: empty
     means the corner is clean.
     """
-    from tuba.assemblies import RackCorner, RackRow as _RackRow
-
-    first_base = tuple(first_origin) if first_origin is not None else (0.0, 0.0, 0.0)
-    if len(first_base) != 3:
-        raise ValueError(f"First-row origin must be [x, y, z], got {list(first_base)!r}.")
-    shoe_specs = _parse_shoe_specs(shoes, bays)
-    first = _RackRow(
-        name_prefix=f"{name_prefix}_first",
-        origin=first_base,
+    return _building.build_rack_corner_action(
+        edit_fn=_edit,
+        get_model_fn=get_active_model,
         material=material,
         section=section,
-        direction=first_direction,
-        bays=first_bays,
-        bay_length=first_bay_length,
-        width=first_width,
-        height=first_height,
-        levels=(first_level,),
-    )
-    corner = RackCorner(
         name_prefix=name_prefix,
-        first=first,
+        first_origin=first_origin,
+        first_direction=first_direction,
+        first_bays=first_bays,
+        first_bay_length=first_bay_length,
+        first_width=first_width,
+        first_height=first_height,
+        first_level=first_level,
         turn=turn,
         bays=bays,
         bay_length=bay_length,
-        shoes=tuple(shoe_specs),
-        zone=zone,
         column_section=column_section,
         longitudinal_section=longitudinal_section,
         transverse_section=transverse_section,
+        shoes=shoes,
         friction_coefficient=friction_coefficient,
         anchor_feet=anchor_feet,
+        zone=zone,
     )
-    second = corner.second_row()
-    post = corner.corner_post()
-
-    def build(model: TubaModel) -> Any:
-        if model.find_node_by_point(post) is None:
-            raise ValueError(
-                f"No first-row corner post at [{post[0]:.4f}, {post[1]:.4f}, {post[2]:.4f}]: "
-                "pass the built first row's origin/direction/bays so the corner lands on "
-                "its end post instead of overlapping it."
-            )
-        _check_shoes_centred(model, second, shoe_specs)
-        return ModelTransaction(model).apply(corner.second_patch(), validate=True)
-
-    result = _edit(build)
-    model = get_active_model()
-    return {
-        "status": "success",
-        "corner_post": [float(value) for value in post],
-        "direction": second.direction,
-        "bays": [f"{name_prefix}{bay}" for bay in range(bays)],
-        "stations": [list(second.station_point(station)) for station in range(bays + 1)],
-        "shoe_count": len(shoe_specs),
-        "support_count": result.support_count,
-        "total_nodes": len(model.nodes),
-        "total_elements": len(model.elements),
-        "clash_warnings": _clash_warnings_for_new(
-            model,
-            element_ids=result.element_ids.values(),
-            node_ids=result.node_ids.values(),
-        ),
-    }
 
 
 @_tool()
@@ -689,31 +572,14 @@ def build_pipe_run(
         {"op": "end", "support": "anchor"}
     ]
     """
-    parsed_steps = []
-    for step in steps:
-        op = step["op"]
-        if "params" in step and isinstance(step["params"], dict):
-            params = dict(step["params"])
-        else:
-            params = {k: v for k, v in step.items() if k != "op"}
-        parsed_steps.append(BuildStep(op=op, params=params))
-
-    recipe = PipeRunRecipe(
+    return _building.build_pipe_run_action(
+        edit_fn=_edit,
+        get_model_fn=get_active_model,
         section=section,
         material=material,
-        steps=parsed_steps,
+        steps=steps,
         route_id=route_id,
     )
-    built = _edit(recipe.build)
-    model = get_active_model()
-
-    return {
-        "status": "success",
-        "created_node_ids": built.node_ids,
-        "created_element_ids": built.element_ids,
-        "total_nodes": len(model.nodes),
-        "total_elements": len(model.elements),
-    }
 
 
 @_tool()
@@ -736,37 +602,17 @@ def configure_load_case(
     - nodal_forces: Optional list of concentrated loads:
       [{'node': 'N0', 'force': [Fx, Fy, Fz], 'moment': [Mx, My, Mz]}]
     """
-    def configure(model: TubaModel) -> None:
-        case = model.define_load_case(
-            name=name,
-            gravity=gravity,
-            pressure=internal_pressure_mpa * 1e6,
-            temperature=temperature_celsius,
-            ref_temperature=ref_temperature_celsius,
-        )
-        for force in nodal_forces or []:
-            case.add_nodal_force(
-                node=force["node"],
-                force=force.get("force", [0.0, 0.0, 0.0]),
-                moment=force.get("moment", [0.0, 0.0, 0.0]),
-            )
-
-    _edit(configure)
-    try:
-        study = _ensure_study_file(get_active_model())
-    except OSError as exc:
-        raise RuntimeError(
-            f"Load case {name!r} was saved to model.py, but study.py could not be synced ({exc}); "
-            "add the case to study.py LOAD_CASES by hand so the studio shows its .comm tab."
-        ) from exc
-    return {
-        "status": "success",
-        "load_case": name,
-        "internal_pressure_mpa": internal_pressure_mpa,
-        "temperature_celsius": temperature_celsius,
-        "gravity": gravity,
-        "study": study,
-    }
+    return _building.configure_load_case_action(
+        edit_fn=_edit,
+        get_model_fn=get_active_model,
+        ensure_study_fn=_ensure_study_file,
+        name=name,
+        internal_pressure_mpa=internal_pressure_mpa,
+        temperature_celsius=temperature_celsius,
+        gravity=gravity,
+        ref_temperature_celsius=ref_temperature_celsius,
+        nodal_forces=nodal_forces,
+    )
 
 
 @_tool()
@@ -782,22 +628,11 @@ def apply_model_patch(
     - {'op': 'add_support', 'node': 'n1', 'type': 'anchor'|'guide'|'rest'|'spring', 'attached_to': 'n2' (optional: the node the support acts against, left out for ground)}
     - {'op': 'create_group', 'name': 'Loop1', 'elements': ['pipe_str_0', 'pipe_str_1']}
     """
-    patch = ModelPatch.from_dict({
-        "operations": operations,
-        "provenance": provenance or {"source": "mcp_coding_agent"},
-    })
-    result = _edit(lambda model: ModelTransaction(model).apply(patch, validate=True))
-
-    return {
-        "status": "success",
-        "created_node_ids": result.node_ids,
-        "created_element_ids": result.element_ids,
-        "support_count": result.support_count,
-    }
-
-
-def _unit_ref(name: str, func: str, where: str) -> str:
-    return f"units.{name}:{func}" if where == "units" else func
+    return _building.apply_model_patch_action(
+        edit_fn=_edit,
+        operations=operations,
+        provenance=provenance,
+    )
 
 
 @_tool()
@@ -820,90 +655,20 @@ def save_unit(
     "Construction Units Style", for the standard being enforced.
     """
     global _SCRIPT_TEXT
-    _require_unchanged_dependencies()
-    if where not in ("units", "model"):
-        raise ValueError(f'Unit location must be "units" or "model", got {where!r}.')
-    if not name.isidentifier():
-        raise ValueError(f"Unit name must be a Python identifier, got {name!r}.")
-    try:
-        compile(code, f"<unit {name}>", "exec")
-    except SyntaxError as exc:
-        raise ValueError(f"Unit {name!r} does not parse: {exc}") from exc
-    if _ACTIVE_PATH is None:  # pragma: no cover - tools hold a session
-        raise RuntimeError("No model session: call init_session with the path of a model.py first.")
-    with project_namespace(_ACTIVE_PATH, run_name="tuba_unit_check") as namespace:
-        try:
-            exec(compile(code, f"<unit {name}>", "exec"), namespace)
-        except Exception as exc:
-            raise ValueError(f"Unit {name!r} failed ({type(exc).__name__}: {exc}); nothing was saved.") from exc
-        if not callable(namespace.get(func)):
-            raise ValueError(f"Unit {name!r} defines no callable {func!r}; nothing was saved.")
-        check_unit_style(name, code, func)
-        ref = _unit_ref(name, func, where)
-        written_unit: Path | None = None
-        made_unit_dir = False
-        if where == "units":
-            # Written before the dry-run so the dry-run imports the real file; removed again on failure.
-            target = _ACTIVE_PATH.parent / "units" / f"{name}.py"
-            made_unit_dir = not target.parent.exists()
-            target.parent.mkdir(parents=True, exist_ok=True)
-            target.write_text(code if code.endswith("\n") else code + "\n", encoding="utf-8", newline="")
-            written_unit = target
-        if params is not None:
-            from tuba.assemblies import assemble
-            from tuba.validation import validate_model
-
-            trial = copy.deepcopy(get_active_model())
-            try:
-                assemble(trial, ref if where == "units" else func, _namespace=namespace, **params)
-                validate_model(trial)
-            except Exception as exc:
-                if written_unit is not None:
-                    written_unit.unlink(missing_ok=True)
-                    if made_unit_dir:
-                        import shutil as _shutil
-
-                        _shutil.rmtree(written_unit.parent, ignore_errors=True)
-                raise ValueError(f"Unit {ref!r} dry-run failed ({type(exc).__name__}: {exc}); nothing was saved.") from exc
-        if where == "model":
-            with project_namespace(_ACTIVE_PATH, run_name="tuba_unit_prologue_check") as prologue:
-                if func in prologue_namespace(_SCRIPT_TEXT, prologue):
-                    raise ValueError(f"model.py already defines {func!r}; edit or remove it by hand first.")
-            source = read_source(_ACTIVE_PATH) if _ACTIVE_PATH.exists() else None
-            current = source["code"] if source else None
-            normalized_current = current.replace("\r\n", "\n").replace("\r", "\n") if current is not None else None
-            if normalized_current != _SCRIPT_TEXT:
-                raise RuntimeError(f"{_ACTIVE_PATH} changed elsewhere; call init_session to continue from the edited file first.")
-            # The def belongs to the prologue (leading imports/defs), where the writer carries
-            # it over; appended after the state it would be rewritten away on the next save.
-            _, insert_at, _, _ = prologue_nodes(current or "")
-            before = (current or "").splitlines(keepends=True)
-            head = "".join(before[:insert_at])
-            rest = "".join(before[insert_at:]).lstrip("\n")
-            if head and not head.endswith("\n"):
-                head += "\n"
-            updated = head + "\n" + code.strip("\n") + "\n\n" + rest
-            try:
-                revision = save_source(_ACTIVE_PATH, updated, source["source_revision"] if source else None)
-            except SourceConflict as exc:
-                raise RuntimeError(f"{exc} Call init_session to continue from the edited file first.") from exc
-            try:
-                with contextlib.redirect_stdout(sys.stderr):
-                    rebuilt = run_model_script(_ACTIVE_PATH)["model"]
-                from tuba.project.script import same_model as _same
-
-                if not _same(rebuilt, get_active_model()):
-                    raise ValueError("the appended defs changed the model")
-            except Exception as exc:
-                try:
-                    save_source(_ACTIVE_PATH, current or "", revision)
-                except SourceConflict as conflict:
-                    raise RuntimeError(
-                        f"{conflict} The failed unit was not rolled back over the outside edit; call init_session."
-                    ) from conflict
-                raise ValueError(f"Appending the unit changed or broke the model ({exc}); model.py was left as it was.") from exc
-            _SCRIPT_TEXT = updated.replace("\r\n", "\n").replace("\r", "\n")
-        return {"status": "saved", "ref": ref, "where": where, "dry_run": params is not None}
+    payload, updated_script = _units.save_unit_action(
+        active_path=_ACTIVE_PATH,
+        script_text=_SCRIPT_TEXT,
+        get_model_fn=get_active_model,
+        require_unchanged_fn=_require_unchanged_dependencies,
+        run_model_script_fn=run_model_script,
+        name=name,
+        code=code,
+        func=func,
+        where=where,
+        params=params,
+    )
+    _SCRIPT_TEXT = updated_script
+    return payload
 
 
 @_tool()
@@ -917,33 +682,15 @@ def apply_unit(ref: str, params: Optional[Dict[str, Any]] = None) -> Dict[str, A
     The response carries ``clash_warnings`` for anything the unit newly overlaps
     (see ``check_clashes``); a non-empty list must be corrected before solving.
     """
-    from tuba.assemblies import assemble
-
-    _require_unchanged_dependencies()
-    with project_namespace(_ACTIVE_PATH, run_name="tuba_unit_apply") as namespace:
-        prologue_namespace(_SCRIPT_TEXT, namespace)
-        before = get_active_model()
-        counts_before = (len(before.nodes), len(before.elements), len(before.supports))
-        elements_before = {element.id for element in before.elements}
-        nodes_before = set(before.nodes)
-        calls_before = len(before.assembly_calls)
-        result = _edit(lambda model: assemble(model, ref, _namespace=namespace, **(params or {})))
-    after = get_active_model()
-    counts_after = (len(after.nodes), len(after.elements), len(after.supports))
-    return {
-        "status": "success",
-        "ref": ref,
-        "added_nodes": counts_after[0] - counts_before[0],
-        "added_elements": counts_after[1] - counts_before[1],
-        "added_supports": counts_after[2] - counts_before[2],
-        "invocations": len(after.assembly_calls) - calls_before,
-        "result": str(result),
-        "clash_warnings": _clash_warnings_for_new(
-            after,
-            element_ids={element.id for element in after.elements} - elements_before,
-            node_ids=set(after.nodes) - nodes_before,
-        ),
-    }
+    return _units.apply_unit_action(
+        active_path=_ACTIVE_PATH,
+        script_text=_SCRIPT_TEXT,
+        get_model_fn=get_active_model,
+        edit_fn=_edit,
+        require_unchanged_fn=_require_unchanged_dependencies,
+        ref=ref,
+        params=params,
+    )
 
 
 @_tool()
@@ -966,125 +713,14 @@ def run_model_code(code: str) -> Dict[str, Any]:
     The response carries ``clash_warnings`` for anything the code newly overlaps
     (see ``check_clashes``); a non-empty list must be corrected before solving.
     """
-    from tuba.assemblies import assemble as _assemble
-
-    _require_unchanged_dependencies()
-    before = get_active_model()
-    counts_before = (len(before.nodes), len(before.elements), len(before.supports))
-    elements_before = {element.id for element in before.elements}
-    nodes_before = set(before.nodes)
-    try:
-        with project_namespace(_ACTIVE_PATH, run_name="tuba_model_code") as namespace:
-            prologue_namespace(_SCRIPT_TEXT, namespace)
-            namespace.update(model=copy.deepcopy(before), assemble=_assemble)
-            exec(compile(code, "<mcp run_model_code>", "exec"), namespace)
-    except Exception as exc:
-        raise RuntimeError(f"run_model_code failed ({type(exc).__name__}: {exc}); the session model and its script are unchanged.") from exc
-    changed = namespace.get("model")
-    if not isinstance(changed, TubaModel):
-        raise RuntimeError(
-            f"run_model_code must leave 'model' a TubaModel, got {type(changed).__name__}; "
-            "the session model and its script are unchanged."
-        )
-
-    def adopt(_model: TubaModel) -> None:
-        _model.replace_with(changed)
-
-    _edit(adopt)
-    after = get_active_model()
-    counts_after = (len(after.nodes), len(after.elements), len(after.supports))
-    return {
-        "status": "success",
-        "nodes": counts_after[0],
-        "elements": counts_after[1],
-        "supports": counts_after[2],
-        "added_nodes": counts_after[0] - counts_before[0],
-        "added_elements": counts_after[1] - counts_before[1],
-        "added_supports": counts_after[2] - counts_before[2],
-        "clash_warnings": _clash_warnings_for_new(
-            after,
-            element_ids={element.id for element in after.elements} - elements_before,
-            node_ids=set(after.nodes) - nodes_before,
-        ),
-    }
-
-
-def _element_inspection(element) -> Dict[str, Any]:
-    """One element in the builder's vocabulary: route and station range included."""
-    view: Dict[str, Any] = {
-        "id": element.id,
-        "type": element.type,
-        "n1": element.n1,
-        "n2": element.n2,
-        "section": element.section,
-        "material": element.material,
-    }
-    if element.type == "pipe_bend":
-        view["bend_radius"] = element.bend_radius
-        view["bend_angle"] = element.bend_angle
-    if element.route_id is not None:
-        view["route_id"] = element.route_id
-    if element.station_start is not None:
-        view["station_start"] = element.station_start
-    if element.station_end is not None:
-        view["station_end"] = element.station_end
-    return view
-
-
-def _support_inspection(support) -> Dict[str, Any]:
-    """One support named the way ``add_support`` names it."""
-    view: Dict[str, Any] = {"id": support.id, "node": support.node, "type": support.type}
-    if support.direction:
-        view["direction"] = support.direction
-    if support.attached_to is not None:
-        view["attached_to"] = support.attached_to
-        if support.attachment_mode != "rigid_offset":
-            view["attachment_mode"] = support.attachment_mode
-            view["blocked_dof"] = support.blocked_dof
-    if support.friction_coefficient:
-        view["friction_coefficient"] = support.friction_coefficient
-    return view
-
-
-def _route_inspection(model: TubaModel) -> Dict[str, Any]:
-    """Route id -> its elements, section and material, and station span (min start, max end)."""
-    routes: Dict[str, Any] = {}
-    for element in model.elements:
-        if element.route_id is None:
-            continue
-        route = routes.setdefault(
-            element.route_id,
-            {
-                "elements": [],
-                "section": element.section,
-                "material": element.material,
-                "station_start": None,
-                "station_end": None,
-            },
-        )
-        route["elements"].append(element.id)
-        if element.station_start is not None:
-            route["station_start"] = (
-                element.station_start
-                if route["station_start"] is None
-                else min(route["station_start"], element.station_start)
-            )
-        if element.station_end is not None:
-            route["station_end"] = (
-                element.station_end
-                if route["station_end"] is None
-                else max(route["station_end"], element.station_end)
-            )
-    return routes
-
-
-def _attachment_points_inspection(group) -> Dict[str, str]:
-    """A group's named attachment points, with the ``node:`` ref prefix stripped."""
-    points = group.get("metadata", {}).get("attachment_points", {})
-    return {
-        name: (ref.split(":", 1)[1] if isinstance(ref, str) and ":" in ref else ref)
-        for name, ref in points.items()
-    }
+    return _units.run_model_code_action(
+        active_path=_ACTIVE_PATH,
+        script_text=_SCRIPT_TEXT,
+        get_model_fn=get_active_model,
+        edit_fn=_edit,
+        require_unchanged_fn=_require_unchanged_dependencies,
+        code=code,
+    )
 
 
 @_tool()
@@ -1103,59 +739,11 @@ def inspect_model() -> Dict[str, Any]:
     step to correct when ``check_clashes`` reports an overlap.
     """
     model = _fresh_namespace()["model"]
-    def mixed_records(records):
-        return {
-            key: {**record.to_dict(), **{
-                field: getattr(record, field) for field in ("source_line", "source_call_line")
-                if getattr(record, field, None) is not None
-            }} for key, record in records.items()
-        }
-    return {
-        "project_root": str(_ACTIVE_PATH.parent),
-        "studio": _studio_hint(),
-        "project_name": model.project_name,
-        "standard": model.standard,
-        "nodes": {nid: node.coords.tolist() for nid, node in model.nodes.items()},
-        "elements": [_element_inspection(element) for element in model.elements],
-        "supports": [_support_inspection(support) for support in model.supports],
-        "routes": _route_inspection(model),
-        "groups": {
-            name: {
-                "nodes": list(group.get("nodes", [])),
-                "elements": list(group.get("elements", [])),
-                "metadata": _json_safe(dict(group.get("metadata", {}))),
-                **(
-                    {"attachment_points": _attachment_points_inspection(group)}
-                    if group.get("metadata", {}).get("attachment_points")
-                    else {}
-                ),
-            }
-            for name, group in model.groups.items()
-        },
-        "assembly_calls": [
-            {"ref": call.get("ref"), "params": _json_safe(dict(call.get("params", {})))}
-            for call in model.assembly_calls
-        ],
-        "load_cases": {
-            name: {
-                "internal_pressure_mpa": lc.internal_pressure / 1e6,
-                "temperature_celsius": lc.temperature,
-                "gravity": lc.gravity,
-                "nodal_forces_count": len(lc.nodal_forces),
-            }
-            for name, lc in {**model.load_cases, **model.operations}.items()
-        },
-        "materials": list(model.materials.keys()),
-        "cad_assets": mixed_records(model.cad_assets),
-        "imported_components": mixed_records(model.imported_components),
-        "ports": mixed_records(model.ports),
-        "analysis_regions": mixed_records(model.analysis_regions),
-        "couplings": mixed_records(model.couplings),
-        "mesh_groups": mixed_records(model.mesh_groups),
-        "mesh_settings": _json_safe(model.mesh_settings),
-        "mesh_refinements": _json_safe(model.mesh_refinements),
-        "sections": list(model.sections.keys()),
-    }
+    return _inspection.build_inspect_model_payload(
+        model,
+        project_root=str(_ACTIVE_PATH.parent),
+        studio=_studio_hint(),
+    )
 
 
 @_tool()
@@ -1173,34 +761,13 @@ def check_clashes(
     nodes (different ids within 1 mm) are reported as merge-to-one-node fixes
     so the agent repairs the joint instead of the symptom.
     """
-    from tuba.clash import ClashEngine
-
     model = _fresh_namespace()["model"]
-    engine = ClashEngine()
-    obstacle: List[Dict[str, Any]] = []
-    self_clashes: List[Dict[str, Any]] = []
-    duplicates: List[Dict[str, Any]] = []
-    for clash in engine.check_all(model, clearance_m=clearance_m):
-        kind = clash.metadata.get("check")
-        if clash.right.kind == "obstacle":
-            obstacle.append(clash.to_dict())
-        elif kind == "duplicate_node":
-            if include_duplicate_nodes:
-                duplicates.append(clash.to_dict())
-        elif include_self:
-            self_clashes.append(clash.to_dict())
-    return {
-        "status": "success",
-        "passed": not (obstacle or self_clashes or duplicates),
-        "obstacle_clashes": obstacle,
-        "self_clashes": self_clashes,
-        "duplicate_nodes": duplicates,
-        "counts": {
-            "obstacle": len(obstacle),
-            "self": len(self_clashes),
-            "duplicate_nodes": len(duplicates),
-        },
-    }
+    return _inspection.build_check_clashes_payload(
+        model,
+        clearance_m=clearance_m,
+        include_self=include_self,
+        include_duplicate_nodes=include_duplicate_nodes,
+    )
 
 
 @_tool()
@@ -1211,15 +778,12 @@ def verify_model(clearance_m: float = 0.0) -> Dict[str, Any]:
     and every advisory (clearance clashes, warning rules) in one report.
     ``solve_model`` refuses while a blocking error stands.
     """
-    from tuba.verify import verify_model as _verify
-
     namespace = _fresh_namespace()
-    report = _verify(namespace["model"], clearance_m=clearance_m,
-                     script=_ACTIVE_PATH.read_text(encoding="utf-8"))
-    payload = report.to_dict()
-    payload["script_style_blocks_solve"] = bool(report.script_findings)
-    payload["solve_ready"] = bool(report.passed and not report.script_findings)
-    return payload
+    return _inspection.build_verify_model_payload(
+        namespace["model"],
+        script_text=_ACTIVE_PATH.read_text(encoding="utf-8"),
+        clearance_m=clearance_m,
+    )
 
 
 @_tool()

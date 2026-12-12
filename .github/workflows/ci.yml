@@ -53,7 +53,7 @@ jobs:
           tuba/_io.py tuba/_gmsh.py tuba/_worker.py tuba/canonical.py
           tuba/script_lint.py tuba/study_review.py tuba/model_io.py
           tuba/geometry/bends.py tuba/plotting/routes.py
-          tuba/analysis/ tuba/studio/
+          tuba/analysis/ tuba/studio/ tuba/mcp/
           tuba/visualization/buffers.py tuba/visualization/schema.py
           tuba/visualization/scene.py tuba/visualization/web_export.py
       - name: Verify architecture boundaries, scene schema, and hardening gates
