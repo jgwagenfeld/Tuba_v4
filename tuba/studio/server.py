@@ -2,20 +2,23 @@
 
 from __future__ import annotations
 
-import shutil
-from contextlib import contextmanager
 import hashlib
 import json
 import re
+import shutil
 import tempfile
 import threading
 import time
 import traceback
+from contextlib import contextmanager
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
+import tuba.studio.candidates as studio_candidates
+import tuba.studio.ifc_exchange as ifc_exchange
+import tuba.studio.process_runner as process_runner
+import tuba.studio.review_pipeline as review_pipeline
 from tuba.model import TubaModel
-from tuba.studio import candidates as studio_candidates, ifc_exchange, process_runner, review_pipeline
 from tuba.studio.transport import PreviewServer, file_fingerprint
 from tuba.visualization.viewer import MAX_SCENE_BYTES
 from tuba.visualization.web_export import write_scene_bundle
@@ -131,7 +134,7 @@ class ProjectStudioServer(PreviewServer):
     def _run_process(self, attempt, claim):
         return process_runner.run_process(self, attempt, claim)
 
-    def _study_settings(self) -> "StudySettings":
+    def _study_settings(self) -> StudySettings:
         """The study's validated settings; raises when there is no study or they are invalid."""
         from tuba.project.study import study_settings
 
@@ -139,7 +142,7 @@ class ProjectStudioServer(PreviewServer):
             raise ValueError(f"{self.project.name} has no study.py to solve.")
         return study_settings(self.study)
 
-    def _study_settings_or_none(self) -> "StudySettings | None":
+    def _study_settings_or_none(self) -> StudySettings | None:
         """Validated settings for display and staleness; None when there is no study or it is invalid."""
         if self.study is None:
             return None
@@ -171,7 +174,7 @@ class ProjectStudioServer(PreviewServer):
             raise ValueError(f"{self.project.name}'s study.py defines no build_review(namespace, output, ...).")
         return builder
 
-    def start(self) -> "ProjectStudioServer":
+    def start(self) -> ProjectStudioServer:
         super().start()
         from tuba.studio.session import register_studio
 
@@ -396,7 +399,10 @@ class ProjectStudioServer(PreviewServer):
         scene = build_visualization_scene(SceneRequest(model, include_analysis_mesh=False,
             analysis_meshes=self._current_build_meshes(model),
             volume_export=settings.volume_export if settings else None, clash_results=self._model_clashes(model)))
-        from tuba.process.review import attach_process_declaration, attach_process_review
+        from tuba.process.review import (
+            attach_process_declaration,
+            attach_process_review,
+        )
         from tuba.studio.process import process_bound
         bound = process_bound(self.namespace or {})
         if bound is not None:
@@ -414,8 +420,8 @@ class ProjectStudioServer(PreviewServer):
                 scene.extra["process"]["evaluation_status"] = process["status"]
         comparison = self.mesh_jobs.current_comparison()
         if comparison is not None:
-            from tuba.meshing.policy import resolve_mesh_policy
             from tuba.geometry.volume import build_volume_geometry
+            from tuba.meshing.policy import resolve_mesh_policy
             from tuba.visualization.scene import SceneLayer
             volume = settings.volume_export if settings else None
             policy = resolve_mesh_policy(model, max_element_size=(volume or {}).get("max_element_size"),
@@ -435,7 +441,9 @@ class ProjectStudioServer(PreviewServer):
                 message=f"Solid/shell analysis mesh unavailable: {self._build_mesh_error}"))
         meshes = self._current_mapping_meshes()
         if meshes:
-            from tuba.visualization.builders._mappings import build_interface_mapping_scene
+            from tuba.visualization.builders._mappings import (
+                build_interface_mapping_scene,
+            )
 
             mappings = build_interface_mapping_scene(self.model, analysis_meshes=meshes,
                 volume_export=settings.volume_export if settings else None)
@@ -586,8 +594,8 @@ class ProjectStudioServer(PreviewServer):
 
     def geometry_request(self, route, body, name, options):
         """Inspect/store bytes and return explicit Python; authored source is unchanged."""
-        from tuba.studio.geometry import geometry_upload, upload_options
         from tuba.geometry.step_analysis_importer import StepImportError
+        from tuba.studio.geometry import geometry_upload, upload_options
 
         try:
             validated = upload_options(name, options)

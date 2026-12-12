@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import ast
 import collections
+import functools
 import re
 from pathlib import Path
 
@@ -36,6 +37,7 @@ KNOWN_BIDIRECTIONAL_CYCLES: frozenset[tuple[str, str]] = frozenset(
 )
 
 
+@functools.lru_cache(maxsize=1)
 def _subpackage_import_graph() -> dict[str, set[str]]:
     modules: dict[str, Path] = {}
     for path in TUBA_ROOT.rglob("*.py"):
@@ -154,6 +156,55 @@ def test_no_new_bidirectional_subpackage_cycles():
     }
     new_cycles = sorted(observed - KNOWN_BIDIRECTIONAL_CYCLES)
     assert new_cycles == [], f"New bidirectional subpackage cycles introduced: {new_cycles}"
+
+
+def _module_import_graph(package_dir: Path) -> dict[str, set[str]]:
+    modules: dict[str, Path] = {}
+    for path in sorted(package_dir.glob("*.py")):
+        rel = path.relative_to(REPO_ROOT).with_suffix("")
+        parts = list(rel.parts)
+        if parts[-1] == "__init__":
+            parts.pop()
+        modules[".".join(parts)] = path
+
+    known = set(modules)
+    graph: dict[str, set[str]] = {mod: set() for mod in known}
+    for mod, path in modules.items():
+        tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
+        pkg_parts = mod.split(".") if path.name != "__init__.py" else [*mod.split("."), "_"]
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Import):
+                for alias in node.names:
+                    if alias.name in known and alias.name != mod:
+                        graph[mod].add(alias.name)
+            elif isinstance(node, ast.ImportFrom):
+                target: str | None = None
+                if node.level > 0:
+                    prefix = pkg_parts[: -node.level]
+                    target = ".".join(prefix + ([node.module] if node.module else []))
+                elif node.module:
+                    target = node.module
+                if target in known and target != mod:
+                    graph[mod].add(target)
+                if target:
+                    for alias in node.names:
+                        sub = f"{target}.{alias.name}"
+                        if sub in known and sub != mod:
+                            graph[mod].add(sub)
+    return graph
+
+
+def test_process_backends_studio_and_viz_builders_avoid_cycles():
+    process_graph = _module_import_graph(TUBA_ROOT / "process")
+    assert "tuba.process.modelica" not in process_graph["tuba.process.pandapipes"]
+    assert not ({"tuba.process.modelica", "tuba.process.pandapipes"} & process_graph["tuba.process.hydraulics"])
+
+    studio_graph = _module_import_graph(TUBA_ROOT / "studio")
+    assert "tuba.studio" not in studio_graph["tuba.studio.server"]
+
+    builders_graph = _module_import_graph(TUBA_ROOT / "visualization" / "builders")
+    builders_cycle = _find_directed_cycle(builders_graph)
+    assert builders_cycle is None, f"Cycle detected in tuba/visualization/builders/: {builders_cycle}"
 
 
 def test_atomic_io_primitives(tmp_path):

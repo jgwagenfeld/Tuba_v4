@@ -130,7 +130,7 @@ def test_native_partial_face_patches_keep_midside_nodes_and_source_frame_after_r
     import math
     import gmsh
     import meshio
-    from tuba.meshing._gmsh import gmsh_model
+    from tuba._gmsh import gmsh_model
     source = tmp_path/"cube.step"
     with gmsh_model(gmsh,"partial_face_cube",options={"Geometry.OCCTargetUnit":"MM"}):
         gmsh.model.occ.addBox(0,0,0,100,100,100)
@@ -360,7 +360,7 @@ def test_native_shell_and_mixed_lines_use_distinct_families_and_real_patch_nodes
 def test_native_multiple_step_solids_reselect_physical_faces_and_keep_placements(tmp_path):
     import gmsh
     import meshio
-    from tuba.meshing._gmsh import gmsh_model
+    from tuba._gmsh import gmsh_model
     source=tmp_path/"cube.step"
     with gmsh_model(gmsh,"cube_fixture",options={"General.Terminal":0,"Geometry.OCCTargetUnit":"MM"}):
         gmsh.model.occ.addBox(0,0,0,100,100,100)

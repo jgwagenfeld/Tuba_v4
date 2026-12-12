@@ -1,18 +1,26 @@
 """Imported-component scene builders."""
 
 from __future__ import annotations
+
+from collections.abc import Iterable
 from dataclasses import replace
 from typing import Any
-from typing import Iterable
+
 import numpy as np
+
 from tuba.model import TubaModel
 from tuba.refs import EntityRef
-from tuba.visualization.scene import GeometryAsset
-from tuba.visualization.scene import SceneDiagnostic
-from tuba.visualization.scene import SceneObject
 from tuba.visualization.builders._contract import SceneContribution
-from tuba.visualization.builders._helpers import _asset_id, _bounds_for_points, _node_coords, _normalised_vector, _numeric_triplet, _object_id, _script_line_fields
-
+from tuba.visualization.builders._helpers import (
+    _asset_id,
+    _bounds_for_points,
+    _node_coords,
+    _normalised_vector,
+    _numeric_triplet,
+    _object_id,
+    _script_line_fields,
+)
+from tuba.visualization.scene import GeometryAsset, SceneDiagnostic, SceneObject
 
 _BOX_FACES = [
     [0, 1, 2],
@@ -296,7 +304,6 @@ def _rigid_patch_points(model: TubaModel, coupling: Any) -> list[list[float]]:
     if component is None:
         return []
     if data.get("node_filter"):
-        from tuba.visualization.builders._mappings import _component_faces
         _, points = _component_faces(model, component, data.get("face_selectors", []), node_filter=data["node_filter"])
         return points[::max(1, (len(points)+11)//12)]
     asset = model.cad_assets[component.asset.id]
@@ -365,3 +372,77 @@ def _asset_placement_transform(placement: dict[str, Any]) -> tuple[np.ndarray, n
         dtype=float,
     )
     return origin, rotation
+
+
+def _clip_face_triangle(points, node_filter):
+    """Clip display triangles in source coordinates to the authored half-space."""
+    from tuba.mixed import patch_node_filter_contains
+    axis = ("x", "y", "z").index(node_filter["axis"])
+    threshold = node_filter["threshold"]
+    clipped = []
+    for start, end in zip(points, points[1:] + points[:1]):
+        start_in = patch_node_filter_contains(start, node_filter)
+        end_in = patch_node_filter_contains(end, node_filter)
+        if start_in:
+            clipped.append(start)
+        if start_in != end_in:
+            fraction = (threshold - start[axis]) / (end[axis] - start[axis])
+            clipped.append([a + fraction * (b - a) for a, b in zip(start, end)])
+    return clipped
+
+
+def _component_faces(model, component, selectors, *, node_filter=None):
+    from tuba.geometry.step_analysis_importer import (
+        StepAnalysisImporter,
+        StepImportError,
+    )
+    asset = model.cad_assets[component.asset.id]
+    try:
+        source_vertices, source_faces = asset.metadata.get("mesh_vertices_local"), asset.metadata.get("mesh_faces")
+        if not selectors or not _valid_mesh_payload(source_vertices, source_faces):
+            return [], []
+        descriptors = [
+            {**p["selector"], "face_indices": p["face_indices"]}
+            for p in asset.metadata.get("display_face_partitions", [])
+        ]
+        if not descriptors:
+            return [], []
+        indices = sorted(
+            {
+                index
+                for selector in selectors
+                for index in StepAnalysisImporter._select_face(descriptors, selector)["face_indices"]
+            }
+        )
+        if not indices or any(
+            isinstance(i, bool) or not isinstance(i, int) or i < 0 or i >= len(source_faces) for i in indices
+        ):
+            return [], []
+        faces = [source_faces[index] for index in indices]
+        if node_filter:
+            vertices, clipped_faces = [], []
+            for face in faces:
+                polygon = _clip_face_triangle([source_vertices[i] for i in face], node_filter)
+                offset = len(vertices)
+                vertices.extend(polygon)
+                for i in range(1, len(polygon) - 1):
+                    if (
+                        np.linalg.norm(
+                            np.cross(
+                                np.subtract(polygon[i], polygon[0]),
+                                np.subtract(polygon[i + 1], polygon[0]),
+                            )
+                        )
+                        > 1e-12
+                    ):
+                        clipped_faces.append([offset, offset + i, offset + i + 1])
+            if not clipped_faces:
+                return [], []
+            vertices = _transform_asset_points(vertices, asset)
+            return [("mesh", {"vertices": vertices, "faces": clipped_faces}, vertices)], vertices
+        used = list(dict.fromkeys(index for face in faces for index in face))
+        vertices = _transform_asset_points([asset.metadata["mesh_vertices_local"][i] for i in used], asset)
+        remap = {index: i for i, index in enumerate(used)}
+        return [("mesh", {"vertices": vertices, "faces": [[remap[i] for i in face] for face in faces]}, vertices)], vertices
+    except (StepImportError, KeyError, TypeError, IndexError, ValueError):
+        return [], []

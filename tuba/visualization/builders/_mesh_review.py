@@ -2,15 +2,25 @@
 from __future__ import annotations
 
 import math
+
 import numpy as np
 
 from tuba.visualization.builders._contract import SceneContribution
-from tuba.visualization.scene import GeometryAsset, SceneObject, SceneLayer, SceneDiagnostic
+from tuba.visualization.scene import (
+    GeometryAsset,
+    SceneDiagnostic,
+    SceneLayer,
+    SceneObject,
+)
 
 
 def build_mesh_review_scene(model, meshes, volume_export=None):
-    from tuba.meshing.policy import resolve_mesh_policy, has_mesh_policy, has_legacy_refinements
     from tuba.geometry.volume import build_volume_geometry
+    from tuba.meshing.policy import (
+        has_legacy_refinements,
+        has_mesh_policy,
+        resolve_mesh_policy,
+    )
 
     reviews = [(mesh.id, mesh.mesh_review) for mesh in meshes if mesh.mesh_review is not None]
     preview_layer = None
@@ -43,7 +53,10 @@ def build_mesh_review_scene(model, meshes, volume_export=None):
             point, size = sample["position_m"], sample["size_m"]
             radius = max(size * .12, 1e-5)
             fraction = (size - low) / (high - low) if high > low else .5
-            color = "#%02x%02x%02x" % (round(230*(1-fraction)+37*fraction), round(90*(1-fraction)+99*fraction), round(40*(1-fraction)+235*fraction))
+            r = round(230 * (1 - fraction) + 37 * fraction)
+            g = round(90 * (1 - fraction) + 99 * fraction)
+            b = round(40 * (1 - fraction) + 235 * fraction)
+            color = f"#{r:02x}{g:02x}{b:02x}"
             bounds = [*(x-radius for x in point), *(x+radius for x in point)]
             add(f"mesh_size:{mesh_id}:{index}", "mesh_size_sample", f"Requested size {size:g} m", "point", bounds,
                 {"point": point, "radius_m": radius, "color": color}, "sizing", source_ref=sample.get("source_ref"), size_m=size)
@@ -52,7 +65,7 @@ def build_mesh_review_scene(model, meshes, volume_export=None):
             if cad:
                 # Reuse the imported source face partition, including placement
                 # and source units. Display triangles are not exact OCC distances.
-                from tuba.visualization.builders._mappings import _component_faces
+                from tuba.visualization.builders._imported import _component_faces
                 component = model.imported_components.get(cad["component"].split(":", 1)[1])
                 parts, _ = _component_faces(model, component, [cad["selector"]]) if component else ([], [])
                 for index, (format, config, points) in enumerate(parts):

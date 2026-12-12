@@ -7,19 +7,19 @@ hydraulic associations, not additional process ports or junctions.
 
 from __future__ import annotations
 
-from dataclasses import asdict, dataclass, fields
 import hashlib
 import json
 import math
 import re
-from typing import TYPE_CHECKING, ClassVar
+from dataclasses import asdict, dataclass, fields
 from numbers import Real
+from typing import TYPE_CHECKING, ClassVar
 
 import numpy as np
 
 from tuba.model import PipeSection, TubaModel, sample_bend_geometry
-from tuba.validation import _validate_bend_geometry_record
 from tuba.physical import element_length
+from tuba.validation import _validate_bend_geometry_record
 
 if TYPE_CHECKING:
     from .pid import PidDefinition
@@ -245,7 +245,7 @@ class ProcessNetwork:
             raise ValueError("Unsupported process component type")
         if any(type(connection) is not Connection for connection in self.connections):
             raise ValueError("Connections must be Connection records")
-        self.ordered_components
+        _ = self.ordered_components
         routes = [component.route_id for component in self.components if isinstance(component, PipeComponent)]
         if not routes or len(routes) != len(set(routes)):
             raise ValueError("At least one pipe and distinct whole-route bindings are required")

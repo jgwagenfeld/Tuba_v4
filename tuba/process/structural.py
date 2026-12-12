@@ -14,7 +14,7 @@ from typing import Any
 from tuba.model import Operation, TubaModel
 from tuba.validation import operation_fields_problem
 
-from .modelica import HydraulicResults
+from .hydraulics import HydraulicResults
 from .network import BoundProcessNetwork
 
 WALL_TEMPERATURE_MODEL = "bulk-fluid-equals-wall-steady"

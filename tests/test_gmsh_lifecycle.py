@@ -3,7 +3,7 @@ from threading import Event
 
 import pytest
 
-from tuba.meshing._gmsh import gmsh_model
+from tuba._gmsh import gmsh_model
 
 
 class _FakeOption:

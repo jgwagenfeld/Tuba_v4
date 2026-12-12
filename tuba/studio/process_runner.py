@@ -9,10 +9,16 @@ from pathlib import Path
 from typing import Any
 from uuid import uuid4
 
+import tuba._io
+from tuba.studio.process import (
+    mapped_namespace,
+    process_bound,
+    process_projection,
+    validate_process_study,
+)
+
 
 def process_inputs(host: Any):
-    from tuba.studio.process import process_bound
-
     bound = process_bound(host.namespace or {})
     if bound is None:
         return None
@@ -34,7 +40,6 @@ def process_inputs(host: Any):
 
 def process_info(host: Any) -> dict[str, Any]:
     from tuba.project.claim import solve_claimed
-    from tuba.studio.process import process_bound
 
     bound = (host.namespace or {}).get("process")
     info = {
@@ -59,8 +64,6 @@ def process_info(host: Any) -> dict[str, Any]:
         else:
             info.update(status=attempt["status"], error=attempt.get("error"))
     if info["status"] == "passed":
-        from tuba.studio.process import validate_process_study
-
         try:
             validate_process_study(bound, host.study)
         except (TypeError, ValueError) as exc:
@@ -70,8 +73,6 @@ def process_info(host: Any) -> dict[str, Any]:
 
 
 def analysis_namespace_locked(host: Any, *, verify: bool = True):
-    from tuba.studio.process import mapped_namespace, process_bound
-
     bound = process_bound(host.namespace or {})
     if bound is None:
         return host.namespace
@@ -97,9 +98,7 @@ def mesh_model(host: Any):
 
 
 def _strict_atomic_json(path: Path, value: dict[str, Any]) -> None:
-    from tuba._io import atomic_json
-
-    atomic_json(
+    tuba._io.atomic_json(
         path,
         value,
         replace=False,
@@ -115,7 +114,6 @@ def _strict_atomic_json(path: Path, value: dict[str, Any]) -> None:
 def start_process(host: Any):
     """Use the existing project job slot and retain each real hydraulic attempt."""
     from tuba.project.claim import SolveBusy, claim_solve, solve_claimed
-    from tuba.studio.process import process_bound
 
     with host._script_lock:
         if host.watch_fingerprint() != host._last_fingerprint:
@@ -188,7 +186,6 @@ def start_process(host: Any):
 
 def run_process(host: Any, attempt: dict[str, Any], claim: Any) -> None:
     from tuba.process.pandapipes import PandapipesBackend
-    from tuba.studio.process import process_projection
 
     event_type = "process_finished"
     try:

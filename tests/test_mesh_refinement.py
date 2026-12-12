@@ -121,7 +121,7 @@ def test_refines_real_hexa20_straight_bend_and_tee(tmp_path,builder,target):
 
 def test_step_face_scope_remote_density_and_exact_trimmed_distance(tmp_path):
     from examples.code_aster_step_component_review import SOURCE
-    from tuba.meshing._gmsh import gmsh_model
+    from tuba._gmsh import gmsh_model
     model=Model("Two components")
     model.add_material("steel",E=2.1e11,nu=.3)
     for name,offset in (("spool",0),("remote",.211)):
@@ -284,7 +284,7 @@ def test_refined_shell_preserves_caller_gmsh_session_and_callback(tmp_path,monke
     {"kind":"box","min_m":[.04,-.01,-.01],"max_m":[.06,.01,.01]},
 ])
 def test_native_spatial_fields_refine_real_curve_without_callback(target,monkeypatch):
-    from tuba.meshing._gmsh import gmsh_model
+    from tuba._gmsh import gmsh_model
     model=straight_model(.1)
     model.set_mesh_size(.02)
     model.add_mesh_refinement("local",target=target,size_m=.002,transition_distance_m=.01)
@@ -322,7 +322,7 @@ def test_generic_curved_step_face_selector_is_supported_and_stale_selection_fail
     # position and area. Obtain a cylinder from its persistent face partitions.
     from examples.code_aster_step_component_review import SOURCE
     from tuba.geometry.step_analysis_importer import StepAnalysisImporter
-    from tuba.meshing._gmsh import gmsh_model
+    from tuba._gmsh import gmsh_model
     with gmsh_model(gmsh,"selector",options={"Geometry.OCCTargetUnit":"MM"}):
         imported=gmsh.model.occ.importShapes(str(SOURCE))
         gmsh.model.occ.synchronize()

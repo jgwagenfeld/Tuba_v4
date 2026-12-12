@@ -6,7 +6,7 @@ import gmsh
 import pytest
 
 from tuba.geometry.step_analysis_importer import StepAnalysisImporter
-from tuba.meshing._gmsh import gmsh_model
+from tuba._gmsh import gmsh_model
 
 
 @pytest.fixture

@@ -14,9 +14,17 @@ import platform
 import sys
 from pathlib import Path
 
-from .modelica import (
-    HydraulicResults, HydraulicSegmentResult, LIMITATIONS, MEDIUM, MODELICA_VERSION,
-    _ExecutionReceipt, _json_sha, _sha, _validate_subset,
+from .hydraulics import (
+    LIMITATIONS,
+    MEDIUM,
+    MODELICA_VERSION,
+    HydraulicResults,
+    HydraulicSegmentResult,
+    _ExecutionReceipt,
+    _json_sha,
+    _sha,
+    _validate_subset,
+    register_hydraulic_verifier,
 )
 from .network import BoundProcessNetwork
 
@@ -80,7 +88,7 @@ def _create_network(bound: BoundProcessNetwork, pp):
     if not isinstance(bound, BoundProcessNetwork):
         raise TypeError("pandapipes requires a bound Tuba process network")
     _validate_subset(bound)
-    bound.ordered_components  # Validate the supported serial topology.
+    _ = bound.ordered_components  # Validate the supported serial topology.
     for segment in bound.segments:
         reynolds = 4 * bound.scenario.mass_flow_kg_s / (math.pi * segment.bore_m * FLUID_PROPERTIES["viscosity"])
         if segment.element_id is not None and reynolds < 4000:
@@ -220,6 +228,9 @@ def _verify_raw(result: HydraulicResults, bound: BoundProcessNetwork) -> tuple:
     if f"TUBA_PANDAPIPES_VERSION={PANDAPIPES_VERSION}\n" not in log or "TUBA_CONVERGED=true\n" not in log:
         raise ValueError("pandapipes did not record a successful pipeflow evaluation")
     return _read_results(solved, bound)
+
+
+register_hydraulic_verifier("pandapipes", _verify_raw)
 
 
 class PandapipesBackend:

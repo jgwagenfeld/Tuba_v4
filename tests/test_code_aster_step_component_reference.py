@@ -10,7 +10,7 @@ import numpy as np
 import pytest
 
 from tuba import Model
-from tuba.meshing._gmsh import gmsh_model
+from tuba._gmsh import gmsh_model
 from tuba.solver.aster import CodeAsterSolver
 from tuba.visualization import SceneRequest, build_visualization_scene
 

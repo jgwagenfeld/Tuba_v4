@@ -7,23 +7,23 @@ unsolved mesh without the local refinement measures actual density increase.
 from __future__ import annotations
 
 import argparse
-from copy import deepcopy
 import hashlib
 import json
 import math
-from pathlib import Path
 import runpy
 import shutil
 import subprocess
+from copy import deepcopy
+from pathlib import Path
 
 import gmsh
 import numpy as np
 
 from tuba import Model
+from tuba._gmsh import gmsh_model
 from tuba.analysis.code_aster_artifacts import import_code_aster_artifacts
 from tuba.analysis.mesh_convergence import reopen_mesh_convergence, run_mesh_convergence
 from tuba.geometry.step_analysis_importer import StepAnalysisImporter
-from tuba.meshing._gmsh import gmsh_model
 from tuba.meshing.policy import gmsh_policy, resolve_mesh_policy
 from tuba.project import load_project
 from tuba.project.study import study_settings

@@ -8,7 +8,7 @@ import pytest
 
 from tuba import Model
 from tuba.geometry.step_analysis_importer import StepAnalysisImporter, StepImportError
-from tuba.meshing._gmsh import gmsh_model
+from tuba._gmsh import gmsh_model
 
 
 def _write_nozzle_step(path: Path) -> Path:
