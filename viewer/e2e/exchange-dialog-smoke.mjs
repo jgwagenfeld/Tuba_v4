@@ -6,14 +6,18 @@ import { chromium, expect } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 
 const html = await readFile(new URL("../index.html", import.meta.url), "utf8");
-const css = await readFile(new URL("../src/styles.css", import.meta.url), "utf8");
+const css = (await Promise.all([
+  readFile(new URL("../src/styles.css", import.meta.url), "utf8"),
+  readFile(new URL("../src/styles/app-shell.css", import.meta.url), "utf8"),
+  readFile(new URL("../src/styles/dialogs.css", import.meta.url), "utf8")
+])).join("\n");
 const source = await readFile(new URL("../src/exchange.js", import.meta.url), "utf8");
 const browser = await chromium.launch({ headless: true });
 try {
   const context = await browser.newContext({ viewport: { width: 1210, height: 585 } });
   const page = await context.newPage();
   async function open(project = null, downloads = { project: "downloads/pipe.zip", ifc: "downloads/pipe.ifc" }) {
-    await page.setContent(`<html lang="en"><head><title>Exchange check</title></head><body>${html.match(/<dialog\b[\s\S]*?<\/dialog>/)[0]}</body></html>`);
+    await page.setContent(`<html lang="en"><head><title>Exchange check</title></head><body>${html.match(/<dialog id="exchange-dialog"[\s\S]*?<\/dialog>/)[0]}</body></html>`);
     await page.addStyleTag({ content: css });
     await page.addScriptTag({ content: source.replace(/^export /gm, "") });
     await page.evaluate(({ project, downloads }) => {

@@ -524,7 +524,7 @@ model.add_element(id="frame", type="beam", n1=a, n2=b, section="Frame", material
 
 def test_worker_runs_where_the_host_ran_model_py(tmp_path, monkeypatch):
     # A cwd-relative CAD path resolved by the host must resolve the same way in the worker.
-    import tuba.studio.mesh_jobs as mesh
+    import tuba.project.mesh_artifacts as mesh_artifacts
 
     monkeypatch.chdir(tmp_path)
     root = tmp_path / "project"
@@ -532,7 +532,7 @@ def test_worker_runs_where_the_host_ran_model_py(tmp_path, monkeypatch):
     (root / "model.py").write_text(SCRIPT)
     server = ProjectStudioServer(root, tmp_path / "out", port=0)
     seen = {}
-    monkeypatch.setattr(mesh.subprocess, "Popen", lambda *args, **kwargs: seen.update(kwargs))
+    monkeypatch.setattr(mesh_artifacts.subprocess, "Popen", lambda *args, **kwargs: seen.update(kwargs))
     (tmp_path / "job").mkdir()
     server.mesh_jobs._launch(tmp_path / "job")
     assert Path(seen["cwd"]) == tmp_path

@@ -13,6 +13,7 @@ import threading
 import time
 from uuid import uuid4
 
+from tuba.analysis.mesh import read_native_line_mail
 from tuba.project.mesh_artifacts import (
     atomic_json,
     digest,
@@ -20,6 +21,8 @@ from tuba.project.mesh_artifacts import (
     mesh_inputs,
     validate_artifact,
 )
+
+__all__ = ["MeshJobManager", "read_native_line_mail"]
 
 class MeshJobManager:
     def __init__(self, studio):

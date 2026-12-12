@@ -106,6 +106,8 @@ def _referenced_viewer_assets(package_root: Path) -> set[str]:
         # A lazily loaded chunk, resolved against the importing module too.
         found.update(re.findall(r"import\(\s*[\"'`]\./([^\"'`]+\.js)[\"'`]\s*\)", js))
         found.update(re.findall(r"from\s*[\"'`]\./([^\"'`]+\.js)[\"'`]", js))
+        # Lazy CSS chunks emitted by Vite's __vite__mapDeps helper (e.g. "./app-*.css", "./dialogs-*.css").
+        found.update(re.findall(r"[\"'`]\./([^\"'`]+\.css)[\"'`]", js))
         for name in found:
             if name not in referenced:
                 referenced.add(name)

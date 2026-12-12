@@ -717,7 +717,7 @@ class ProjectStudioServer(PreviewServer):
             try:
                 for identity in self._review_identities:
                     root = self.out_dir / "review" / ARTIFACTS / operation_folder_name(identity.load_case)
-                    study, mesh, _, attestation = load_and_attest_artifact_chain(self._analysis_namespace(verify=False)["model"], root)
+                    study, mesh, _, attestation = load_and_attest_artifact_chain(self._mesh_model(), root)
                     if execution_trust(attestation) != "verified":
                         raise ValueError(f"Operation {identity.load_case!r} has no verified mesh attestation.")
                     if mesh is not None:
