@@ -70,7 +70,7 @@ class RouteCostBreakdown:
 
 @dataclass(frozen=True)
 class RouteCostModel:
-    weights: RoutingCostWeights = RoutingCostWeights()
+    weights: RoutingCostWeights = field(default_factory=RoutingCostWeights)
     support_unit_cost: float = 0.0
     insulation_mass_weight: float = 0.0
 
@@ -81,7 +81,7 @@ class RouteCostModel:
         *,
         support_unit_cost: float = 0.0,
         insulation_mass_weight: float = 0.0,
-    ) -> "RouteCostModel":
+    ) -> RouteCostModel:
         return cls(
             weights=weights,
             support_unit_cost=support_unit_cost,

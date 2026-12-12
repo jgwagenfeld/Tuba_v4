@@ -2,21 +2,29 @@
 
 from __future__ import annotations
 
-import json
 import hashlib
+import json
 import math
 from dataclasses import replace
 from pathlib import Path
 from typing import Any, NamedTuple
 
+from tuba._gmsh import gmsh_model
 from tuba.analysis import AnalysisMesh, AnalysisStudy, MeshElementSource, MeshNodeSource
 from tuba.analysis.provenance import build_solver_input_identity
-from tuba._gmsh import gmsh_model
 from tuba.model import TubaModel
 from tuba.refs import EntityRef
-from tuba.solver.aster_sidecar import build_solver_name_map, dump_solver_sidecar, dump_study_manifest
+from tuba.solver.aster_sidecar import (
+    build_solver_name_map,
+    dump_solver_sidecar,
+    dump_study_manifest,
+)
 from tuba.solver.code_aster_runtime import write_artifact_text
-from tuba.solver.compiler_contract import BEAM_STRESS_OPTION, mixed_contract, reject_fluid_contents
+from tuba.solver.compiler_contract import (
+    BEAM_STRESS_OPTION,
+    mixed_contract,
+    reject_fluid_contents,
+)
 
 
 class StepStudyInputs(NamedTuple):
@@ -38,8 +46,8 @@ class StepStudyInputs(NamedTuple):
 
 class MixedCodeAsterStudyExporter:
     SOLVER_NAME = "Code_Aster"
-    SUPPORTED_LINE_ELEMENT_TYPES = {"pipe_straight", "pipe_bend", "beam"}
-    STEP_SUFFIXES = {".step", ".stp"}
+    SUPPORTED_LINE_ELEMENT_TYPES = frozenset({"pipe_straight", "pipe_bend", "beam"})
+    STEP_SUFFIXES = frozenset({".step", ".stp"})
     RESULT_STATUS = "export_only"
     RUNTIME_BLOCKER = (
         "Mixed Code_Aster export is a diagnostic handoff, not a solve-ready "
@@ -143,7 +151,11 @@ class MixedCodeAsterStudyExporter:
 
     def step_study_inputs(self, model, load_case_name, *, max_element_size=None):
         """Validate and fingerprint native solid/shell/line mechanics without meshing."""
-        from tuba.meshing.step_component import step_line_modelisation, step_mesh_size, verify_step_asset_source
+        from tuba.meshing.step_component import (
+            step_line_modelisation,
+            step_mesh_size,
+            verify_step_asset_source,
+        )
         from tuba.model import PipeSection, RectangularSection
         from tuba.solver.aster_comm import _held_dofs
         from tuba.solver.aster_volume import mixed_load_inputs
@@ -176,7 +188,11 @@ class MixedCodeAsterStudyExporter:
                 mesh_sizes[region.id] = step_mesh_size(model, region, max_element_size)
             elif region.code_aster_modelisation != "DIS_TR" or region.owner.kind != "node":
                 raise ValueError("Reference carriers require node-owned DIS_TR regions.")
-        from tuba.meshing.policy import has_mesh_policy, has_legacy_refinements, resolve_mesh_policy
+        from tuba.meshing.policy import (
+            has_legacy_refinements,
+            has_mesh_policy,
+            resolve_mesh_policy,
+        )
         resolved_policy = resolve_mesh_policy(model,max_element_size=max_element_size) if has_mesh_policy(model) or has_legacy_refinements(model) else None
         if resolved_policy is not None:
             mesh_sizes = {region.id:resolved_policy.base_size(str(region.owner)) for region in (*solids,*shells)}
@@ -334,8 +350,8 @@ class MixedCodeAsterStudyExporter:
 
     def _export_step_study(self, model, load_case_name, output_dir, *, max_element_size):
         """Compile the resolved STEP inputs through the native 3D/line compiler."""
-        from tuba.meshing.step_component import build_step_component_mesh
         from tuba.meshing.policy import resolve_mesh_policy
+        from tuba.meshing.step_component import build_step_component_mesh
         from tuba.solver.aster_volume import _write_comm, _write_export
 
         (
@@ -446,7 +462,12 @@ class MixedCodeAsterStudyExporter:
             raise RuntimeError("gmsh is required to write MED studies from STEP assets.") from exc
 
         name_map = self._group_name_map(model)
-        from tuba._worker import MAX_CAD_ENTITIES, MAX_OUTPUT_BYTES, NativeImportError, read_source
+        from tuba._worker import (
+            MAX_CAD_ENTITIES,
+            MAX_OUTPUT_BYTES,
+            NativeImportError,
+            read_source,
+        )
         from tuba.meshing.step_component import _check_mesh_budget
         try:
             with gmsh_model(gmsh, "tuba_mixed"):

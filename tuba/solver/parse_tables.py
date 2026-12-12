@@ -12,12 +12,13 @@ from __future__ import annotations
 import json
 import logging
 import math
+from collections.abc import Mapping
 from pathlib import Path
-from typing import Dict, List, Mapping, Optional
 
 import numpy as np
 
 from tuba.analysis import AnalysisStudy
+from tuba.analysis.fea_results import ElementResult, FEAResults, NodeResult
 from tuba.analysis.tuyau import (
     CODE_ASTER_TUYAU_NCOU,
     CODE_ASTER_TUYAU_NSEC,
@@ -29,7 +30,6 @@ from tuba.analysis.tuyau import (
 )
 from tuba.model import BarSection, Element, IBeamSection, PipeSection, TubaModel
 from tuba.solver.aster_sidecar import load_and_attest_artifact_chain
-from tuba.solver.base import ElementResult, FEAResults, NodeResult
 from tuba.solver.modelisation import PipeModelization
 
 logger = logging.getLogger(__name__)
@@ -147,7 +147,7 @@ def read_work_dir_generatrices(model: TubaModel, work_dir: Path) -> dict[str, Ge
 def parse_result_artifacts(
     model: TubaModel,
     work_dir: str | Path,
-    load_case_name: Optional[str] = None,
+    load_case_name: str | None = None,
     *,
     study: AnalysisStudy | None = None,
 ) -> FEAResults:
@@ -341,7 +341,7 @@ def parse_result_table(path, instant: float | None = None):
         rows = [row for row in rows if abs(float(row['INST']) - instant) < 1e-12]
     return rows
 
-def parse_csv_table(path: Path) -> List[Dict[str, str]]:
+def parse_csv_table(path: Path) -> list[dict[str, str]]:
     """Parse a Code_Aster ``IMPR_TABLE`` CSV into a list of row dicts.
 
     The first non-comment line containing the header columns is
@@ -362,7 +362,7 @@ def parse_csv_table(path: Path) -> List[Dict[str, str]]:
         return []
 
     header = [h.strip() for h in lines[0].split(",")]
-    rows: List[Dict[str, str]] = []
+    rows: list[dict[str, str]] = []
     for line in lines[1:]:
         vals = [v.strip() for v in line.split(",")]
         if len(vals) != len(header):
@@ -559,7 +559,7 @@ def parse_effo_table(
         raw_nid = row.get("NOEUD", "").strip()
         eid = element_label_map.get(raw_eid, raw_eid)
         nid = node_label_map.get(raw_nid, raw_nid)
-            
+
         # The mesh subdivides members into sub-elements (pipe_bend_0_s0, _s1, …)
         # for FE accuracy. Fold them back to the single model bend element. Forces
         # attach only at the elbow's own end nodes (n1/n2) below — exactly the input

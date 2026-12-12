@@ -4,12 +4,12 @@ from __future__ import annotations
 import hashlib
 import json
 import os
-from pathlib import Path
 import subprocess
 import sys
-
+from pathlib import Path
 
 from tuba._io import atomic_json as _atomic_json
+from tuba.analysis.mesh import read_native_line_mail
 
 
 def atomic_json(path, record):
@@ -37,8 +37,8 @@ def launch_mesh_worker(project_root, directory):
 
 def mesh_inputs(model, volume_export=None):
     """Pure geometry/policy identity, shared by the host and child."""
-    from tuba.meshing.policy import resolve_mesh_policy
     from tuba.geometry.volume import build_volume_geometry
+    from tuba.meshing.policy import resolve_mesh_policy
 
     geometry = build_volume_geometry(model, volume_export["element_ids"]) if volume_export else None
     policy = resolve_mesh_policy(model, max_element_size=(volume_export or {}).get("max_element_size"),
@@ -48,12 +48,11 @@ def mesh_inputs(model, volume_export=None):
     return hashlib.sha256(json.dumps(payload, sort_keys=True, allow_nan=False).encode()).hexdigest()
 
 
-from tuba.analysis.mesh import read_native_line_mail
-
 def validate_artifact(directory, identity, *, cache=None):
     """Verify every receipt and artifact; optionally reuse identical hydrated data."""
     import meshio
     import numpy as np
+
     from tuba.analysis.mesh import AnalysisMesh
 
     directory = Path(directory)

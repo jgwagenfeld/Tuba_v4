@@ -2,16 +2,17 @@
 
 from __future__ import annotations
 
-from typing import Any, Iterable
+from collections.abc import Iterable
+from typing import Any
 
 import numpy as np
 
-from tuba.clash.types import ClashResult
-from tuba.model import TubaModel
 from tuba.analysis.mesh import AnalysisMesh
 from tuba.analysis.results import ResultState
 from tuba.analysis.states import GeometryState
+from tuba.clash.types import ClashResult
 from tuba.geometry.profiles import profile_for_section
+from tuba.model import TubaModel
 from tuba.physical import physical_properties_for_element
 from tuba.refs import EntityRef
 
@@ -45,7 +46,10 @@ class ClashEngine:
     DUPLICATE_NODE_TOL_M = 0.001
 
     def check_model(self, model: TubaModel, *, clearance_m: float = 0.0) -> list[ClashResult]:
-        from tuba.clash.reference import check_reference_polyline, stl_reference_surfaces
+        from tuba.clash.reference import (
+            check_reference_polyline,
+            stl_reference_surfaces,
+        )
 
         surfaces = stl_reference_surfaces(model)
         clashes: list[ClashResult] = []
@@ -591,7 +595,8 @@ def _classify_pair_overlap(
         parallel = abs(float(np.dot(direction_a / norm_a, direction_b / norm_b))) > 0.99
         if parallel:
             return "colinear_overlap"
-    at_end = lambda value: value <= 1e-9 or value >= 1.0 - 1e-9
+    def at_end(value: float) -> bool:
+        return value <= 1e-9 or value >= 1.0 - 1e-9
     if at_end(s) and at_end(t):
         return "end_touch"
     return "crossing"

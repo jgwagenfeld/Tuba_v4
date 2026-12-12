@@ -6,15 +6,15 @@ Dimensions describe authored centerlines, never fabrication cut lengths.
 from __future__ import annotations
 
 import argparse
-from collections import defaultdict
 import csv
 import hashlib
-from html import escape
 import json
 import math
-from pathlib import Path
 import textwrap
 import xml.etree.ElementTree as ET
+from collections import defaultdict
+from html import escape
+from pathlib import Path
 
 from tuba.model import PipeSection, TubaModel, sample_bend_geometry
 from tuba.physical import element_length
@@ -252,8 +252,10 @@ def _svg(data, sheet):
             ux,uy = (b[0]-a[0])/length,(b[1]-a[1])/length
             nx,ny = -uy,ux
             angle = math.degrees(math.atan2(uy,ux))
-            if angle > 90: angle -= 180
-            if angle < -90: angle += 180
+            if angle > 90:
+                angle -= 180
+            if angle < -90:
+                angle += 180
             w,h = len(value)*8+12,24
             bw = abs(ux)*w+abs(uy)*h
             bh = abs(uy)*w+abs(ux)*h
@@ -301,7 +303,8 @@ def _svg(data, sheet):
     for i,e in enumerate(rows,1):
         y=140+(i-1)*69
         flag='*' if e['attributes'].get('geometry_note') else ''
-        point=lambda nid: f"P{sheet['nodes'].index(nid)+1} ({nid})"
+        def point(nid):
+            return f"P{sheet['nodes'].index(nid)+1} ({nid})"
         text(1160,y,f"E{i}{flag}  {e['id']}",font_size=15,font_weight='bold')
         text(1635,y,f"{_fmt(data,e['length_m'])} {e['dimension']}",text_anchor='end',class_='small')
         text(1160,y+19,f"{point(e['n1'])} - {point(e['n2'])} | OD {_fmt(data,e['od_m'])} x {_fmt(data,e['wall_m'])}",class_='small')
@@ -342,6 +345,7 @@ def _svg(data, sheet):
 
 def _csv(rows, fields=None):
     from io import StringIO
+
     from tuba.reporting.csv_cells import spreadsheet_cell
     out = StringIO(newline="")
     writer = csv.DictWriter(out, fieldnames=list(rows[0]) if rows else fields, lineterminator="\n")
@@ -417,7 +421,8 @@ def main(argv=None):
         project = load_project(args.project)
         model = project.run_model()["model"]
         opts = vars(args).copy()
-        opts.pop("project"); output = opts.pop("output")
+        opts.pop("project")
+        output = opts.pop("output")
         manifest = write_isometry(model, output, **opts)
     except (ValueError, FileNotFoundError, TypeError) as exc:
         parser.error(str(exc))

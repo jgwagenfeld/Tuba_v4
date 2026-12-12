@@ -4,14 +4,14 @@ from __future__ import annotations
 
 import csv
 import math
+from collections.abc import Iterator
 from pathlib import Path
-from typing import Iterator
 
 import numpy as np
 
 from tuba.analysis import AnalysisMesh, AnalysisStudy
+from tuba.analysis.fea_results import ElementResult, FEAResults, NodeResult
 from tuba.model import TubaModel
-from tuba.solver.base import ElementResult, FEAResults, NodeResult
 
 
 def parse_volume_result_artifacts(

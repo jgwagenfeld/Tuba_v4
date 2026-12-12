@@ -3,23 +3,24 @@
 from __future__ import annotations
 
 import math
+from collections.abc import Iterable
 from dataclasses import dataclass, replace
 from functools import lru_cache
 from pathlib import Path
-from typing import Any, Iterable
+from typing import Any
 from uuid import uuid4
 
 import gmsh
 import numpy as np
 
-from tuba.analysis.mesh import AnalysisMesh, MeshElementSource, MeshNodeSource
-from tuba.geometry.volume import VolumeGeometry, build_volume_geometry
 from tuba._gmsh import gmsh_model
-from tuba.meshing.policy import resolve_mesh_policy, has_mesh_policy, gmsh_policy
+from tuba.analysis.mesh import AnalysisMesh, MeshElementSource, MeshNodeSource
+from tuba.canonical import build_solver_name_map
+from tuba.geometry.volume import VolumeGeometry, build_volume_geometry
+from tuba.meshing.policy import gmsh_policy, has_mesh_policy, resolve_mesh_policy
 from tuba.meshing.quality import mesh_review
 from tuba.model import TubaModel
 from tuba.refs import EntityRef
-from tuba.canonical import build_solver_name_map
 
 
 @dataclass(frozen=True)
@@ -447,7 +448,6 @@ def _readback(
                 volume_mesh_tags.append(int(element_tag))
     if not volume_mesh_tags:
         raise RuntimeError("Gmsh generated no quadratic hexahedral volume cells.")
-    qualities = np.asarray(gmsh.model.mesh.getElementQualities(volume_mesh_tags, "minSJ"), dtype=float)
     # Publication quality is checked after full readback so cell IDs and source
     # bounds survive in the retained failure diagnostic.
     _require_connected_volume(elements)

@@ -1,10 +1,10 @@
 """Mesh STEP solids, authored shell panels and native members in one MED study."""
 from __future__ import annotations
 
-from dataclasses import dataclass, replace
 import hashlib
 import json
 import math
+from dataclasses import dataclass, replace
 from pathlib import Path
 from uuid import uuid4
 
@@ -26,7 +26,12 @@ from tuba._worker import (
 from tuba.analysis import AnalysisMesh, MeshElementSource, MeshNodeSource
 from tuba.canonical import build_solver_name_map
 from tuba.geometry.step_analysis_importer import StepAnalysisImporter
-from tuba.meshing.policy import has_mesh_policy, has_legacy_refinements, resolve_mesh_policy, gmsh_policy
+from tuba.meshing.policy import (
+    gmsh_policy,
+    has_legacy_refinements,
+    has_mesh_policy,
+    resolve_mesh_policy,
+)
 from tuba.meshing.quality import MeshQualityError, mesh_review
 from tuba.refs import EntityRef
 
@@ -353,7 +358,10 @@ def _build_step_component_mesh_native(model, output_path, *, region=None, max_el
                     dimension,entities = patch_entities[patch.id]
                     selected = {int(t) for entity in entities for t in gmsh.model.mesh.getNodes(dimension,entity,includeBoundary=True)[0]}
                     if node_filter := patch.metadata.get("node_filter"):
-                        from tuba.mixed import patch_node_filter_contains, transform_axis
+                        from tuba.mixed import (
+                            patch_node_filter_contains,
+                            transform_axis,
+                        )
                         component = model.imported_components[patch.target.id]
                         asset = model.cad_assets[component.asset.id]
                         w,x,y,z = asset.placement["rotation"]
@@ -498,7 +506,7 @@ def _readback(model,output,regions,raw_entities,descriptions,line_entities,node_
             _require_tetra_boundary([elements[f"VM{t}"] for t in volume_tags],faces)
     for raw,tags in node_groups.items():
         groups[raw]=tuple(f"VN{tag}" for tag in tags)
-    for node_id,entity in node_entities.items():
+    for node_id in node_entities:
         mesh_id=groups[f"G_NODE_{node_id}"][0]
         node_sources[mesh_id]=MeshNodeSource(mesh_id,EntityRef("node",node_id),"native_node")
     nodes={n:p for n,p in nodes.items() if n in node_sources}

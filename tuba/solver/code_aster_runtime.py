@@ -6,41 +6,62 @@ import json
 import os
 import shlex
 import subprocess
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 from tempfile import TemporaryDirectory
-from typing import Any, Mapping, Sequence
+from typing import Any
 from uuid import uuid4
 
+from tuba._io import write_artifact_text
+from tuba.analysis.attestation import (
+    _ARTIFACT_INTEGRITY_FIELDS as _ARTIFACT_INTEGRITY_FIELDS,
+)
+from tuba.analysis.attestation import (
+    _EXECUTION_ATTESTATION_FIELDS as _EXECUTION_ATTESTATION_FIELDS,
+)
+from tuba.analysis.attestation import (
+    _EXECUTION_ATTESTATION_SCHEMA,
+    _SOLVER_VERSION_PATTERN,
+    BUCKLING_ATTESTED_CODE_ASTER_FILES,
+    _file_integrity,
+    attested_code_aster_files,
+    load_code_aster_execution_attestation,
+)
+from tuba.analysis.attestation import (
+    _SOLVER_INPUT_IDENTITY_FIELDS as _SOLVER_INPUT_IDENTITY_FIELDS,
+)
 from tuba.analysis.attestation import (
     ATTESTED_CODE_ASTER_FILES as ATTESTED_CODE_ASTER_FILES,
-    BUCKLING_ATTESTED_CODE_ASTER_FILES,
+)
+from tuba.analysis.attestation import (
     VOLUME_ATTESTED_CODE_ASTER_FILES as VOLUME_ATTESTED_CODE_ASTER_FILES,
-    _ARTIFACT_INTEGRITY_FIELDS as _ARTIFACT_INTEGRITY_FIELDS,
-    _EXECUTION_ATTESTATION_FIELDS as _EXECUTION_ATTESTATION_FIELDS,
-    _EXECUTION_ATTESTATION_SCHEMA,
-    _SOLVER_INPUT_IDENTITY_FIELDS as _SOLVER_INPUT_IDENTITY_FIELDS,
-    _SOLVER_VERSION_PATTERN,
-    _attestation_identity as _attestation_identity,
-    _file_integrity,
-    _require_exact_fields as _require_exact_fields,
-    _validate_solved_at as _validate_solved_at,
-    attested_code_aster_files,
-    execution_trust as execution_trust,
+)
+from tuba.analysis.attestation import _attestation_identity as _attestation_identity
+from tuba.analysis.attestation import _require_exact_fields as _require_exact_fields
+from tuba.analysis.attestation import _validate_solved_at as _validate_solved_at
+from tuba.analysis.attestation import execution_trust as execution_trust
+from tuba.analysis.attestation import (
     expected_code_aster_artifact_files as expected_code_aster_artifact_files,
-    load_code_aster_execution_attestation,
+)
+from tuba.analysis.attestation import (
     validate_code_aster_execution_attestation as validate_code_aster_execution_attestation,
+)
+from tuba.analysis.attestation import (
     validate_code_aster_execution_attestation_payload as validate_code_aster_execution_attestation_payload,
 )
+from tuba.analysis.provenance import CODE_ASTER_COMPILER_ID as CODE_ASTER_COMPILER_ID
 from tuba.analysis.provenance import (
-    CODE_ASTER_COMPILER_ID as CODE_ASTER_COMPILER_ID,
     MIXED_CODE_ASTER_COMPILER_ID as MIXED_CODE_ASTER_COMPILER_ID,
+)
+from tuba.analysis.provenance import (
     VOLUME_CODE_ASTER_COMPILER_ID as VOLUME_CODE_ASTER_COMPILER_ID,
-    SolverInputIdentity,
+)
+from tuba.analysis.provenance import SolverInputIdentity
+from tuba.analysis.provenance import (
     require_matching_solver_input_identities as require_matching_solver_input_identities,
 )
-
 
 DEFAULT_DOCKER_IMAGE = "simvia/code_aster:stable"
 DEFAULT_TIMEOUT_SECONDS = 7200
@@ -272,7 +293,7 @@ def write_code_aster_execution_attestation(
         "solver_name": "Code_Aster",
         "solver_version": version_match.group(1),
         "execution_method": os.environ.get("TUBA_ATTESTATION_EXECUTION_METHOD", execution.runtime.kind),
-        "solved_at": datetime.now(timezone.utc).isoformat().replace("+00:00", "Z"),
+        "solved_at": datetime.now(UTC).isoformat().replace("+00:00", "Z"),
         "solver_input_identity": solver_input_identity.to_dict(),
         "artifacts": artifacts,
     }
@@ -290,9 +311,6 @@ def export_text(lines: list[str]) -> str:
     if duplicated := sorted({unit for unit in units if units.count(unit) > 1}):
         raise ValueError(f"Code_Aster export names more than one file on unit(s) {duplicated}.")
     return "\n".join(lines)
-
-
-from tuba._io import write_artifact_text
 
 
 def exported_study_matches(work_dir: str | Path, identity: SolverInputIdentity) -> bool:

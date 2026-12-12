@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 import math
+
 import numpy as np
 
 from tuba.analysis.contact_findings import (
@@ -10,9 +11,9 @@ from tuba.analysis.contact_findings import (
     GAP_TOLERANCE_M,
     RELATIVE_FORCE_TOLERANCE,
 )
+from tuba.analysis.fea_results import ContactResult
 from tuba.solver import parse_tables
 from tuba.solver.aster_contact import shoes
-from tuba.solver.base import ContactResult
 
 
 def read_contact_history(model, root, study):

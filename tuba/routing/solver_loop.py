@@ -4,18 +4,18 @@ from __future__ import annotations
 
 import copy
 import math
+from collections.abc import Callable
 from dataclasses import dataclass
 from numbers import Real
 from pathlib import Path
-from typing import Any, Callable
+from typing import Any
 
+from tuba.analysis.fea_results import FEAResults
 from tuba.model import TubaModel
 from tuba.routing.adapter import apply_candidate_to_model
 from tuba.routing.cost import score_candidate
 from tuba.routing.types import PipeRouteCandidate, PipeRouteRequest
-from tuba.solver.base import FEAResults
 from tuba.solver.aster import CodeAsterSolver
-
 
 _SOLVER_ACCEPTANCE_DIAGNOSTIC_PREFIX = "Solver acceptance failed:"
 _SOLVER_ACCEPTANCE_RESTORE_VALID_ATTR = "_solver_acceptance_restore_valid"

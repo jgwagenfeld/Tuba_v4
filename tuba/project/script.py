@@ -22,16 +22,23 @@ from typing import Any
 import numpy as np
 
 from tuba.builder import BuildStep, BuiltRun, PipingBuilder
-from tuba.model import BarSection, CableSection, IBeamSection, PipeSection, RectangularSection, TubaModel
+from tuba.model import (
+    BarSection,
+    CableSection,
+    IBeamSection,
+    PipeSection,
+    RectangularSection,
+    TubaModel,
+)
 from tuba.project.source import SourceConflict, replace_source, source_lock
 from tuba.refs import EntityRef
 from tuba.script_lint import (
     GENERATED_HEADER,
-    RAW_STRUCTURE_BUDGET as RAW_STRUCTURE_BUDGET,
-    check_model_script as check_model_script,
     is_generated,
-    require_model_script_style as require_model_script_style,
 )
+from tuba.script_lint import RAW_STRUCTURE_BUDGET as RAW_STRUCTURE_BUDGET
+from tuba.script_lint import check_model_script as check_model_script
+from tuba.script_lint import require_model_script_style as require_model_script_style
 
 
 class AuthoredModelScript(ValueError):
@@ -513,7 +520,7 @@ def _geometry_lines(
         if start == end and not any(owned_records([call])):
             continue  # a unit that built nothing leaves no call behind
         blocks.append((start, end, "call", call))
-    for (start, end, kind, _) in blocks:
+    for (start, end, _kind, _) in blocks:
         if not all(s <= e for s, e in zip(start, end)) or any(e > t for e, t in zip(end, totals)):
             raise ValueError("An assembly invocation covers records outside the model; rebuild it by hand instead.")
     # A mixed-only call at a block's starting boundary precedes that block.

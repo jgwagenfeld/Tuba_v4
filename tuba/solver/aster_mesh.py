@@ -9,18 +9,25 @@ from __future__ import annotations
 import hashlib
 import logging
 import re
+from collections.abc import Callable
 from pathlib import Path
-from typing import Any, Callable, Dict, List, NamedTuple, Tuple
+from typing import Any, NamedTuple
 
 import numpy as np
 
-from tuba.model import Element, TubaModel
 from tuba.analysis import AnalysisMesh, MeshElementSource, MeshNodeSource
+from tuba.geometry.bends import resolve_bend_arc
+from tuba.geometry.bends import rotate_about_axis as _rotate_about_axis
+from tuba.model import Element, TubaModel
 from tuba.refs import EntityRef
-from tuba.solver.compiler_contract import bend_segments, subdivides_straight_segments
-from tuba.solver.modelisation import PipeModelization, modelisation_assignments, spring_links
 from tuba.solver.aster_contact import shoes
 from tuba.solver.code_aster_runtime import write_artifact_text
+from tuba.solver.compiler_contract import bend_segments, subdivides_straight_segments
+from tuba.solver.modelisation import (
+    PipeModelization,
+    modelisation_assignments,
+    spring_links,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -33,9 +40,6 @@ class _SegmentMidpoint(NamedTuple):
     segment_index: int
     coords: np.ndarray
 
-
-
-from tuba.geometry.bends import resolve_bend_arc, rotate_about_axis as _rotate_about_axis
 
 
 class _MeshWriterMixin:
@@ -65,8 +69,12 @@ class _MeshWriterMixin:
         (``FORMAT='ASTER'``) so that ``LIRE_MAILLAGE`` can read it
         directly.
         """
-        lines: List[str] = []
-        from tuba.meshing.policy import has_mesh_policy, resolve_mesh_policy, line_stations
+        lines: list[str] = []
+        from tuba.meshing.policy import (
+            has_mesh_policy,
+            line_stations,
+            resolve_mesh_policy,
+        )
         self._mesh_policy = resolve_mesh_policy(model) if has_mesh_policy(model) else None
         self._mesh_stations = line_stations(model, self._mesh_policy, minimum_segments={
             e.id: (self._BEND_SEGMENTS if e.type == "pipe_bend" else
@@ -94,7 +102,7 @@ class _MeshWriterMixin:
         # --- Compute intermediate bend-node coordinates via Gmsh ----------
         # Dict: elem.id → list of (node_name, coord_array) for the
         #        N-1 intermediate nodes along the arc.
-        bend_intermediate: Dict[str, List[Tuple[str, np.ndarray]]] = {}
+        bend_intermediate: dict[str, list[tuple[str, np.ndarray]]] = {}
 
         if bend_elems:
             bend_intermediate = self._compute_bend_nodes(
@@ -239,7 +247,7 @@ class _MeshWriterMixin:
             lines.append("")
 
         # --- GROUP_MA NOM=AllPipes ----------------------------------------
-        all_pipe_ids: List[str] = []
+        all_pipe_ids: list[str] = []
         for e in pipe_straights:
             all_pipe_ids.extend(sid for sid, _, _ in straight_pairs[e.id])
         for e in bend_elems:
@@ -538,6 +546,7 @@ class _MeshWriterMixin:
         )
         if getattr(self,"_mesh_policy",None) is not None:
             from dataclasses import replace
+
             from tuba.meshing.quality import mesh_review
             mesh = replace(mesh,mesh_review=mesh_review(mesh,self._mesh_policy,output_path=mail_path))
         return mesh
@@ -695,9 +704,9 @@ class _MeshWriterMixin:
     def _compute_bend_nodes(
         self,
         model: TubaModel,
-        bend_elems: List[Element],
+        bend_elems: list[Element],
         n_segments: int,
-    ) -> Dict[str, List[Tuple[str, np.ndarray]]]:
+    ) -> dict[str, list[tuple[str, np.ndarray]]]:
         """Discretise bend arcs into evenly spaced interior nodes.
 
         A transfinite curve on a circular arc is a uniform subdivision of the
@@ -722,7 +731,7 @@ class _MeshWriterMixin:
         if cached is not None:
             return cached
 
-        result: Dict[str, List[Tuple[str, np.ndarray]]] = {}
+        result: dict[str, list[tuple[str, np.ndarray]]] = {}
         for elem in bend_elems:
             center, axis, r1, theta = self._get_bend_geometry(model, elem)
             norm = float(np.linalg.norm(axis))
@@ -753,7 +762,7 @@ class _MeshWriterMixin:
         return result
 
     @staticmethod
-    def _get_bend_geometry(model: TubaModel, elem: Element) -> Tuple[np.ndarray, np.ndarray, np.ndarray, float]:
+    def _get_bend_geometry(model: TubaModel, elem: Element) -> tuple[np.ndarray, np.ndarray, np.ndarray, float]:
         return resolve_bend_arc(model, elem)
 
 

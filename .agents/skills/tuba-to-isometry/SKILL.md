@@ -28,7 +28,7 @@ Carry unresolved information visibly into review drawings and the export report.
 ## Use or implement the exporter within scope
 
 The repository review exporter is `python -m tuba.reporting.isometry PROJECT --output DIRECTORY`.
-Read [its usage and limitations](../../../docs/isometry-export.md) before exporting.
+Read [its usage and limitations](../../../docs/content/isometry.md) before exporting.
 It writes A3 SVG, printable HTML and CSV/JSON schedules; it does not generate native
 PDF/DXF, fabrication cut lists or solved results. Python callers can use
 `tuba.reporting.isometry.write_isometry(model, path, **options)`.

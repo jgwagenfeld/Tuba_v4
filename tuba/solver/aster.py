@@ -17,15 +17,22 @@ import os
 import tempfile
 from dataclasses import replace
 from pathlib import Path
-from typing import Any, NamedTuple, Optional
+from typing import Any, NamedTuple
 
+from tuba.analysis import AnalysisRun, AnalysisStudy
+from tuba.analysis.fea_results import (
+    FEAResults,
+)
+from tuba.analysis.provenance import (
+    SolverInputIdentity,
+    build_solver_input_identity,
+)
 from tuba.model import (
     LoadCase,
     TubaModel,
 )
-from tuba.solver.base import (
-    FEAResults,
-)
+from tuba.solver.aster_comm import _CommWriterMixin
+from tuba.solver.aster_mesh import _MeshWriterMixin
 from tuba.solver.aster_sidecar import (
     SolverNameMap,
     build_solver_name_map,
@@ -36,21 +43,18 @@ from tuba.solver.aster_sidecar import (
 from tuba.solver.code_aster_runtime import (
     CodeAsterExecution,
     CodeAsterRuntimeConfig,
+    export_text,
     exported_study_matches,
     run_code_aster_export,
-    export_text,
     write_artifact_text,
     write_code_aster_execution_attestation,
 )
-from tuba.analysis import AnalysisRun, AnalysisStudy
-from tuba.solver.compiler_contract import beam_contract, bend_segments, has_mixed_regions
-from tuba.solver.modelisation import PipeModelization
-from tuba.analysis.provenance import (
-    SolverInputIdentity,
-    build_solver_input_identity,
+from tuba.solver.compiler_contract import (
+    beam_contract,
+    bend_segments,
+    has_mixed_regions,
 )
-from tuba.solver.aster_comm import _CommWriterMixin
-from tuba.solver.aster_mesh import _MeshWriterMixin
+from tuba.solver.modelisation import PipeModelization
 
 logger = logging.getLogger(__name__)
 
@@ -63,7 +67,7 @@ class StudyInputs(NamedTuple):
 
     load_case_name: str
     load_case: LoadCase
-    compiler_inputs: Optional[dict[str, Any]]
+    compiler_inputs: dict[str, Any] | None
     solver_input_identity: SolverInputIdentity
 
 
@@ -108,12 +112,12 @@ class CodeAsterSolver(_CommWriterMixin, _MeshWriterMixin):
 
     def __init__(
         self,
-        work_dir: Optional[str] = None,
-        exec_method: Optional[str] = None,
-        docker_image: Optional[str] = None,
-        wsl_distro: Optional[str] = None,
-        runner_command: Optional[str] = None,
-        bridge_python: Optional[str] = None,
+        work_dir: str | None = None,
+        exec_method: str | None = None,
+        docker_image: str | None = None,
+        wsl_distro: str | None = None,
+        runner_command: str | None = None,
+        bridge_python: str | None = None,
         timeout_seconds: int = 7200,
         pipe_modelization: PipeModelization | str = PipeModelization.TUYAU_3M,
         load_path=None,
@@ -157,7 +161,7 @@ class CodeAsterSolver(_CommWriterMixin, _MeshWriterMixin):
     def solve(
         self,
         model: TubaModel,
-        load_case_name: Optional[str] = None,
+        load_case_name: str | None = None,
         *,
         force: bool = False,
     ) -> AnalysisRun:
@@ -191,8 +195,8 @@ class CodeAsterSolver(_CommWriterMixin, _MeshWriterMixin):
     def export_study(
         self,
         model: TubaModel,
-        load_case_name: Optional[str] = None,
-        output_dir: Optional[str | Path] = None,
+        load_case_name: str | None = None,
+        output_dir: str | Path | None = None,
     ) -> Path:
         """Generate Code_Aster input files (.comm, .mail, .export) without running the solver.
 
@@ -234,7 +238,7 @@ class CodeAsterSolver(_CommWriterMixin, _MeshWriterMixin):
 
         return wdir
 
-    def analysis_study_inputs(self, model: TubaModel, load_case_name: Optional[str] = None) -> StudyInputs:
+    def analysis_study_inputs(self, model: TubaModel, load_case_name: str | None = None) -> StudyInputs:
         """Resolve the solved case and fingerprint what :meth:`export_analysis_study` compiles.
 
         It writes, meshes and solves nothing, so a caller can ask which identity an export
@@ -269,8 +273,8 @@ class CodeAsterSolver(_CommWriterMixin, _MeshWriterMixin):
     def export_analysis_study(
         self,
         model: TubaModel,
-        load_case_name: Optional[str] = None,
-        output_dir: Optional[str | Path] = None,
+        load_case_name: str | None = None,
+        output_dir: str | Path | None = None,
     ) -> AnalysisStudy:
         """Generate Code_Aster input files plus a traceable analysis manifest."""
         self._bend_node_cache.clear()
@@ -631,7 +635,7 @@ class CodeAsterSolver(_CommWriterMixin, _MeshWriterMixin):
         self,
         model: TubaModel,
         work_dir: str | Path,
-        load_case_name: Optional[str] = None,
+        load_case_name: str | None = None,
         *,
         study: AnalysisStudy | None = None,
     ) -> FEAResults:

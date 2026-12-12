@@ -7,7 +7,7 @@ and enrich elements with FEA stress analysis Property Sets.
 from __future__ import annotations
 
 from pathlib import Path
-from typing import TYPE_CHECKING, Dict, List, Optional, Tuple, Any
+from typing import TYPE_CHECKING, Any
 
 import numpy as np
 
@@ -20,10 +20,10 @@ from tuba.external.ifc_placements import (
 from tuba.placements import PlacementAssignment
 
 if TYPE_CHECKING:
-    from tuba.model import TubaModel
-    from tuba.solver.base import FEAResults
+    from tuba.analysis.fea_results import FEAResults
     from tuba.analysis.results import ResultState
     from tuba.clash.types import ClashResult
+    from tuba.model import TubaModel
 
 try:
     import ifcopenshell
@@ -58,9 +58,9 @@ class IfcExporter:
         self,
         model: TubaModel,
         file_path: str | Path,
-        results: Optional[FEAResults] = None,
-        result_state: Optional["ResultState"] = None,
-        operating_clash_results: Optional[List["ClashResult"]] = None,
+        results: FEAResults | None = None,
+        result_state: ResultState | None = None,
+        operating_clash_results: list[ClashResult] | None = None,
     ) -> None:
         """Create a new IFC4 file containing the piping model, supports, structural frames, and stress results."""
         ifc_file = ifcopenshell.file(schema="IFC4")
@@ -85,7 +85,7 @@ class IfcExporter:
         ifc_file.create_entity("IfcRelAggregates", GlobalId=ifcopenshell.guid.new(), RelatingObject=building, RelatedObjects=[storey])
 
         # Store product objects created
-        created_elements: Dict[str, ifcopenshell.entity_instance] = {}
+        created_elements: dict[str, ifcopenshell.entity_instance] = {}
         registry = IfcGuidRegistry()
         created_elements.update(
             export_pipe_products(ifc_file, model, storey, context, registry, result_state)
@@ -152,7 +152,12 @@ class IfcExporter:
 
                     profile = None
                     # Dynamic profile definition matching Tuba section type
-                    from tuba.model import IBeamSection, RectangularSection, BarSection, CableSection
+                    from tuba.model import (
+                        BarSection,
+                        CableSection,
+                        IBeamSection,
+                        RectangularSection,
+                    )
                     if isinstance(sec, IBeamSection):
                         from tuba.geometry.profiles import profile_for_section
 
@@ -467,11 +472,11 @@ class IfcExporter:
         *,
         ifc_file: Any,
         model: TubaModel,
-        created_elements: Dict[str, Any],
-        result_state: Optional["ResultState"],
-        operating_clash_results: List["ClashResult"],
+        created_elements: dict[str, Any],
+        result_state: ResultState | None,
+        operating_clash_results: list[ClashResult],
     ) -> None:
-        clashes_by_element: Dict[str, list[Any]] = {}
+        clashes_by_element: dict[str, list[Any]] = {}
         for clash in operating_clash_results:
             for ref in (clash.left, clash.right):
                 if ref.kind == "element":
@@ -526,7 +531,7 @@ class IfcExporter:
             )
 
 
-def _extrusion_placement(ifc_file: Any, start: np.ndarray, end: np.ndarray) -> Tuple[Any, float]:
+def _extrusion_placement(ifc_file: Any, start: np.ndarray, end: np.ndarray) -> tuple[Any, float]:
     """Axis placement and depth for a profile extruded from start to end."""
     vector = np.asarray(end, dtype=float) - np.asarray(start, dtype=float)
     length = float(np.linalg.norm(vector))
@@ -548,8 +553,8 @@ def _extrusion_placement(ifc_file: Any, start: np.ndarray, end: np.ndarray) -> T
 
 
 def _operating_ends(
-    elem: Any, result_state: Optional["ResultState"], p1: np.ndarray, p2: np.ndarray
-) -> Optional[Tuple[np.ndarray, np.ndarray]]:
+    elem: Any, result_state: ResultState | None, p1: np.ndarray, p2: np.ndarray
+) -> tuple[np.ndarray, np.ndarray] | None:
     """The element's two endpoints moved onto their solved operating position."""
     if result_state is None:
         return None
@@ -608,7 +613,13 @@ class IfcImporter:
 
     def _import_model_native(self, file_path: str | Path) -> TubaModel:
         """Parse an IFC file and extract piping, beams, columns, supports, and obstacles into a TubaModel."""
-        from tuba.model import TubaModel, IBeamSection, RectangularSection, BarSection, SUPPORT_TYPES
+        from tuba.model import (
+            SUPPORT_TYPES,
+            BarSection,
+            IBeamSection,
+            RectangularSection,
+            TubaModel,
+        )
 
         ifc_file = ifcopenshell.open(str(file_path))
         from tuba.external.ifc_reference import validate_file_budget
@@ -619,9 +630,9 @@ class IfcImporter:
         model.add_material("S235JR", E=2.1e11, nu=0.3, rho=7850.0, allowable_stress={20.0: 137e6})
         model.add_pipe_section("StandardPipe", OD=0.1143, WT=0.00602)
 
-        node_map: Dict[Tuple[float, float, float], str] = {}
+        node_map: dict[tuple[float, float, float], str] = {}
 
-        def get_or_create_node(coords: np.ndarray | Tuple[float, float, float] | List[float]) -> str:
+        def get_or_create_node(coords: np.ndarray | tuple[float, float, float] | list[float]) -> str:
             # Round coords to 1mm to collapse overlapping endpoints
             c = np.asarray(coords, dtype=float)
             key = (round(c[0], 3), round(c[1], 3), round(c[2], 3))
@@ -706,7 +717,7 @@ class IfcImporter:
                 )
             return sec_name
 
-        def extract_points_from_representation(product) -> Optional[List[np.ndarray]]:
+        def extract_points_from_representation(product) -> list[np.ndarray] | None:
             reprs = product.Representation
             if not reprs:
                 return None
@@ -746,7 +757,7 @@ class IfcImporter:
                             return [np.array(loc)]
             return None
 
-        def get_absolute_placement_coords(product) -> Optional[np.ndarray]:
+        def get_absolute_placement_coords(product) -> np.ndarray | None:
             placement = product.ObjectPlacement
             if not placement:
                 return None
@@ -862,7 +873,7 @@ class IfcImporter:
                     elem_counter += 1
 
         # 3. Import Supports (IfcMechanicalFastener)
-        for i, fastener in enumerate(ifc_file.by_type("IfcMechanicalFastener")):
+        for fastener in ifc_file.by_type("IfcMechanicalFastener"):
             pos = get_absolute_placement_coords(fastener)
             if pos is None:
                 pts = extract_points_from_representation(fastener)
