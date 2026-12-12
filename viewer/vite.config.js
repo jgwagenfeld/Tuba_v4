@@ -247,7 +247,16 @@ export default defineConfig(({ command }) => ({
     outDir: "../tuba/visualization/_viewer",
     emptyOutDir: true,
     sourcemap: false,
-    chunkSizeWarningLimit: 1024
+    chunkSizeWarningLimit: 1024,
+    rollupOptions: {
+      output: {
+        manualChunks(id) {
+          if (id.includes("node_modules/three") || id.includes("node_modules\\three")) {
+            return "three";
+          }
+        }
+      }
+    }
   },
   server: {
     host: "0.0.0.0",

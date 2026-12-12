@@ -1,3 +1,8 @@
+import "./styles/app-shell.css";
+import "./styles/review-rail.css";
+import "./styles/studio-code.css";
+import "./styles/dialogs.css";
+import "./styles/process-search.css";
 import { filmPresentation, conciseFilmCaption } from './searchFilmPresentation.js';
 import { previewProtocols } from "./localAuth.js";
 import { loadSearchReplay } from "./searchReplay.js";

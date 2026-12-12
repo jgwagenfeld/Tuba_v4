@@ -80,7 +80,10 @@ async function bootGalleryOrStudio() {
     gallery.querySelector(".gallery-masthead").append(profiles);
     let openProfiles;
     profiles.addEventListener("click", async () => {
-      const { initProfileLibrary } = await import("./profileLibrary.js");
+      const [{ initProfileLibrary }] = await Promise.all([
+        import("./profileLibrary.js"),
+        import("./styles/dialogs.css")
+      ]);
       openProfiles ??= initProfileLibrary(document.querySelector("[data-profile-library]"));
       await openProfiles();
     });

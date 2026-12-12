@@ -1,0 +1,1418 @@
+/* Build / Review. Build is model.py beside the scene; Review is the rail. The
+   switch is the header's one navigation control, so it stands apart from the
+   actions on the right rather than joining them. It stays in the flow and
+   centres on the free space: pinned to the middle of the header, a long status
+   message slid underneath it. */
+body[data-studio="true"] .app-identity {
+  flex-grow: 1;
+}
+
+.mode-switch {
+  display: flex;
+  flex: 0 0 auto;
+  margin-inline: 0;
+  border: 1px solid var(--graphite-line);
+  border-radius: 0.15rem;
+}
+
+.mode-switch[hidden] {
+  display: none;
+}
+
+.mode-switch button {
+  width: auto;
+  min-height: 1.875rem;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  background: transparent;
+  color: var(--chrome-text-2);
+  font-size: 0.69rem;
+  font-weight: 650;
+  letter-spacing: 0.06em;
+  padding: 0.3rem 1.35rem;
+  text-align: center;
+  text-transform: uppercase;
+}
+
+.mode-switch button + button {
+  border-left: 1px solid var(--graphite-line);
+}
+
+.mode-switch button:hover {
+  background: var(--graphite-highlight);
+  color: var(--chrome-text);
+}
+
+/* The same raised pill the rail's active task uses. */
+.mode-switch button[aria-pressed="true"] {
+  border-bottom-color: #6b7a83;
+  background: var(--graphite-raised);
+  color: var(--chrome-text);
+  font-weight: 700;
+}
+
+/* The script takes the rail's slot, wider: a builder call runs to about sixty
+   characters and should neither wrap nor scroll sideways. */
+body[data-mode="build"]:not([data-embed="true"]) .viewer-workspace {
+  --controls-width: var(--script-pane-width, min(34rem, max(42vw, 20rem)));
+}
+
+.code-pane {
+  position: absolute;
+  z-index: 6;
+  inset: 0 auto 0 0;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto auto;
+  /* Without it, a generated .comm's longest line sets the column and widens the pane. */
+  grid-template-columns: minmax(0, 1fr);
+  width: var(--controls-width);
+  border-right: 1px solid var(--graphite-line);
+  background: var(--graphite);
+}
+
+.code-pane[hidden] {
+  display: none;
+}
+
+.code-tools { min-width: 0; }
+.code-case-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.35rem 0.65rem;
+  border-bottom: 1px solid var(--graphite-line);
+  color: var(--chrome-text-2);
+  font-size: 0.75rem;
+}
+.code-case-bar label { display: flex; align-items: center; gap: 0.5rem; min-width: 0; }
+.code-case-bar select {
+  width: auto;
+  min-width: 0;
+  max-width: 16rem;
+  padding: 0.2rem;
+  color: var(--chrome-text);
+  background: var(--graphite-raised);
+  border: 1px solid var(--graphite-line);
+  font: inherit;
+}
+.code-case-bar > span { white-space: nowrap; }
+.case-inputs { font-size: 0.75rem; }
+.code-tools .case-inputs { border-bottom: 1px solid var(--graphite-line); color: var(--chrome-text); }
+.code-tools .case-inputs > summary { cursor: pointer; padding: 0.4rem 0.65rem; }
+.case-compare { display: flex; align-items: center; gap: 0.4rem; padding: 0 0.65rem; }
+.case-compare input { width: auto; margin: 0; }
+[data-case-inputs] { max-height: 30vh; overflow: auto; padding: 0 0.65rem; }
+.case-defaults, .case-input-note { margin: 0.4rem 0; line-height: 1.5; }
+.case-input-note { color: var(--chrome-text-2); }
+.case-input-table { width: 100%; border-collapse: collapse; font-size: 0.7rem; }
+.case-input-table th, .case-input-table td {
+  padding: 0.35rem 0.4rem;
+  border-bottom: 1px solid var(--graphite-line);
+  text-align: left;
+  vertical-align: top;
+}
+.case-input-table th { white-space: nowrap; }
+.case-input-table td:first-child { max-width: 18rem; overflow-wrap: anywhere; }
+.case-input-table .case-assignment {
+  display: inline;
+  width: auto;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.case-input-table .case-assignment[aria-pressed="true"] { color: var(--focus-on-dark); }
+
+.code-pane-head {
+  display: flex;
+  align-items: stretch;
+  gap: 0.6rem;
+  min-height: 2.25rem;
+  padding-right: 0.5rem;
+  border-bottom: 1px solid var(--graphite-line);
+  background: var(--graphite-raised);
+  /* So the shortcut hint below can respond to the pane's width rather than to
+     the window's. The pane is user-resizable and its width is persisted, so a
+     media query would answer the wrong question. */
+  container-type: inline-size;
+}
+
+body[data-studio="false"] .code-pane-head {
+  flex-wrap: wrap;
+  row-gap: 0.3rem;
+  padding-bottom: 0.3rem;
+}
+body[data-studio="false"] .code-tabs { flex-basis: 100%; }
+body[data-studio="false"] .code-state { margin-left: auto; }
+body[data-studio="false"] .code-mesh-toggle { margin-left: 0.5rem; }
+
+/* The Ctrl+Enter hint inside Run is worth its 62px when there is room and is
+   what pushed a file tab out of view when there is not. Dropped by container
+   query; the button's title still names the shortcut and #code-keys still
+   announces it. */
+@container (max-width: 38rem) {
+  .code-run kbd {
+    display: none;
+  }
+}
+
+.code-tabs {
+  display: flex;
+  /* Basis 0, so the strip takes exactly what the status line and the two
+     buttons leave. It used to carry no flex declaration at all (0 1 auto) and
+     .code-state held the remainder (1 1 auto), so one truncated status word
+     kept the room and the file tabs were squeezed to 85px of the 333px they
+     needed - the second tab unreachable without scrolling.
+
+     min-width: 0 is what lets the box sit narrower than its content and scroll
+     internally rather than forcing the head wider than the pane. */
+  flex: 1 1 0;
+  min-width: 0;
+  overflow-x: auto;
+  /* Visible, and thin enough to fit the 2.25rem strip. It used to be
+     `scrollbar-width: none`, which left model.py plus one tab per load case
+     with no indication at all that more of them sat past the right edge - a
+     trackpad-only affordance.
+
+     No ::-webkit-scrollbar rules. Those leave WebKit's arrow buttons at their
+     default size, and on a strip this short the buttons stack into a little
+     box of their own beside the tabs - worse than the overflow they were
+     meant to reveal. `scrollbar-width` and `scrollbar-color` are the standard
+     path and have no buttons to suppress. `overflow-y` is pinned because
+     overflow-x: auto lets it compute to auto as well, and a vertical bar here
+     would be a second scrollbar in a one-line strip. */
+  overflow-y: hidden;
+  scrollbar-width: thin;
+  scrollbar-color: var(--graphite-line) transparent;
+}
+
+/* model.py and each generated .comm; the open one keeps the underline. */
+.code-pane .code-file {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 0.45rem;
+  width: auto;
+  margin-bottom: -1px;
+  /* 0.6rem, not 1rem. A file tab is a mono label beside a role tag and does
+     not need a button's padding: at 1rem the two tabs spent 64px of a 543px
+     strip on whitespace alone, which is most of what pushed the second tab
+     out of view. */
+  padding: 0 0.6rem;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  background: transparent;
+  color: var(--chrome-text-2);
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  white-space: nowrap;
+}
+
+.code-pane .code-file:hover {
+  color: var(--chrome-text);
+}
+
+.code-pane .code-file[aria-pressed="true"] {
+  border-bottom-color: #6b7a83;
+  background: var(--graphite);
+  color: var(--chrome-text);
+}
+
+/* Generated text reads a step quieter than the source it came from. */
+.code-generated {
+  flex: 1 1 auto;
+  min-width: 0;
+  margin: 0;
+  overflow: auto;
+  padding: 0.625rem 0.75rem;
+  color: var(--chrome-text-2);
+  font: inherit;
+  scrollbar-color: var(--graphite-line) var(--graphite);
+  tab-size: 4;
+  white-space: pre;
+}
+
+.code-generated[data-state="error"] {
+  color: #ffcfcb;
+  white-space: pre-wrap;
+}
+
+.code-generated:focus-visible {
+  outline: 2px solid var(--focus-on-dark);
+  outline-offset: -2px;
+}
+
+.code-state {
+  /* Natural width, and the first thing to give way. It was `1 1 auto`, which
+     made it the flex remainder and let a single ellipsized word hold the space
+     the file tabs needed. text-align is now a no-op - the box hugs its text -
+     and it reads fine: the status sits against the actions it describes. */
+  flex: 0 1 auto;
+  align-self: center;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--chrome-text-2);
+  font-family: var(--font-mono);
+  font-size: 0.6875rem;
+  text-align: right;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.code-pane .code-mesh-toggle {
+  display: inline-flex;
+  align-items: center;
+  align-self: center;
+  gap: 0.35rem;
+  width: auto;
+  min-height: 1.5rem;
+  border: 1px solid var(--graphite-line);
+  border-radius: 0.15rem;
+  background: transparent;
+  color: var(--chrome-text-2);
+  font-size: 0.75rem;
+  font-weight: 500;
+  padding: 0.15rem 0.55rem;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.code-pane .code-mesh-toggle:hover {
+  border-color: var(--focus-on-dark);
+  color: var(--chrome-text);
+}
+
+.code-pane .code-mesh-toggle[aria-pressed="true"] {
+  border-color: var(--accent);
+  background: #102d34;
+  color: var(--accent);
+}
+
+/* Dimmed, not faded out: a blocked button's label says why it is blocked. */
+.code-pane .code-mesh-toggle:disabled {
+  cursor: not-allowed;
+  opacity: 0.7;
+}
+
+/* Generation, requested sizing and measured quality side by side; they wrap
+   to a single column when the window is too narrow for three. */
+.mesh-review { min-width: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(17rem, 1fr)); gap: 0.75rem 2rem; align-items: start; }
+.mesh-review[hidden] { display: none; }
+.mesh-check:not([hidden]) ~ .mesh-review, .balance-check:not([hidden]) ~ .mesh-review { padding-top: .75rem; border-top: 1px solid var(--graphite-line); }
+.mesh-review-group { min-width: 0; }
+/* The quality table has seven columns; an equal third cut off its threshold. */
+@media (min-width: 1100px) { .mesh-review { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.6fr); } }
+.mesh-review-wide { grid-column: 1 / -1; min-width: 0; }
+.mesh-review h3 { margin: 0 0 .45rem; color: var(--chrome-text); font-size: .8rem; font-weight: 600; }
+.mesh-review p { margin: .3rem 0; color: var(--chrome-text-1); line-height: 1.4; max-width: 70ch; }
+.mesh-review button { display: inline-flex; width: auto; border: 1px solid var(--graphite-line); border-radius: .15rem; background: transparent; color: var(--chrome-text-1); font: inherit; cursor: pointer; padding: .25rem .5rem; }
+.mesh-review button:hover { border-color: var(--focus-on-dark); color: var(--chrome-text); }
+.mesh-review button:disabled { cursor: not-allowed; opacity: .5; }
+.mesh-review .mesh-notice { color: var(--chrome-text-2); }
+.mesh-review .mesh-status { color: var(--chrome-text); font-weight: 600; }
+.mesh-error { color: var(--danger-on-dark); overflow-wrap: anywhere; }
+.mesh-actions { display: flex; flex-wrap: wrap; gap: .4rem; margin: .5rem 0; }
+.mesh-refinement { margin: .4rem 0; }
+.mesh-refinement span { display: block; margin-top: .2rem; }
+.mesh-visibility { display: flex; flex-wrap: wrap; gap: .5rem; margin: .4rem 0; }
+.mesh-visibility label { display: flex; align-items: center; gap: .3rem; cursor: pointer; color: var(--chrome-text-1); }
+.mesh-visibility input { accent-color: var(--accent); }
+.mesh-size-legend { margin-top: .5rem; padding-top: .45rem; border-top: .35rem solid; border-image: linear-gradient(to right, #e65a28, #2563eb) 1; }
+.mesh-size-legend[data-uniform="true"] { border-image: none; border-top-color: #865e8a; }
+.mesh-size-range { display: flex; justify-content: space-between; gap: .5rem; margin-top: .25rem; font-family: var(--font-mono); font-size: .75rem; color: var(--chrome-text-1); }
+.mesh-statistics { font-variant-numeric: tabular-nums; }
+.mesh-metrics { width: 100%; margin: .5rem 0; border-collapse: collapse; font-size: .75rem; }
+.mesh-metrics th, .mesh-metrics td { padding: .25rem .4rem; border-bottom: 1px solid var(--graphite-line); text-align: right; white-space: nowrap; }
+.mesh-metrics th { color: var(--chrome-text-2); font-weight: 500; }
+.mesh-metrics td { font-family: var(--font-mono); font-variant-numeric: tabular-nums; color: var(--chrome-text-1); }
+.mesh-metrics th:nth-child(-n+2), .mesh-metrics td:nth-child(-n+2) { text-align: left; padding-left: 0; }
+.mesh-metrics td:nth-child(2) { font-family: var(--font-ui); }
+.mesh-comparison { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: .75rem; }
+.mesh-comparison th, .mesh-comparison td { padding: .35rem; border-bottom: 1px solid var(--graphite-line); text-align: left; vertical-align: top; overflow-wrap: anywhere; }
+.mesh-comparison th:nth-child(1) { width: 24%; }
+.mesh-comparison th:nth-child(2) { width: 40%; }
+.mesh-level-status { white-space: nowrap; }
+.mesh-comparison summary { font-weight: normal; }
+
+.code-pane .code-run {
+  display: inline-flex;
+  align-items: center;
+  align-self: center;
+  gap: 0.45rem;
+  width: auto;
+  min-height: 1.5rem;
+  border: 1px solid var(--accent);
+  border-radius: 0.15rem;
+  background: var(--accent);
+  color: var(--graphite);
+  font-size: 0.75rem;
+  font-weight: 600;
+  padding: 0.15rem 0.55rem;
+}
+
+.code-pane .code-run:hover {
+  background: var(--chrome-text);
+}
+
+.code-pane .code-run:disabled {
+  cursor: progress;
+  opacity: 0.6;
+}
+
+/* Keep hidden editor controls hidden despite their author display rule. */
+.code-pane .code-run[hidden] {
+  display: none;
+}
+
+.code-run kbd {
+  color: inherit;
+  font-family: var(--font-mono);
+  font-size: 0.625rem;
+}
+
+.code-editor {
+  display: flex;
+  min-height: 0;
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  line-height: 1.25rem;
+}
+
+/* Numbers only; the textarea owns scrolling and the gutter follows it. The
+   extra bottom padding lets it follow past a horizontal scrollbar. */
+.code-gutter {
+  flex: 0 0 auto;
+  min-width: 2.75rem;
+  margin: 0;
+  overflow: hidden;
+  padding: 0.625rem 0.75rem 3rem 0.5rem;
+  color: var(--chrome-text-3);
+  font: inherit;
+  text-align: right;
+  user-select: none;
+}
+
+.code-body {
+  position: relative;
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.code-mark {
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 0;
+  height: 1.25rem;
+  background: #153b43;
+  pointer-events: none;
+}
+
+.code-mark[hidden] {
+  display: none;
+}
+
+.code-mark-error {
+  background: rgb(255 133 125 / 16%);
+}
+
+.code-body textarea {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  border: 0;
+  background: transparent;
+  color: var(--chrome-text);
+  font: inherit;
+  padding: 0.625rem 0.75rem 0.625rem 0;
+  resize: none;
+  scrollbar-color: var(--graphite-line) var(--graphite);
+  tab-size: 4;
+  white-space: pre;
+}
+
+.code-body textarea:focus-visible {
+  outline: 2px solid var(--focus-on-dark);
+  outline-offset: -2px;
+}
+
+.code-problem {
+  max-height: 8rem;
+  margin: 0;
+  overflow: auto;
+  border-top: 1px solid rgb(255 133 125 / 45%);
+  background: #2a2226;
+  color: #ffcfcb;
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  line-height: 1.45;
+  padding: 0.45rem 0.85rem;
+}
+
+.code-problem[hidden] {
+  display: none;
+}
+
+/* The message, and then the traceback behind a disclosure. A Python exception is
+   this product's own language; its frames are not, and they used to be the text
+   the reader had to scroll through to find the sentence naming the failure. */
+.code-problem-summary {
+  display: block;
+}
+
+.code-problem-trace {
+  margin-top: 0.35rem;
+}
+
+.code-problem-trace > summary {
+  cursor: pointer;
+  color: #ffb3ad;
+  font-size: 0.72rem;
+}
+
+.code-problem-trace pre {
+  max-height: 12rem;
+  margin: 0.35rem 0 0;
+  overflow: auto;
+  color: #ffcfcb;
+  font-size: 0.72rem;
+  white-space: pre-wrap;
+}
+
+.build-issues {
+  display: grid;
+  gap: 0.3rem;
+  max-height: 16rem;
+  overflow: auto;
+  border-top: 1px solid var(--graphite-line);
+  background: var(--graphite-raised);
+  padding: 0.45rem 0.85rem 0.6rem;
+}
+
+.build-issues[hidden] {
+  display: none;
+}
+
+/* The count is the finding. 197 clashes used to render as 197 identical rows of
+   two element ids in a 516px column, and the one number the solver had computed
+   - the overlap - appeared in none of them. */
+.build-issues h2 {
+  margin: 0;
+  color: var(--chrome-text);
+  font-family: var(--font-mono);
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+.issue-group-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.4rem 0.55rem;
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--graphite-raised);
+  padding-block: 0.25rem;
+}
+
+.issue-severity {
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+}
+
+/* Severity is not a hue alone - the word is always there beside the colour, so
+   the ordering survives a monochrome viewport and a colour-blind reader. */
+.issue-severity-error,
+.issue-severity-critical {
+  color: var(--danger-on-dark);
+}
+
+.issue-severity-warning {
+  color: var(--warning-on-dark);
+}
+
+.issue-severity-info {
+  color: var(--chrome-text-2);
+}
+
+.issue-group-case {
+  color: var(--chrome-text-1);
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+}
+
+.issue-group-count {
+  color: var(--chrome-text);
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+/* The participant that accounts for most of the group. This is the line that
+   turns a count into a finding: one offending cable tray behind 180 of them. */
+.issue-group-culprit {
+  flex: 1 0 100%;
+  margin: 0;
+  color: var(--chrome-text-2);
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  overflow-wrap: anywhere;
+}
+
+.issue-row,
+.build-issues button {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.3rem 0.5rem;
+  width: 100%;
+  border: 1px solid var(--graphite-line);
+  border-radius: 0.15rem;
+  background: transparent;
+  color: #d9e0e2;
+  font-size: 0.78rem;
+  text-align: left;
+  padding: 0.35rem 0.5rem;
+  cursor: pointer;
+}
+
+.issue-title {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The number the list is ordered by, on the row itself. */
+.issue-magnitude {
+  flex: 0 0 auto;
+  color: var(--warning-on-dark);
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  font-weight: 600;
+}
+
+.issue-overflow {
+  margin-left: 0.5rem;
+  border-left: 1px solid var(--graphite-line);
+}
+
+.issue-overflow > summary {
+  cursor: pointer;
+  color: var(--chrome-text-2);
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  padding: 0.25rem 0.5rem;
+}
+
+.build-issues button:hover {
+  border-color: #687780;
+}
+
+.build-issues button:focus-visible {
+  outline: 2px solid var(--focus-on-dark);
+  outline-offset: -2px;
+}
+
+.build-issues button.selected {
+  border-color: var(--accent);
+}
+
+.code-pane-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  min-height: 1.75rem;
+  border-top: 1px solid var(--graphite-line);
+  background: var(--graphite-raised);
+  color: var(--chrome-text-2);
+  font-family: var(--font-mono);
+  font-size: 0.6875rem;
+  padding: 0 0.85rem;
+}
+
+/* Full-height handles stay outside the panes so scrolling cannot move them. */
+.pane-resize {
+  position: absolute;
+  z-index: 7;
+  width: 10px;
+  cursor: ew-resize;
+  touch-action: none;
+}
+
+.code-state:empty {
+  display: none;
+}
+
+.inspector .evidence-title {
+  margin: 0;
+  font-size: 1.05rem;
+  text-transform: none;
+}
+
+.pane-resize[hidden] { display: none; }
+
+.pane-resize::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 4px;
+  width: 2px;
+  background: var(--graphite-line);
+}
+
+.pane-resize:hover::after,
+.pane-resize:focus-visible::after,
+.pane-resize[data-dragging]::after {
+  background: var(--accent);
+}
+
+.pane-resize:focus-visible { outline-offset: -3px; }
+.viewer-workspace[data-pane-resizing],
+.viewer-workspace[data-pane-resizing] * { cursor: ew-resize; user-select: none; }
+
+/* The inspector's link back to the script. */
+.inspector .script-link-reveal {
+  display: grid;
+  gap: 0.2rem;
+  font-family: var(--font-mono);
+  padding: 0.45rem 0.55rem;
+}
+
+.script-link-where {
+  color: var(--accent);
+  font-size: 0.6875rem;
+}
+
+.script-link-reveal code {
+  overflow: hidden;
+  color: var(--chrome-text);
+  font-family: inherit;
+  font-size: 0.75rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.script-link-param {
+  display: grid;
+  grid-template-columns: 4.75rem minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: 0.6rem;
+  color: var(--chrome-text-2);
+  font-size: 0.78rem;
+}
+
+.script-link-param input {
+  min-width: 0;
+  min-height: 1.75rem;
+  border: 1px solid var(--graphite-line);
+  border-radius: 0.15rem;
+  background: var(--graphite);
+  color: var(--chrome-text);
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  padding: 0.2rem 0.45rem;
+}
+
+.script-link-unit {
+  color: var(--chrome-text-3);
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+}
+
+.script-link-reveal + .script-link-reveal {
+  margin-top: 0.35rem;
+}
+
+/* A property's own line in model.py, beside the value it explains. */
+.inspector .script-line-chip, .case-inputs .script-line-chip {
+  float: right;
+  width: auto;
+  margin-left: 0.4rem;
+  border-color: transparent;
+  background: transparent;
+  color: var(--accent);
+  font-family: var(--font-mono);
+  font-size: 0.6875rem;
+  line-height: 1.25;
+  padding: 0 0.25rem;
+}
+
+/* The line that calls a shared helper: quieter than the selection's own line. */
+.code-mark-call {
+  background: rgb(94 216 229 / 7%);
+}
+
+/* The line a script link revealed: as quiet as the call, with an edge to tell it apart. */
+.code-mark-reveal {
+  background: rgb(94 216 229 / 7%);
+  box-shadow: inset 2px 0 0 var(--accent);
+}
+
+/* Equal side columns keep the primary action at the header's true centre. */
+.header-leading {
+  display: contents;
+}
+
+.app-header:has(> .solve-button:not([hidden])) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+}
+
+.app-header:has(> .solve-button:not([hidden])) .header-leading {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-width: 0;
+}
+
+.app-header:has(> .solve-button:not([hidden])) .app-identity {
+  flex: 1 1 auto;
+}
+
+.app-header:has(> .solve-button:not([hidden])) .app-identity h1 {
+  min-width: 0;
+}
+
+.app-header:has(> .solve-button:not([hidden])) .mode-switch {
+  margin-inline: 0;
+}
+
+.app-header:has(> .solve-button:not([hidden])) .header-actions {
+  justify-self: end;
+}
+
+/* Solve is the studio's primary action, with a brighter face and a little depth. */
+.app-header > .solve-button,
+.review-empty .solve-button {
+  width: auto;
+  min-width: 8rem;
+  min-height: 2.5rem;
+  border: 1px solid var(--accent);
+  border-radius: 0.3rem;
+  background: var(--accent);
+  color: #082d33;
+  box-shadow: 0 2px 8px rgb(0 0 0 / 24%);
+  cursor: pointer;
+  font-size: 0.9rem;
+  font-weight: 700;
+  letter-spacing: 0.025em;
+  padding: 0.5rem 1rem;
+  text-align: center;
+  white-space: nowrap;
+  transition: background 140ms ease, box-shadow 140ms ease;
+}
+
+.app-header > .solve-button:hover:not(:disabled),
+.review-empty .solve-button:hover:not(:disabled) {
+  border-color: #84e8f3;
+  background: #84e8f3;
+  color: #082d33;
+  box-shadow: 0 3px 10px rgb(0 0 0 / 28%);
+}
+
+.app-header > .solve-button:active:not(:disabled),
+.review-empty .solve-button:active:not(:disabled) {
+  box-shadow: inset 0 2px 4px rgb(8 45 51 / 20%);
+}
+
+.app-header > .solve-button:disabled,
+.review-empty .solve-button:disabled {
+  cursor: progress;
+  opacity: 0.7;
+  box-shadow: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .app-header > .solve-button,
+  .review-empty .solve-button {
+    transition: none;
+  }
+}
+
+@media (max-width: 900px) {
+  .app-header:has(> .solve-button:not([hidden])) {
+    grid-template-columns: minmax(0, 1fr) auto;
+    row-gap: 0.5rem;
+    padding-block: 0.5rem;
+  }
+
+  .app-header:has(> .solve-button:not([hidden])) .header-leading {
+    display: contents;
+  }
+
+  .app-header:has(> .solve-button:not([hidden])) .app-identity {
+    grid-area: 1 / 1;
+  }
+
+  .app-header:has(> .solve-button:not([hidden])) .header-actions {
+    grid-area: 1 / 2;
+  }
+
+  .app-header:has(> .solve-button:not([hidden])) .mode-switch {
+    grid-area: 2 / 1;
+    justify-self: start;
+  }
+
+  .app-header > .solve-button {
+    grid-area: 2 / 1 / 3 / -1;
+    justify-self: center;
+  }
+}
+
+@media (max-width: 520px) {
+  .app-header:has(> .solve-button:not([hidden])) .header-actions {
+    grid-area: 3 / 1 / auto / -1;
+  }
+
+  .app-header:has(> .solve-button:not([hidden])) .mode-switch button {
+    font-size: 0.62rem;
+    padding-inline: 0.4rem;
+  }
+
+  .app-header > .solve-button {
+    min-width: 7rem;
+    padding-inline: 0.75rem;
+  }
+}
+
+.solve-button[hidden] {
+  display: none;
+}
+
+.studio-process-actions { display: grid; grid-template-columns: auto auto; gap: .3rem .5rem; align-items: center; }
+.studio-process-actions[hidden] { display: none; }
+[data-process-status] { grid-column: 1 / -1; max-width: 24rem; font-size: .72rem; overflow-wrap: anywhere; color: var(--chrome-text-1); }
+[data-process-status][data-status="rejected"], [data-process-status][data-status="failed"] { color: var(--danger-on-dark); }
+.app-header:has(> .studio-process-actions:not([hidden])) { grid-template-columns: minmax(0, 1fr) auto auto minmax(0, 1fr); }
+
+@media (max-width: 1100px) {
+  .app-header:has(> .studio-process-actions:not([hidden])) { grid-template-columns: minmax(0, 1fr) auto; row-gap: .5rem; }
+  .app-header:has(> .studio-process-actions:not([hidden])) .header-leading { display: contents; }
+  .app-header:has(> .studio-process-actions:not([hidden])) .app-identity { grid-area: 1 / 1; }
+  .app-header:has(> .studio-process-actions:not([hidden])) .header-actions { grid-area: 1 / 2; }
+  .app-header:has(> .studio-process-actions:not([hidden])) .mode-switch { grid-area: 2 / 1; }
+  .app-header:has(> .studio-process-actions:not([hidden])) > .solve-button { grid-area: 2 / 2; justify-self: end; }
+  .studio-process-actions { grid-area: 3 / 1 / auto / -1; grid-template-columns: auto auto minmax(0, 1fr); }
+  [data-process-status] { grid-column: auto; }
+}
+
+@media (max-width: 520px) {
+  .app-header:has(> .studio-process-actions:not([hidden])) .header-actions { grid-area: 4 / 1 / auto / -1; }
+  .studio-process-actions { grid-template-columns: auto auto; }
+  [data-process-status] { grid-column: 1 / -1; }
+}
+
+.status-badge[data-status="preparing"],
+.status-badge[data-status="solving"] {
+  background: #153b43;
+  color: var(--accent);
+}
+
+.review-empty {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  display: grid;
+  justify-items: center;
+  gap: 0.75rem;
+  max-width: min(24rem, 80%);
+  border: 1px solid rgb(255 255 255 / 9%);
+  border-radius: 0.4rem;
+  background: rgb(12 16 22 / 94%);
+  color: #dbe4ec;
+  padding: 1rem 1.25rem;
+  text-align: center;
+  transform: translate(-50%, -50%);
+}
+
+.review-empty[hidden] {
+  display: none;
+}
+
+.review-empty p {
+  margin: 0;
+  font-size: 0.85rem;
+  line-height: 1.4;
+}
+
+.script-link-note {
+  margin: 0.4rem 0 0;
+  color: #8895a0;
+  font-size: 0.72rem;
+  line-height: 1.35;
+}
+
+/* Model Property Categorical Legend */
+.model-legend {
+  padding: 0.25rem 0.5rem 0.5rem;
+}
+
+.model-legend-list {
+  display: grid;
+  gap: 0.25rem;
+}
+
+.model-legend-chip {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  width: 100%;
+  padding: 0.3rem 0.45rem;
+  background: var(--graphite-raised);
+  border: 1px solid var(--graphite-line);
+  border-radius: 0.25rem;
+  color: var(--chrome-text);
+  font-family: inherit;
+  font-size: 0.72rem;
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.12s ease, border-color 0.12s ease;
+}
+
+.model-legend-chip:hover {
+  background: var(--graphite-highlight);
+  border-color: var(--chrome-text-3);
+}
+
+.model-legend-swatch {
+  flex: 0 0 auto;
+  width: 0.65rem;
+  height: 0.65rem;
+  border-radius: 0.15rem;
+  border: 1px solid rgb(255 255 255 / 20%);
+}
+
+.model-legend-label {
+  flex: 1 1 auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+}
+
+.model-legend-tally {
+  flex: 0 0 auto;
+  color: var(--chrome-text-3);
+  font-family: var(--font-mono);
+  font-size: 0.65rem;
+  padding: 0.05rem 0.25rem;
+  background: rgb(0 0 0 / 25%);
+  border-radius: 0.2rem;
+}
+
+
+/* Review controls keep their place; the wide tables have their own drawer. */
+.display-strip { display: block; }
+.review-section { border-bottom: 1px solid var(--graphite-line); padding-bottom: 0.65rem; }
+.cockpit-rail .review-section > summary {
+  margin: 0; padding: 0.6rem 0; cursor: pointer;
+  font-size: 0.8rem; letter-spacing: 0.06em; text-transform: uppercase;
+}
+.review-section .rail-find { padding-inline: 0; }
+.review-section .object-list { max-height: 24rem; overflow: auto; }
+
+/* Display stays reachable even when the review rail is closed. The tint keeps
+   labels legible over both the white canvas and coloured result surfaces. */
+/* Offset clears the rail toggle, which is 1.75rem wide and now sits at the
+   chrome inset. It used to be a flat 2.5rem while the toggle sat at
+   left: 0, so a 1.75rem-wide control and its 3px focus ring overlapped the
+   disclosure - the two controls a reader needs first in an unfamiliar viewport
+   covered each other. */
+.display-palette {
+  position: absolute;
+  z-index: 5;
+  top: var(--viewport-chrome, 0.75rem);
+  left: calc(var(--viewport-chrome, 0.75rem) + 2.25rem);
+  max-width: calc(100% - 3.25rem);
+  /* Ends above the result legend when one is showing (--legend-clearance is
+     measured in app.js), so the colour bar is never drawn under the palette. */
+  max-height: calc(100% - var(--viewport-chrome, 0.75rem) - max(3.75rem, var(--legend-clearance, 0px) + 0.5rem));
+  overflow: auto;
+  overflow-anchor: none;
+  overscroll-behavior: contain;
+  padding: 0;
+  border: 1px solid #65747c;
+  border-radius: 0.6rem;
+  background: rgb(27 37 44 / 94%);
+  backdrop-filter: blur(12px);
+  color: var(--chrome-text);
+  color-scheme: dark;
+  box-shadow: 0 0.4rem 1.4rem rgb(14 20 24 / 18%);
+  scrollbar-color: #65747c transparent;
+}
+.display-palette[hidden] { display: none; }
+.display-palette[open] { width: 21rem; }
+.display-palette > summary {
+  padding: 0.6rem 0.8rem;
+  min-height: 2.5rem;
+  cursor: pointer;
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+.display-palette > summary:hover { color: var(--accent); }
+.display-palette[open] > summary { border-bottom: 1px solid var(--graphite-line); }
+.display-palette-content { padding: 0 0.65rem 0.6rem; }
+.display-palette h2 {
+  margin: 0.8rem 0 0.4rem;
+  font-size: 0.7rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--chrome-text-1);
+}
+.display-palette .body-head { gap: 0.3rem; }
+.display-palette .body-toggle { min-height: 1.75rem; }
+.display-palette .body-name { white-space: normal; }
+.display-palette .body-row { padding: 0.25rem 0.3rem; }
+.display-palette .body-row[data-body-visible="true"] { background: rgb(94 216 229 / 7%); }
+.display-palette button {
+  border-color: #65747c;
+  background: var(--sidebar-control);
+  color: var(--chrome-text);
+}
+.display-palette .body-caret { color: var(--chrome-text-1); }
+.display-palette .meta,
+.display-palette .layer-toggle { color: var(--chrome-text-1); }
+.display-palette .body-metric { color: var(--chrome-text-1); }
+
+/* A group heading with one control at its end: "Show values" belongs to the
+   whole Supports, loads & vectors group, not to any one row. */
+.display-group-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+.display-group-head h2 { flex: 1 1 auto; }
+.value-labels-toggle {
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+  min-height: 1.5rem;
+  color: var(--chrome-text-1);
+  font-size: 0.75rem;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+/* Cut view: a three-way segmented control, then the mode's own controls. */
+.cut-view-modes {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  border: 1px solid #65747c;
+  border-radius: 0.3rem;
+  overflow: hidden;
+}
+.cut-view-modes label {
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-height: 1.75rem;
+  padding: 0 0.6rem;
+  color: var(--chrome-text-1);
+  font-size: 0.78rem;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.cut-view-modes label + label { border-left: 1px solid #65747c; }
+.cut-view-modes input {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  opacity: 0;
+  cursor: inherit;
+}
+.cut-view-modes label:hover { color: var(--chrome-text); background: var(--sidebar-control); }
+.cut-view-modes label:has(input:checked) {
+  background: rgb(94 216 229 / 16%);
+  color: var(--chrome-text);
+  font-weight: 600;
+}
+/* Dimmer text alone read as a quieter option, not an unavailable one. The
+   hatch says "not now" while the name stays readable (#8895a0 is 4.9:1 on the
+   palette). */
+.cut-view-modes label:has(input:disabled) {
+  color: var(--chrome-text-3);
+  background: repeating-linear-gradient(135deg, transparent 0 4px, rgb(255 255 255 / 6%) 4px 8px);
+  cursor: not-allowed;
+}
+.cut-view-modes label:has(input:focus-visible) {
+  outline: 2px solid var(--focus-on-dark);
+  outline-offset: -2px;
+}
+.cut-view-hint {
+  margin: 0.3rem 0 0;
+  color: var(--chrome-text-1);
+  font-size: 0.72rem;
+}
+.cut-view-selection {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-top: 0.45rem;
+  color: var(--chrome-text-1);
+  font-size: 0.75rem;
+}
+.cut-view-selection button {
+  width: auto;
+  min-height: 1.5rem;
+  padding: 0.2rem 0.65rem;
+  font-size: 0.75rem;
+}
+
+/* Two native range inputs over one track. The inputs ignore the pointer and
+   only their thumbs take it, so either handle can be grabbed. */
+.cut-view-ranges {
+  display: grid;
+  grid-template-columns: 0.75rem minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: 0.5rem;
+  row-gap: 0.15rem;
+  margin-top: 0.45rem;
+}
+.cut-axis-name {
+  color: var(--chrome-text-1);
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+}
+.cut-axis-readout {
+  min-width: 7.5rem;
+  color: var(--chrome-text);
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  white-space: nowrap;
+}
+/* Each end of the readout is a value you can click to type over: dotted, like
+   a field, not boxed like a button. */
+.display-palette .cut-axis-readout button {
+  width: auto;
+  min-height: 1.5rem;
+  padding: 0 0.15rem;
+  border: 0;
+  border-bottom: 1px dotted var(--chrome-text-1);
+  border-radius: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: text;
+}
+.display-palette .cut-axis-readout button:hover { border-bottom-color: var(--accent); }
+.display-palette .cut-axis-readout input {
+  width: 5.5em;
+  min-height: 1.5rem;
+  padding: 0 0.25rem;
+  border: 1px solid var(--accent);
+  border-radius: 0.15rem;
+  background: var(--sidebar-control);
+  color: var(--chrome-text);
+  font: inherit;
+  text-align: right;
+}
+.display-palette .cut-axis-readout input[aria-invalid="true"] { border-color: var(--danger-on-dark); }
+.cut-range {
+  /* The handle positions as 0-1 fractions, set inline per axis. */
+  --lo: 0;
+  --hi: 1;
+  --thumb: 14px;
+  position: relative;
+  height: 1.5rem;
+}
+.cut-range::before,
+.cut-range-fill {
+  content: "";
+  position: absolute;
+  top: 50%;
+  height: 2px;
+  margin-top: -1px;
+  border-radius: 1px;
+}
+.cut-range::before {
+  left: calc(var(--thumb) / 2);
+  right: calc(var(--thumb) / 2);
+  background: #65747c;
+}
+.cut-range-fill {
+  left: calc(var(--lo) * (100% - var(--thumb)) + var(--thumb) / 2);
+  right: calc((1 - var(--hi)) * (100% - var(--thumb)) + var(--thumb) / 2);
+  background: var(--accent);
+}
+.cut-range input[type="range"] {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  background: none;
+  pointer-events: none;
+  -webkit-appearance: none;
+  appearance: none;
+}
+.cut-range input[type="range"]:focus-visible { outline: none; }
+.cut-range input[type="range"]::-webkit-slider-runnable-track { height: 100%; background: none; }
+.cut-range input[type="range"]::-moz-range-track { background: none; }
+.cut-range input[type="range"]::-webkit-slider-thumb {
+  width: var(--thumb);
+  height: var(--thumb);
+  margin-top: calc((1.5rem - var(--thumb)) / 2);
+  border: 2px solid var(--accent);
+  border-radius: 50%;
+  background: var(--graphite);
+  cursor: grab;
+  pointer-events: auto;
+  -webkit-appearance: none;
+  appearance: none;
+}
+.cut-range input[type="range"]::-moz-range-thumb {
+  box-sizing: border-box;
+  width: var(--thumb);
+  height: var(--thumb);
+  border: 2px solid var(--accent);
+  border-radius: 50%;
+  background: var(--graphite);
+  cursor: grab;
+  pointer-events: auto;
+}
+.cut-range input[type="range"]:active::-webkit-slider-thumb { cursor: grabbing; background: var(--accent); }
+.cut-range input[type="range"]:active::-moz-range-thumb { cursor: grabbing; background: var(--accent); }
+.cut-range input[type="range"]:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 3px var(--focus-on-dark); }
+.cut-range input[type="range"]:focus-visible::-moz-range-thumb { box-shadow: 0 0 0 3px var(--focus-on-dark); }
+/* Every field the palette can hold, including the colour select Build mode
+   moves in here, which loses its rail styling on the way. */
+.display-palette input[type="number"],
+.display-palette select {
+  border-color: #65747c;
+  background: var(--sidebar-control);
+  color: var(--chrome-text);
+  font-size: 0.72rem;
+  padding: 0.3rem 0.4rem;
+}
+.display-palette input[type="number"] { font-family: var(--font-mono); }
+.display-palette input:disabled { color: var(--chrome-text-3); }
+
+.group-header[aria-pressed="true"] { color: var(--accent); border-left: 2px solid var(--accent); }
+.review-drawer {
+  grid-area: review; min-width: 0; min-height: 0;
+  background: var(--graphite-raised); color: var(--chrome-text);
+  border-top: 1px solid var(--graphite-line);
+}
+.review-drawer[hidden] { display: none; }
+.review-drawer > summary { padding: 0.55rem 0.85rem; cursor: pointer; font-size: 0.8rem; }
+.review-drawer > summary span { margin-left: 0.75rem; color: var(--chrome-text-2); }
+.review-drawer-content { max-height: min(38vh, 26rem); overflow: auto; padding: 0 1rem 1rem; }
+.review-drawer summary { cursor: pointer; }
+.review-drawer h2 { font-size: 0.8rem; }
+.review-drawer .meta { color: var(--chrome-text-2); }
+.review-findings { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.5rem; }
+.review-diagnostics { border-top: 1px solid var(--graphite-line); margin-top: 1rem; padding-top: 0.75rem; }
+.review-drawer table { width: 100%; border-collapse: collapse; font-size: 0.75rem; }
+.review-drawer th, .review-drawer td { padding: 0.4rem 0.6rem; text-align: left; white-space: nowrap; border-bottom: 1px solid var(--graphite-line); }
+.review-drawer button { background: var(--graphite); color: var(--chrome-text); border: 1px solid var(--graphite-line); border-radius: 0.2rem; padding: 0.35rem; cursor: pointer; }
+.review-drawer button[aria-pressed="true"] { border-color: var(--accent); }
+.review-drawer .contact-review { border-top: 0; }
+.inspector .contact-review svg { width: 100%; }
+@media (max-width: 700px) {
+  .review-findings { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* ---------------------------------------------------------------------------
+   Narrow-viewport placement, last in the file on purpose.
+
+   The viewport's floating controls are placed by rules that live near the end of
+   this stylesheet - .display-palette is defined around line 3960, long after the
+   520px block above. A media query adds no specificity, so an override written
+   in the earlier block loses on source order no matter how specific it looks, and
+   the first attempt at fixing the phone camera row changed nothing measurable:
+   the display palette stayed at 0.75rem and kept painting over the buttons, and
+   all six of them still hit-tested to its <summary>.
+
+   So the phone placement is stated once, here, where it is last and therefore
+   last to be overridden.
+   --------------------------------------------------------------------------- */
+@media (max-width: 520px) {
+  /* The camera row owns the top-right band; the display disclosure steps below
+     it, and the rail toggle keeps the top-left. Nothing else wants that row. */
+  .display-palette {
+    top: 3.75rem;
+    right: 0.75rem;
+    left: auto;
+    max-width: calc(100% - 1.5rem);
+    max-height: calc(100% - 3.75rem - max(3.25rem, var(--legend-clearance, 0px) + 0.5rem));
+  }
+
+  .display-palette[open] {
+    width: auto;
+  }
+
+  .camera-controls {
+    top: 0.75rem;
+    right: 0.75rem;
+    left: auto;
+    bottom: auto;
+    max-width: calc(100% - 4rem);
+    flex-wrap: wrap;
+    justify-content: flex-end;
+  }
+}
+
+
+.select-other {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  padding: 0.25rem;
+  width: min(15rem, calc(100vw - 1rem));
+  max-height: calc(100dvh - 1rem);
+  overflow: auto;
+  overscroll-behavior: contain;
+  border: 1px solid #65747c;
+  border-radius: 0.25rem;
+  background: var(--graphite-raised);
+  color: var(--chrome-text);
+  color-scheme: dark;
+  box-shadow: 0 0.4rem 1.4rem rgb(14 20 24 / 25%);
+}
+.select-other-head { padding: 0.25rem 0.4rem 0.4rem; color: var(--chrome-text-1); font-size: 0.75rem; }
+.select-other-list { max-height: min(12rem, calc(100dvh - 4rem)); overflow: auto; overscroll-behavior: contain; }
+.context-menu-actions { margin-top: 0.2rem; padding-top: 0.2rem; border-top: 1px solid #65747c; }
+.select-other > button, .context-menu-actions button, .select-other-list button {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  width: 100%;
+  min-height: 1.85rem;
+  padding: 0.25rem 0.4rem;
+  border: 0;
+  border-left: 2px solid transparent;
+  border-radius: 0.15rem;
+  background: transparent;
+  color: var(--chrome-text);
+  text-align: left;
+  font: inherit;
+  font-size: 0.8rem;
+}
+.select-other-list strong { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
+.select-other-list span { flex: 0 1 5rem; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--chrome-text-1); font-size: 0.7rem; }
+.select-other button:not(:disabled):hover, .select-other button:focus-visible { background: var(--graphite-highlight); outline: 1px solid var(--accent); outline-offset: -1px; }
+.select-other button[aria-checked="true"] { border-left-color: #f59e0b; }
+.select-other button:disabled { opacity: 0.4; }
+[data-pick-open]::after { content: "\203a"; margin-left: auto; }

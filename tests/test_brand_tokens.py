@@ -78,7 +78,8 @@ def test_viewer_uses_no_undefined_custom_properties() -> None:
     lifting - a broken microinteraction no test could see and no browser
     reports.
     """
-    css = VIEWER_CSS.read_text(encoding="utf-8")
+    css_files = [VIEWER_CSS, *sorted((VIEWER_CSS.parent / "styles").glob("*.css"))]
+    css = "\n".join(path.read_text(encoding="utf-8") for path in css_files)
     declared = set(re.findall(r"^\s*(--[\w-]+):", css, re.MULTILINE))
     used = set(re.findall(r"var\(\s*(--[\w-]+)\s*\)", css))
     assert used - declared == set()

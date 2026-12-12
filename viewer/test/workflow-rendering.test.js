@@ -1,12 +1,23 @@
 import assert from "node:assert/strict";
-import { readFile } from "node:fs/promises";
+import { readdir, readFile } from "node:fs/promises";
 import path from "node:path";
 import test from "node:test";
 
 const viewerRoot = new URL("..", import.meta.url);
 
 async function readViewerFile(...parts) {
-  return readFile(new URL(path.posix.join(...parts), viewerRoot), "utf8");
+  const joined = path.posix.join(...parts);
+  if (joined === "src/styles.css") {
+    const base = await readFile(new URL("src/styles.css", viewerRoot), "utf8");
+    const extraNames = (await readdir(new URL("src/styles/", viewerRoot)))
+      .filter((name) => name.endsWith(".css"))
+      .sort();
+    const extras = await Promise.all(
+      extraNames.map((name) => readFile(new URL(`src/styles/${name}`, viewerRoot), "utf8"))
+    );
+    return [base, ...extras].join("\n");
+  }
+  return readFile(new URL(joined, viewerRoot), "utf8");
 }
 
 test("workflow rendering styles horizontal tables and visible focus", async () => {

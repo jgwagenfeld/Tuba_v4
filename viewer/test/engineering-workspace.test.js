@@ -52,7 +52,7 @@ test("field and geometry state labels keep readable engineering names", () => {
 });
 
 test("rail tools wrap and bundle replacement clears measured points", () => {
-  const styles = readFileSync(new URL("../src/styles.css", import.meta.url), "utf8");
+  const styles = readFileSync(new URL("../src/styles/review-rail.css", import.meta.url), "utf8");
   const app = readFileSync(new URL("../src/app.js", import.meta.url), "utf8");
   assert.match(styles, /\.rail-utility\s*\{[^}]*flex-wrap:\s*wrap/s);
   assert.match(app, /async function loadBundle\([\s\S]*?currentState = startupConfig\.embed[\s\S]*?measurementPoints = \[\];\s*measuring = false;/);
