@@ -7,10 +7,7 @@ from math import isfinite
 from typing import Any
 
 from tuba.refs import EntityRef
-from tuba.visualization.schema import SceneValidationError
-
-
-SCENE_SCHEMA_VERSION = "visualization.scene.v1"
+from tuba.visualization.schema import LAYER_CATEGORIES, SCENE_SCHEMA_VERSION, SceneValidationError
 
 
 @dataclass
@@ -185,11 +182,6 @@ class Overlay:
         _add_optional(data, "name", self.name, skip_empty=True)
         data.update(self.extra)
         return data
-
-
-#: The four layer categories. Each is a rule, not a bucket:
-#: what was authored, what was solved, what came back, what comments on it.
-LAYER_CATEGORIES = ("design", "analysis_mesh", "results", "annotations")
 
 
 @dataclass

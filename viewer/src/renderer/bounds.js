@@ -89,7 +89,130 @@ export function worldUnitsPerPixel(graph, viewport) {
   return (2 * depth * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2)) / viewport.height;
 }
 
+export function isNumericView(value) {
+  return ArrayBuffer.isView(value) && !(value instanceof DataView);
+}
+
+// Convert either a flat typed/JS coordinate array or nested [[x, y, z], ...]
+// tuples directly into a pre-allocated Float32Array without intermediate .flat()
+// arrays. Returns null if empty, misaligned, or containing non-finite numbers.
+export function toFlatFloat32Positions(vertices) {
+  if (isNumericView(vertices)) {
+    if (vertices.length === 0 || vertices.length % 3 !== 0) return null;
+    const out = new Float32Array(vertices.length);
+    for (let i = 0; i < vertices.length; i += 1) {
+      const value = Number(vertices[i]);
+      if (!Number.isFinite(value)) return null;
+      out[i] = value;
+    }
+    return out;
+  }
+  if (!Array.isArray(vertices) || vertices.length === 0) return null;
+  if (typeof vertices[0] === "number") {
+    if (vertices.length % 3 !== 0) return null;
+    const out = new Float32Array(vertices.length);
+    for (let i = 0; i < vertices.length; i += 1) {
+      const value = vertices[i];
+      if (typeof value !== "number" || !Number.isFinite(value)) return null;
+      out[i] = value;
+    }
+    return out;
+  }
+  const out = new Float32Array(vertices.length * 3);
+  for (let i = 0; i < vertices.length; i += 1) {
+    const point = vertices[i];
+    if (!Array.isArray(point) || point.length < 3) return null;
+    const x = Number(point[0]);
+    const y = Number(point[1]);
+    const z = Number(point[2]);
+    if (!Number.isFinite(x) || !Number.isFinite(y) || !Number.isFinite(z)) return null;
+    const base = i * 3;
+    out[base] = x;
+    out[base + 1] = y;
+    out[base + 2] = z;
+  }
+  return out;
+}
+
+// Convert triangle/quad face arrays or flat typed index buffers into a single
+// flat Uint32Array without intermediate .flatMap() tuple allocations.
+export function toFlatTriangleIndices(faces) {
+  if (isNumericView(faces)) {
+    if (faces.length === 0) return null;
+    return faces instanceof Uint32Array || faces instanceof Uint16Array ? faces : new Uint32Array(faces);
+  }
+  if (!Array.isArray(faces) || faces.length === 0) return null;
+  if (typeof faces[0] === "number") {
+    const out = new Uint32Array(faces.length);
+    for (let i = 0; i < faces.length; i += 1) out[i] = faces[i];
+    return out;
+  }
+  let total = 0;
+  for (let i = 0; i < faces.length; i += 1) {
+    const face = faces[i];
+    if (Array.isArray(face)) total += face.length === 4 ? 6 : face.length;
+    else total += 1;
+  }
+  const out = new Uint32Array(total);
+  let cursor = 0;
+  for (let i = 0; i < faces.length; i += 1) {
+    const face = faces[i];
+    if (Array.isArray(face)) {
+      if (face.length === 4) {
+        out[cursor++] = face[0];
+        out[cursor++] = face[1];
+        out[cursor++] = face[2];
+        out[cursor++] = face[0];
+        out[cursor++] = face[2];
+        out[cursor++] = face[3];
+      } else {
+        for (let j = 0; j < face.length; j += 1) out[cursor++] = face[j];
+      }
+    } else {
+      out[cursor++] = face;
+    }
+  }
+  return out;
+}
+
+export function toFlatEdgeIndices(edges) {
+  if (isNumericView(edges)) {
+    if (edges.length === 0) return null;
+    return edges instanceof Uint32Array || edges instanceof Uint16Array ? edges : new Uint32Array(edges);
+  }
+  if (!Array.isArray(edges) || edges.length === 0) return null;
+  if (typeof edges[0] === "number") {
+    const out = new Uint32Array(edges.length);
+    for (let i = 0; i < edges.length; i += 1) out[i] = edges[i];
+    return out;
+  }
+  let total = 0;
+  for (let i = 0; i < edges.length; i += 1) total += Array.isArray(edges[i]) ? edges[i].length : 1;
+  const out = new Uint32Array(total);
+  let cursor = 0;
+  for (let i = 0; i < edges.length; i += 1) {
+    const edge = edges[i];
+    if (Array.isArray(edge)) {
+      for (let j = 0; j < edge.length; j += 1) out[cursor++] = edge[j];
+    } else {
+      out[cursor++] = edge;
+    }
+  }
+  return out;
+}
+
 export function numericPoints(points) {
+  if (isNumericView(points)) {
+    if (points.length < 3 || points.length % 3 !== 0) return [];
+    const result = [];
+    for (let i = 0; i < points.length; i += 3) {
+      const x = Number(points[i]);
+      const y = Number(points[i + 1]);
+      const z = Number(points[i + 2]);
+      if (Number.isFinite(x) && Number.isFinite(y) && Number.isFinite(z)) result.push([x, y, z]);
+    }
+    return result;
+  }
   return Array.isArray(points) ? points.map(numericPoint).filter(Boolean) : [];
 }
 
@@ -130,6 +253,19 @@ export function darkenColor(color) {
 }
 
 export function readPoints(points) {
+  if (isNumericView(points)) {
+    if (points.length < 3 || points.length % 3 !== 0) return [];
+    const result = [];
+    for (let i = 0; i < points.length; i += 3) {
+      const x = Number(points[i]);
+      const y = Number(points[i + 1]);
+      const z = Number(points[i + 2]);
+      if (Number.isFinite(x) && Number.isFinite(y) && Number.isFinite(z)) {
+        result.push(new THREE.Vector3(x, y, z));
+      }
+    }
+    return result;
+  }
   if (!Array.isArray(points)) {
     return [];
   }

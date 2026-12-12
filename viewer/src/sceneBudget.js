@@ -18,9 +18,31 @@ function limit(kind, count) {
   }
 }
 
+function isNumericView(value) {
+  return ArrayBuffer.isView(value) && !(value instanceof DataView);
+}
+
+function pointCount(value) {
+  if (isNumericView(value)) return Math.floor(value.length / 3);
+  if (!Array.isArray(value)) return 0;
+  return value.length > 0 && typeof value[0] === "number" ? Math.floor(value.length / 3) : value.length;
+}
+
 function triangleCount(faces) {
+  if (isNumericView(faces)) return faces.length / 3;
   if (!Array.isArray(faces)) return 0;
   return faces.reduce((count, face) => count + (Array.isArray(face) ? (face.length === 4 ? 6 : face.length) : 1), 0) / 3;
+}
+
+export function validateSceneCounts(bundle = {}) {
+  const scene = bundle.scene ?? bundle;
+  const objects = scene.objects?.length ? scene.objects : bundle.objects ?? scene.objects ?? [];
+  const assets = scene.geometry_assets?.length ? scene.geometry_assets : bundle.geometryAssets ?? scene.geometry_assets ?? [];
+  const payloads = bundle.geometryPayloads ?? [];
+  limit("objects", objects.length);
+  limit("assets", assets.length);
+  limit("assets", payloads.length);
+  return { scene, objects, assets, payloads };
 }
 
 export function tubeTessellation(config = {}) {
@@ -75,13 +97,7 @@ export function validateJsonBudget(value, budget = { values: 0 }) {
 }
 
 export function validateSceneBudget(bundle = {}, generatedAssets) {
-  const scene = bundle.scene ?? bundle;
-  const objects = scene.objects?.length ? scene.objects : bundle.objects ?? scene.objects ?? [];
-  const assets = scene.geometry_assets?.length ? scene.geometry_assets : bundle.geometryAssets ?? scene.geometry_assets ?? [];
-  const payloads = bundle.geometryPayloads ?? [];
-  limit("objects", objects.length);
-  limit("assets", assets.length);
-  limit("assets", payloads.length);
+  const { scene, objects, assets, payloads } = validateSceneCounts(bundle);
   const totals = { points: 0, faces: 0, instances: 0, generatedVertices: 0, generatedFaces: 0, texturePixels: 0 };
   let values = 0;
   const seen = new Set();
@@ -90,6 +106,11 @@ export function validateSceneBudget(bundle = {}, generatedAssets) {
     if (!counted) limit("values", ++values);
     if (!item || typeof item !== "object" || seen.has(item)) return;
     seen.add(item);
+    if (isNumericView(item)) {
+      if (item.length) limit("depth", depth + 1);
+      limit("values", values += item.length);
+      return;
+    }
     if (Array.isArray(item)) {
       if (item.length) limit("depth", depth + 1);
       limit("values", values += item.length);
@@ -99,10 +120,18 @@ export function validateSceneBudget(bundle = {}, generatedAssets) {
       return;
     }
     for (const [key, child] of Object.entries(item)) {
-      if (Array.isArray(child)) {
-        if (["points", "vertices", "base_points", "base_vertices", "cold_points", "volume_vertices", "starts", "ends", "start_points", "end_points", "arrow_starts", "arrow_ends", "crest_points"].includes(key)) totals.points += child.length;
-        if (["faces", "triangles", "indices", "surface_edge_indices", "volume_edge_indices"].includes(key)) totals.faces += triangleCount(child);
-        if (["instances", "samples", "stations", "glyphs", "starts", "start_points", "arrow_starts"].includes(key)) totals.instances += child.length;
+      if (Array.isArray(child) || isNumericView(child)) {
+        if (["points", "vertices", "base_points", "base_vertices", "cold_points", "volume_vertices", "starts", "ends", "start_points", "end_points", "arrow_starts", "arrow_ends", "crest_points"].includes(key)) {
+          totals.points += pointCount(child);
+        }
+        if (["faces", "triangles", "indices", "surface_edge_indices", "volume_edge_indices"].includes(key)) {
+          totals.faces += triangleCount(child);
+        }
+        if (["instances", "samples", "stations", "glyphs", "starts", "start_points", "arrow_starts"].includes(key)) {
+          totals.instances += ["starts", "start_points", "arrow_starts"].includes(key) && isNumericView(child)
+            ? pointCount(child)
+            : child.length;
+        }
         for (const kind of ["points", "faces", "instances"]) limit(kind, totals[kind]);
       }
       walk(child, depth + 1);
@@ -134,11 +163,16 @@ export function validateSceneBudget(bundle = {}, generatedAssets) {
     } else if (format === "mesh") {
       const faces = triangleCount(config.triangles ?? config.faces ?? config.indices ?? payload.faces ?? payload.indices ?? config.mesh?.faces);
       // Crease splitting and the user-toggleable triangle wireframe can duplicate positions.
-      totals.generatedVertices += Math.max(faces * 9, (config.vertices ?? payload.vertices ?? config.mesh?.vertices)?.length ?? 0) * morphCopies;
-      totals.generatedVertices += (config.volume_vertices?.length ?? 0) + (config.volume_edge_indices?.length ?? 0) * 2;
+      const vertexCount = pointCount(config.vertices ?? payload.vertices ?? config.mesh?.vertices);
+      const volumeVertexCount = pointCount(config.volume_vertices);
+      const volumeEdgeCount = isNumericView(config.volume_edge_indices)
+        ? Math.floor(config.volume_edge_indices.length / 2)
+        : (config.volume_edge_indices?.length ?? 0);
+      totals.generatedVertices += Math.max(faces * 9, vertexCount) * morphCopies;
+      totals.generatedVertices += volumeVertexCount + volumeEdgeCount * 2;
       totals.generatedFaces += faces * morphCopies;
     } else if (format === "tuyau_subpoint_glyphs") {
-      const count = (config.starts ?? config.start_points)?.length ?? 0;
+      const count = pointCount(config.starts ?? config.start_points);
       // A received payload can be referenced by more than one rendered asset.
       limit("generatedInstances", generatedInstances += count);
       const radial = Math.max(4, Math.min(16, Math.floor(Number(config.radial_segments) || 8)));

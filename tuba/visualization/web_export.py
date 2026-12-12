@@ -9,9 +9,9 @@ import shutil
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
-from uuid import uuid4
 
 from tuba.visualization.scene import VisualizationScene
+from tuba.visualization.schema import validate_scene_document
 
 
 @dataclass(frozen=True)
@@ -84,6 +84,7 @@ def write_scene_bundle(
             _write_json(root / asset_payload["uri"], geometry_payload, compact=True)
 
     # Validate the payload that consumers will actually read.
+    validate_scene_document(scene_payload)
     VisualizationScene.from_dict(scene_payload).validate()
 
     _write_json(metadata_dir / "objects.json", scene_payload["objects"])

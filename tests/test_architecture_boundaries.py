@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import ast
 import collections
+import re
 from pathlib import Path
 
 import pytest
@@ -169,3 +170,73 @@ def test_atomic_io_primitives(tmp_path):
 
     with pytest.raises(ValueError):
         atomic_json(target, {"x": float("nan")}, allow_nan=False)
+
+
+_JS_IMPORT_RE = re.compile(r'from\s+["\'](\.[^"\']+)["\']')
+
+
+def _js_import_graph(root: Path) -> dict[str, set[str]]:
+    graph: dict[str, set[str]] = {}
+    for path in sorted(root.glob("*.js")):
+        targets: set[str] = set()
+        for rel in _JS_IMPORT_RE.findall(path.read_text(encoding="utf-8")):
+            resolved = (path.parent / rel).resolve()
+            targets.add(str(resolved))
+        graph[str(path.resolve())] = targets
+    return graph
+
+
+def _find_directed_cycle(graph: dict[str, set[str]]) -> list[str] | None:
+    color: dict[str, int] = {}
+    stack: list[str] = []
+
+    def dfs(node: str) -> list[str] | None:
+        color[node] = 1
+        stack.append(node)
+        for neighbor in sorted(graph.get(node, set())):
+            if neighbor not in graph:
+                continue
+            state = color.get(neighbor, 0)
+            if state == 1:
+                idx = stack.index(neighbor)
+                return stack[idx:] + [neighbor]
+            if state == 0:
+                found = dfs(neighbor)
+                if found is not None:
+                    return found
+        stack.pop()
+        color[node] = 2
+        return None
+
+    for node in sorted(graph):
+        if color.get(node, 0) == 0:
+            found = dfs(node)
+            if found is not None:
+                return found
+    return None
+
+
+def test_viewer_modular_subpackages_stay_acyclic_and_layered():
+    viewer_src = REPO_ROOT / "viewer" / "src"
+    renderer_dir = viewer_src / "renderer"
+    app_dir = viewer_src / "app"
+    app_entry = (viewer_src / "app.js").resolve()
+
+    renderer_graph = _js_import_graph(renderer_dir)
+    assert renderer_graph, "Expected modular files under viewer/src/renderer/"
+    renderer_cycle = _find_directed_cycle(renderer_graph)
+    assert renderer_cycle is None, f"Cycle detected in viewer/src/renderer/: {renderer_cycle}"
+    for source, targets in renderer_graph.items():
+        for target in targets:
+            target_path = Path(target)
+            assert target_path != app_entry and app_dir.resolve() not in target_path.parents, (
+                f"Renderer module {Path(source).name} must not depend on app controller {target}"
+            )
+
+    app_graph = _js_import_graph(app_dir)
+    assert app_graph, "Expected modular controllers under viewer/src/app/"
+    app_cycle = _find_directed_cycle(app_graph)
+    assert app_cycle is None, f"Cycle detected in viewer/src/app/: {app_cycle}"
+
+    entry_css_lines = len((viewer_src / "styles.css").read_text(encoding="utf-8").splitlines())
+    assert entry_css_lines <= 800, f"Landing viewer/src/styles.css regrew to {entry_css_lines} lines"

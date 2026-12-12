@@ -104,8 +104,10 @@ export async function loadSceneBundleFromUrl(baseUrl = ".", fetcher = globalThis
     ? scene.geometry_assets
     : await readJson("geometry/geometry_assets.json");
   validateSceneBudget({ scene, objects, geometryAssets }, []);
-  const geometryPayloads = await readGeometryPayloads(scene.geometry_assets ?? geometryAssets, readJson);
-  validateSceneBudget({ scene, objects, geometryAssets, geometryPayloads }, []);
+  const { payloads: geometryPayloads, fetchedExternal } = await readGeometryPayloads(scene.geometry_assets ?? geometryAssets, readJson);
+  if (fetchedExternal) {
+    validateSceneBudget({ scene, objects, geometryAssets, geometryPayloads }, []);
+  }
 
   const reviewResult = await loadOptionalReview(normalized, async (url) => {
     const response = await fetcher(url);
@@ -136,7 +138,7 @@ async function readGeometryPayloads(assets, readJson) {
     const loaded = await Promise.all(batch.map(({ asset }) => readJson(asset.uri)));
     batch.forEach(({ index }, batchIndex) => { payloads[index] = loaded[batchIndex]; });
   }
-  return payloads.filter(Boolean);
+  return { payloads: payloads.filter(Boolean), fetchedExternal: requested.length > 0 };
 }
 
 function manifestGeometryPayload(asset) {

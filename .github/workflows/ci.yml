@@ -27,6 +27,51 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           TUBA_APPROVED_ENVIRONMENTS: code-aster
 
+  quality-gates:
+    permissions:
+      contents: read
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@c18668ad3cf93ea998bef934396af7bb5c839dc7 # v10.2.0
+        with:
+          python-version: "3.14"
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: viewer/package-lock.json
+      - run: uv sync --extra dev --locked
+      - run: npm ci
+        working-directory: viewer
+      - name: Lint Python core defects and refactored packages
+        run: >-
+          uvx ruff check --select E9,F63,F7,F811,F821 tuba/
+          && uvx ruff check
+          tuba/_io.py tuba/_gmsh.py tuba/_worker.py tuba/canonical.py
+          tuba/script_lint.py tuba/study_review.py tuba/geometry/bends.py
+          tuba/analysis/ tuba/studio/
+          tuba/visualization/schema.py tuba/visualization/scene.py tuba/visualization/web_export.py
+      - name: Verify architecture boundaries, scene schema, and hardening gates
+        run: >-
+          uv run python -m pytest
+          tests/test_architecture_boundaries.py
+          tests/test_visualization_scene_schema.py
+          tests/test_runtime_hardening.py
+          tests/test_derived_evaluators.py
+          tests/test_brand_tokens.py -q
+      - name: Verify viewer static contracts and typed-array budget gates
+        working-directory: viewer
+        run: >-
+          node --test
+          test/stylesheet.test.js
+          test/build-identity.test.js
+          test/typed-array-rendering.test.js
+          test/scene-budget.test.js
+      - run: git diff --exit-code
+
   python:
     permissions:
       contents: read

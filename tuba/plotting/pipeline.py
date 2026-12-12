@@ -22,7 +22,7 @@ from tuba.geometry.section_mesh import beam_local_frame, section_loops, straight
 from tuba.solver.aster_loads import node_temperature_entries, resolve_operation_field_groups
 
 if TYPE_CHECKING:
-    from tuba.model import TubaModel
+    from tuba.model import Element, TubaModel
     from tuba.solver.base import FEAResults
 
 try:

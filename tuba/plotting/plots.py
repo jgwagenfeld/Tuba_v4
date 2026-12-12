@@ -17,7 +17,7 @@ import numpy as np
 from tuba.plotting.pipeline import _node_result_vector, _require_result_field
 
 if TYPE_CHECKING:
-    from tuba.model import TubaModel
+    from tuba.model import Element, TubaModel
     from tuba.solver.base import FEAResults
 
 try:

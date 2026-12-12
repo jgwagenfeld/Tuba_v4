@@ -11,13 +11,17 @@ import {
   centerOfBounds,
   darkenColor,
   invalidAsset,
+  isNumericView,
   normalizeBounds,
   opacityForConfig,
   positiveNumber,
   radiusFromBounds,
   readPoint,
   readPoints,
-  sizeOfBounds
+  sizeOfBounds,
+  toFlatEdgeIndices,
+  toFlatFloat32Positions,
+  toFlatTriangleIndices
 } from "./bounds.js";
 import { createLabel, createLoadBadgeSprite, formatLoadBadgeText } from "./valueLabels.js";
 import {
@@ -248,9 +252,15 @@ function createPoint(asset, config, format, state) {
 }
 
 function createTuyauSubpointGlyphs(asset, config, format, state) {
-  const starts = readPoints(config.starts ?? config.start_points);
-  const ends = readPoints(config.ends ?? config.end_points);
-  const count = Math.min(starts.length, ends.length);
+  const rawStarts = config.starts ?? config.start_points;
+  const rawEnds = config.ends ?? config.end_points;
+  const flatStarts = isNumericView(rawStarts) ? rawStarts : null;
+  const flatEnds = isNumericView(rawEnds) ? rawEnds : null;
+  const starts = flatStarts ? null : readPoints(rawStarts);
+  const ends = flatEnds ? null : readPoints(rawEnds);
+  const startCount = flatStarts ? Math.floor(flatStarts.length / 3) : starts.length;
+  const endCount = flatEnds ? Math.floor(flatEnds.length / 3) : ends.length;
+  const count = Math.min(startCount, endCount);
   if (count < 1) {
     return invalidAsset(asset, "TUYAU sub-point glyph assets require start and end point arrays.");
   }
@@ -280,27 +290,38 @@ function createTuyauSubpointGlyphs(asset, config, format, state) {
   const scale = new THREE.Vector3(1, 1, 1);
   const quaternion = new THREE.Quaternion();
   const yAxis = new THREE.Vector3(0, 1, 0);
+  const scratchColor = new THREE.Color();
+  const startPoint = new THREE.Vector3();
+  const endPoint = new THREE.Vector3();
   // Kept raw: an absent value has to stay absent all the way to the pass test and
   // the colour lookup, or `Number(null)` quietly reports it as zero stress.
-  const values = Array.isArray(config.values) ? config.values : [];
-  const legend = subpointLegend(config, values.map(Number), state);
+  const values = Array.isArray(config.values) || isNumericView(config.values) ? config.values : [];
+  const legendValues = isNumericView(values) ? values : values.map(Number);
+  const legend = subpointLegend(config, legendValues, state);
   let written = 0;
 
   for (let index = 0; index < count; index += 1) {
     if (!subpointPassesThreshold(values[index], threshold)) {
       continue;
     }
-    direction.copy(ends[index]).sub(starts[index]);
+    const startVec = flatStarts
+      ? startPoint.set(flatStarts[index * 3], flatStarts[index * 3 + 1], flatStarts[index * 3 + 2])
+      : starts[index];
+    const endVec = flatEnds
+      ? endPoint.set(flatEnds[index * 3], flatEnds[index * 3 + 1], flatEnds[index * 3 + 2])
+      : ends[index];
+    direction.copy(endVec).sub(startVec);
     const length = direction.length();
     if (length <= 1e-12) {
       continue;
     }
-    midpoint.copy(starts[index]).add(ends[index]).multiplyScalar(0.5);
+    midpoint.copy(startVec).add(endVec).multiplyScalar(0.5);
     quaternion.setFromUnitVectors(yAxis, direction.normalize());
     scale.set(1, length, 1);
     matrix.compose(midpoint, quaternion, scale);
     mesh.setMatrixAt(written, matrix);
-    mesh.setColorAt(written, new THREE.Color(colorForSubpointValue(values[index], legend, asset, config)));
+    scratchColor.set(colorForSubpointValue(values[index], legend, asset, config));
+    mesh.setColorAt(written, scratchColor);
     written += 1;
   }
 
@@ -549,23 +570,25 @@ function createCylinder(asset, config, format) {
 function createMesh(asset, config, payload, format, state) {
   const vertices = config.vertices ?? payload.vertices ?? config.mesh?.vertices;
   const faces = config.triangles ?? config.faces ?? config.indices ?? payload.faces ?? payload.indices ?? config.mesh?.faces;
-  if (!Array.isArray(vertices) || vertices.length < 3) {
+  if (!Array.isArray(vertices) && !isNumericView(vertices)) {
     return invalidAsset(asset, "Mesh assets require vertices.");
   }
-  const flatVertices = vertices.flat();
-  if (!flatVertices.every(Number.isFinite)) {
-    return invalidAsset(asset, "Mesh vertices must be finite numbers.");
+  const flatVertices = toFlatFloat32Positions(vertices);
+  if (!flatVertices) {
+    const rawCount = isNumericView(vertices)
+      ? Math.floor(vertices.length / 3)
+      : (typeof vertices[0] === "number" ? Math.floor(vertices.length / 3) : vertices.length);
+    return invalidAsset(asset, rawCount < 3 ? "Mesh assets require vertices." : "Mesh vertices must be finite numbers.");
+  }
+  const vertexCount = flatVertices.length / 3;
+  if (vertexCount < 3) {
+    return invalidAsset(asset, "Mesh assets require vertices.");
   }
   let geometry = new THREE.BufferGeometry();
   geometry.setAttribute("position", new THREE.Float32BufferAttribute(flatVertices, 3));
-  if (Array.isArray(faces) && faces.length > 0) {
-    geometry.setIndex(
-      faces.flatMap((face) =>
-        Array.isArray(face) && face.length === 4
-          ? [face[0], face[1], face[2], face[0], face[2], face[3]]
-          : face
-      )
-    );
+  const flatIndices = toFlatTriangleIndices(faces);
+  if (flatIndices && flatIndices.length > 0) {
+    geometry.setIndex(new THREE.BufferAttribute(flatIndices, 1));
   }
   const memberPoints = MEMBER_SURFACE_SOURCES.has(config.source) ? readPoints(config.points) : [];
   const cornerEdges = memberPoints.length >= 2
@@ -575,15 +598,38 @@ function createMesh(asset, config, payload, format, state) {
   const meshConfig = { opacity: 1, ...config };
   const material = materialForAsset(asset, meshConfig);
   material.side = THREE.DoubleSide;
-  const vertexValues = Array.isArray(config.vertex_values) ? config.vertex_values.map(Number) : [];
-  if (vertexValues.length === vertices.length && vertexValues.every(Number.isFinite)) {
+  const rawVertexValues = config.vertex_values;
+  let vertexValues = null;
+  if (isNumericView(rawVertexValues) && rawVertexValues.length === vertexCount) {
+    let allFinite = true;
+    for (let i = 0; i < rawVertexValues.length; i += 1) {
+      if (!Number.isFinite(rawVertexValues[i])) { allFinite = false; break; }
+    }
+    if (allFinite) vertexValues = rawVertexValues;
+  } else if (Array.isArray(rawVertexValues) && rawVertexValues.length === vertexCount) {
+    const numeric = new Float64Array(vertexCount);
+    let allFinite = true;
+    for (let i = 0; i < vertexCount; i += 1) {
+      const value = Number(rawVertexValues[i]);
+      if (!Number.isFinite(value)) { allFinite = false; break; }
+      numeric[i] = value;
+    }
+    if (allFinite) vertexValues = numeric;
+  }
+  if (vertexValues) {
     const legend = subpointLegend(config, vertexValues, state, asset);
-    const sourceIndices = geometry.userData.sourceVertexIndices ?? vertices.map((_, index) => index);
-    const colors = sourceIndices.flatMap((index) => {
-      const value = vertexValues[index];
-      const color = new THREE.Color(colorForSubpointValue(value, legend, asset, config));
-      return [color.r, color.g, color.b];
-    });
+    const sourceIndices = geometry.userData.sourceVertexIndices;
+    const outputCount = sourceIndices ? sourceIndices.length : vertexCount;
+    const colors = new Float32Array(outputCount * 3);
+    const scratchColor = new THREE.Color();
+    for (let i = 0; i < outputCount; i += 1) {
+      const srcIndex = sourceIndices ? sourceIndices[i] : i;
+      scratchColor.set(colorForSubpointValue(vertexValues[srcIndex], legend, asset, config));
+      const base = i * 3;
+      colors[base] = scratchColor.r;
+      colors[base + 1] = scratchColor.g;
+      colors[base + 2] = scratchColor.b;
+    }
     geometry.setAttribute("color", new THREE.Float32BufferAttribute(colors, 3));
     material.vertexColors = true;
     // Three multiplies vertex colours by the material colour. Left at the
@@ -597,12 +643,12 @@ function createMesh(asset, config, payload, format, state) {
     material.polygonOffsetFactor = Math.max(material.polygonOffsetFactor, 1);
     material.polygonOffsetUnits = Math.max(material.polygonOffsetUnits, 1);
     const opacity = opacityForConfig(meshConfig, 1);
-    const surfaceEdges = config.surface_edge_indices;
+    const flatSurfaceEdges = toFlatEdgeIndices(config.surface_edge_indices);
     let edgeGeometry;
-    if (Array.isArray(surfaceEdges) && surfaceEdges.length > 0) {
+    if (flatSurfaceEdges && flatSurfaceEdges.length > 0) {
       edgeGeometry = new THREE.BufferGeometry();
       edgeGeometry.setAttribute("position", geometry.getAttribute("position"));
-      edgeGeometry.setIndex(surfaceEdges.flat());
+      edgeGeometry.setIndex(new THREE.BufferAttribute(flatSurfaceEdges, 1));
     } else {
       edgeGeometry = new THREE.WireframeGeometry(geometry);
     }
@@ -629,12 +675,12 @@ function createMesh(asset, config, payload, format, state) {
     corners.frustumCulled = false;
     mesh.add(corners);
   }
-  const volumeVertices = config.volume_vertices;
-  const volumeEdgeIndices = config.volume_edge_indices;
-  if (Array.isArray(volumeVertices) && volumeVertices.length > 0 && Array.isArray(volumeEdgeIndices) && volumeEdgeIndices.length > 0) {
+  const flatVolumeVertices = toFlatFloat32Positions(config.volume_vertices);
+  const flatVolumeEdgeIndices = toFlatEdgeIndices(config.volume_edge_indices);
+  if (flatVolumeVertices && flatVolumeVertices.length > 0 && flatVolumeEdgeIndices && flatVolumeEdgeIndices.length > 0) {
     const edgeGeometry = new THREE.BufferGeometry();
-    edgeGeometry.setAttribute("position", new THREE.Float32BufferAttribute(volumeVertices.flat(), 3));
-    edgeGeometry.setIndex(volumeEdgeIndices.flat());
+    edgeGeometry.setAttribute("position", new THREE.Float32BufferAttribute(flatVolumeVertices, 3));
+    edgeGeometry.setIndex(new THREE.BufferAttribute(flatVolumeEdgeIndices, 1));
     const volumeEdges = new THREE.LineSegments(edgeGeometry, meshEdgeMaterial(asset, meshConfig));
     volumeEdges.userData.volumeMeshEdges = true;
     volumeEdges.visible = false;

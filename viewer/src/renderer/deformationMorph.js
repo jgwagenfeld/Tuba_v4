@@ -4,6 +4,7 @@ import { selectionKey } from "../reviewSelection.js";
 import {
   assetMatchesActiveGeometryState,
   isAssetVisible,
+  isNumericView,
   numericPoints,
   positiveNumber
 } from "./bounds.js";
@@ -59,7 +60,9 @@ export function isUndeformedReferenceConfig(asset, config, state) {
 // A result surface with per-vertex values drawn on the solved shape, with the
 // undeformed shape beside it: a solid's stress or displacement skin, a shell's.
 export function isSolvedShapeSurface(format, config) {
-  return format === "mesh" && Array.isArray(config.vertex_values) && Array.isArray(config.base_vertices);
+  return format === "mesh"
+    && (Array.isArray(config.vertex_values) || isNumericView(config.vertex_values))
+    && (Array.isArray(config.base_vertices) || isNumericView(config.base_vertices));
 }
 
 export function visualDeformationMorphConfigs(asset, payload, preparedConfig) {

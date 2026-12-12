@@ -6,7 +6,7 @@ import { RenderPass } from "three/examples/jsm/postprocessing/RenderPass.js";
 import { OutlinePass } from "three/examples/jsm/postprocessing/OutlinePass.js";
 import { OutputPass } from "three/examples/jsm/postprocessing/OutputPass.js";
 import { sceneStage } from "./workflowState.js";
-import { validateSceneBudget } from "./sceneBudget.js";
+import { validateSceneBudget, validateSceneCounts } from "./sceneBudget.js";
 import { relatedSelectionIds, selectionKey } from "./reviewSelection.js";
 import { getVisualDeformationDisplayScale } from "./resultReview.js";
 import { TransparencyRenderer } from "./transparencyRenderer.js";
@@ -119,7 +119,7 @@ export {
 };
 
 export function createThreeSceneGraph(sceneState, options = {}) {
-  validateSceneBudget(sceneState, []);
+  validateSceneCounts(sceneState);
   // Built for the uncut model. Cut view culls whole objects through state, and
   // a graph built without them could not show them again while a handle is
   // dragged outward; updateSceneGraphVisibility hides them instead, and the

@@ -19,6 +19,7 @@ import {
   REFERENCE_GEOMETRY_COLOR,
   REFERENCE_GEOMETRY_OPACITY,
   isInspectionDiagnosticSource,
+  isNumericView,
   numericPoint,
   opacityForConfig,
   parseColor
@@ -128,7 +129,12 @@ function readableReactionConfig(config, state) {
 // what would throw them away.
 function subpointDisplayConfig(asset, config, state) {
   const xray = subpointModeSpec(state).xray;
-  const legend = subpointLegend(config, Array.isArray(config.values) ? config.values.map(Number) : [], state);
+  const legendValues = isNumericView(config.values)
+    ? config.values
+    : Array.isArray(config.values)
+      ? config.values.map(Number)
+      : [];
+  const legend = subpointLegend(config, legendValues, state);
   return {
     ...config,
     xray,

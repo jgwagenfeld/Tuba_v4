@@ -303,8 +303,6 @@ def parse_results(
             instant=instant,
         )
     if "buckling" in inputs:
-        from tuba.solver.parse_buckling import parse_buckling
-
         buckling_inputs = inputs["buckling"]
         if not isinstance(buckling_inputs, Mapping):
             raise RuntimeError(
