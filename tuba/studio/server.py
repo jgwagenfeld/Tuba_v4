@@ -444,7 +444,7 @@ class ProjectStudioServer(PreviewServer):
         self._merge_ifc_references(scene)
         staging = self.out_dir / ".build-staging"
         shutil.rmtree(staging, ignore_errors=True)
-        write_scene_bundle(scene, staging)
+        write_scene_bundle(scene, staging, binary_buffers=True)
         self._swap_bundle("build", staging)
         stale = self.review_stale
         event = {

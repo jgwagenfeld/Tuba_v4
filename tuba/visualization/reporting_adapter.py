@@ -20,13 +20,15 @@ def write_engineering_review_with_scene(
     scene: VisualizationScene | None = None,
     title: str | None = None,
     source: str | Path | None = None,
+    binary_buffers: bool = True,
 ) -> EngineeringReviewOutput:
     """Write a review archive, optionally including an existing web scene.
 
     Use :func:`tuba.reporting.write_engineering_review` when no visualization
     integration is needed. This adapter preserves the established scene-bundle
     layout when a scene is supplied. ``source`` is forwarded to
-    :func:`write_scene_bundle` to publish the authoring script.
+    :func:`write_scene_bundle` to publish the authoring script, and dense numeric
+    geometry arrays are packed into ``geometry/buffers.bin`` by default.
     """
 
     if source is not None and scene is None:
@@ -34,7 +36,7 @@ def write_engineering_review_with_scene(
 
     def write_scene(root: Path) -> str:
         assert scene is not None
-        write_scene_bundle(scene, root, source=source)
+        write_scene_bundle(scene, root, source=source, binary_buffers=binary_buffers)
         return "scene.json"
 
     return write_engineering_review(

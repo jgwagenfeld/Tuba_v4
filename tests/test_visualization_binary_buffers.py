@@ -204,3 +204,41 @@ def test_binary_buffer_corruption_and_schema_rejections(tmp_path: Path):
     bad_uri["buffers"][0]["uri"] = "../secret.bin"
     with pytest.raises(SceneValidationError, match="Unsafe binary buffer URI"):
         validate_scene_document(bad_uri)
+
+
+def test_python_hydration_round_trips_inline_and_external_binary_buffers(tmp_path: Path):
+    from tuba.visualization.buffers import hydrate_config_buffers, hydrate_scene_buffers, load_buffer_views
+
+    scene = _mesh_scene(duplicate_surface=True)
+    bundle = write_scene_bundle(
+        scene,
+        tmp_path / "hydrate_bundle",
+        binary_buffers=True,
+        binary_buffer_threshold=0,
+    )
+    raw = json.loads(bundle.scene_path.read_text(encoding="utf-8"))
+    views = load_buffer_views(bundle.root, raw)
+    hydrated = hydrate_scene_buffers(bundle.root, raw)
+
+    assert "buffers" not in hydrated
+    assert "buffer_views" not in hydrated
+    by_id = {asset["id"]: asset for asset in hydrated["geometry_assets"]}
+    solid1_orig = next(asset for asset in scene.geometry_assets if asset.id == "geometry:solid:1")
+    assert by_id["geometry:solid:1"]["generation_config"]["vertices"] == solid1_orig.generation_config["vertices"]
+    assert by_id["geometry:solid:1"]["generation_config"]["faces"] == solid1_orig.generation_config["faces"]
+    assert by_id["geometry:solid:1"]["generation_config"]["vertex_values"] == solid1_orig.generation_config["vertex_values"]
+
+    tuyau_orig = next(asset for asset in scene.geometry_assets if asset.id == "geometry:tuyau:1")
+    tuyau_ext = json.loads((bundle.root / by_id["geometry:tuyau:1"]["uri"]).read_text(encoding="utf-8"))
+    tuyau_cfg = hydrate_config_buffers(tuyau_ext["generation_config"], views)
+    assert tuyau_cfg["starts"] == tuyau_orig.generation_config["starts"]
+    assert tuyau_cfg["values"] == tuyau_orig.generation_config["values"]
+
+    # Mutating buffer bytes causes load_buffer_views to fail loudly on hash mismatch.
+    bin_path = bundle.root / "geometry" / "buffers.bin"
+    tampered = bytearray(bin_path.read_bytes())
+    tampered[0] ^= 0x01
+    bin_path.write_bytes(bytes(tampered))
+    with pytest.raises(ValueError, match="hash does not match"):
+        hydrate_scene_buffers(bundle.root, raw)
+

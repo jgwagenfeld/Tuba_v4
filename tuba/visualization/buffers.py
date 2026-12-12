@@ -17,6 +17,7 @@ import math
 from array import array
 from dataclasses import dataclass
 from numbers import Integral, Real
+from pathlib import Path
 from typing import Any
 
 # Numeric fields eligible for binary packing, mapped to (kind, components):
@@ -305,3 +306,112 @@ def iter_buffer_view_refs(value: Any) -> list[str]:
         for child in value:
             refs.extend(iter_buffer_view_refs(child))
     return refs
+
+
+def _safe_buffer_path(root: Path, uri: str) -> Path:
+    parts = uri.split("/")
+    if not uri or uri.startswith("/") or "\\" in uri or "://" in uri or any(p in ("", ".", "..") for p in parts):
+        raise ValueError(f"Unsafe binary buffer URI {uri!r}.")
+    resolved_root = root.resolve()
+    target = (resolved_root / uri).resolve()
+    if not target.is_relative_to(resolved_root):
+        raise ValueError(f"Binary buffer URI {uri!r} escapes bundle root.")
+    return target
+
+
+def _unpack_numeric(raw: bytes, dtype: str, components: int) -> list[Any]:
+    buf = array(_ARRAY_TYPECODES[dtype])
+    buf.frombytes(raw)
+    if array("H", [1]).tobytes() != b"\x01\x00":  # pragma: no cover - big-endian host only
+        buf.byteswap()
+    values = buf.tolist()
+    if components == 1:
+        return values
+    return [values[i : i + components] for i in range(0, len(values), components)]
+
+
+def load_buffer_views(root: str | Path, scene_payload: dict[str, Any]) -> dict[str, list[Any]]:
+    """Verify and unpack all binary buffer views referenced by *scene_payload*."""
+    buffers = scene_payload.get("buffers") or []
+    buffer_views = scene_payload.get("buffer_views") or []
+    if not buffers and not buffer_views:
+        return {}
+
+    bundle_root = Path(root)
+    blobs: dict[str, bytes] = {}
+    for entry in buffers:
+        buf_id = entry["id"]
+        if buf_id in blobs:
+            raise ValueError(f"Duplicate binary buffer id {buf_id!r}.")
+        target = _safe_buffer_path(bundle_root, entry["uri"])
+        data = target.read_bytes()
+        if len(data) != int(entry["byte_length"]):
+            raise ValueError(
+                f"Binary buffer {buf_id!r} byte length mismatch: expected {entry['byte_length']}, got {len(data)}."
+            )
+        digest = f"sha256:{hashlib.sha256(data).hexdigest()}"
+        if entry.get("sha256") != digest:
+            raise ValueError(f"Binary buffer {buf_id!r} hash does not match bytes.")
+        blobs[buf_id] = data
+
+    unpacked: dict[str, list[Any]] = {}
+    for view in buffer_views:
+        view_id = view["id"]
+        if view_id in unpacked:
+            raise ValueError(f"Duplicate binary buffer_view id {view_id!r}.")
+        buf_id = view["buffer"]
+        if buf_id not in blobs:
+            raise ValueError(f"Binary buffer_view {view_id!r} references unknown buffer {buf_id!r}.")
+        dtype = view["dtype"]
+        if dtype not in DTYPE_ITEMSIZE:
+            raise ValueError(f"Unsupported binary buffer_view dtype {dtype!r}.")
+        itemsize = DTYPE_ITEMSIZE[dtype]
+        offset = int(view["byte_offset"])
+        length = int(view["byte_length"])
+        count = int(view["count"])
+        components = int(view["components"])
+        if offset < 0 or length < 0 or offset % itemsize != 0:
+            raise ValueError(f"Binary buffer_view {view_id!r} has invalid offset/alignment.")
+        if length != count * components * itemsize:
+            raise ValueError(f"Binary buffer_view {view_id!r} byte_length mismatch.")
+        blob = blobs[buf_id]
+        if offset + length > len(blob):
+            raise ValueError(f"Binary buffer_view {view_id!r} exceeds buffer {buf_id!r} bounds.")
+        chunk = blob[offset : offset + length]
+        expected_sha = view.get("sha256")
+        if expected_sha is not None and f"sha256:{hashlib.sha256(chunk).hexdigest()}" != expected_sha:
+            raise ValueError(f"Binary buffer_view {view_id!r} hash does not match slice bytes.")
+        unpacked[view_id] = _unpack_numeric(chunk, dtype, components)
+    return unpacked
+
+
+def hydrate_config_buffers(config: dict[str, Any], views: dict[str, list[Any]]) -> dict[str, Any]:
+    """Return a copy of *config* with ``{"$buffer_view": id}`` replaced by unpacked lists."""
+    if not views or not isinstance(config, dict):
+        return dict(config) if isinstance(config, dict) else config
+    hydrated = dict(config)
+    for key, value in list(hydrated.items()):
+        if isinstance(value, dict) and set(value.keys()) == {"$buffer_view"}:
+            view_id = value["$buffer_view"]
+            if view_id not in views:
+                raise ValueError(f"Unknown binary buffer_view {view_id!r} referenced by {key!r}.")
+            hydrated[key] = [row[:] if isinstance(row, list) else row for row in views[view_id]]
+    return hydrated
+
+
+def hydrate_scene_buffers(root: str | Path, scene_payload: dict[str, Any]) -> dict[str, Any]:
+    """Return a shallow-hydrated copy of *scene_payload* with inline numeric lists restored."""
+    views = load_buffer_views(root, scene_payload)
+    if not views:
+        return scene_payload
+    hydrated = dict(scene_payload)
+    hydrated.pop("buffers", None)
+    hydrated.pop("buffer_views", None)
+    assets = []
+    for asset in hydrated.get("geometry_assets", []):
+        copy_asset = dict(asset)
+        if isinstance(copy_asset.get("generation_config"), dict):
+            copy_asset["generation_config"] = hydrate_config_buffers(copy_asset["generation_config"], views)
+        assets.append(copy_asset)
+    hydrated["geometry_assets"] = assets
+    return hydrated

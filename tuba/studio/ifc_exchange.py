@@ -114,19 +114,24 @@ def merge_ifc_references(host: Any, scene: Any, *, max_scene_bytes: int) -> None
 
 
 def rewrite_review_references(host: Any, root: Path, *, process_payload=None, bound=None) -> None:
+    from tuba.visualization.buffers import hydrate_config_buffers, hydrate_scene_buffers, load_buffer_views
     from tuba.visualization.scene import VisualizationScene
 
     path = root / "scene.json"
     if not path.is_file():
         return
-    scene = VisualizationScene.from_dict(json.loads(path.read_text(encoding="utf-8")))
+    raw_scene = json.loads(path.read_text(encoding="utf-8"))
+    had_binary = bool(raw_scene.get("buffers"))
+    views = load_buffer_views(root, raw_scene) if had_binary else {}
+    hydrated_scene = hydrate_scene_buffers(root, raw_scene) if had_binary else raw_scene
+    scene = VisualizationScene.from_dict(hydrated_scene)
     scene.objects = [obj for obj in scene.objects if not obj.id.startswith("ifc:")]
     scene.geometry_assets = [asset for asset in scene.geometry_assets if not asset.id.startswith("ifc:")]
     scene.layers = [layer for layer in scene.layers if not layer.id.startswith("ifc:")]
     for asset in scene.geometry_assets:
         if asset.uri:
             payload = json.loads((root / asset.uri).read_text(encoding="utf-8"))
-            asset.generation_config = payload["generation_config"]
+            asset.generation_config = hydrate_config_buffers(payload["generation_config"], views)
     if process_payload is not None:
         from tuba.process.review import attach_process_review
 
@@ -134,7 +139,7 @@ def rewrite_review_references(host: Any, root: Path, *, process_payload=None, bo
     host._merge_ifc_references(scene)
     source = root / "source.py"
     source_bytes = source.read_bytes() if source.is_file() else None
-    write_scene_bundle(scene, root)
+    write_scene_bundle(scene, root, binary_buffers=had_binary)
     if source_bytes is not None:
         source.write_bytes(source_bytes)
 
