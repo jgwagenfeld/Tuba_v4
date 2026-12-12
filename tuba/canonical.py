@@ -13,7 +13,45 @@ from __future__ import annotations
 
 import hashlib
 import json
-from typing import Any
+from typing import Any, Iterable
+
+MAX_ASTER_NAME_LEN = 24
+
+
+class SolverNameMap:
+    def __init__(self, mapping: dict[str, str] | None = None):
+        self.mapping = dict(mapping or {})
+
+    def __call__(self, name: str) -> str:
+        return self.mapping.get(name, name)
+
+
+def _hashed_solver_name(name: str, *, max_length: int, used: set[str]) -> str:
+    if max_length < 2:
+        raise ValueError("max_length must allow at least a prefix and one digest character.")
+    prefix = "G_" if max_length >= 10 else "G"
+    digest_chars = max_length - len(prefix)
+    attempt = 0
+    while True:
+        seed = name if attempt == 0 else f"{name}:{attempt}"
+        digest = hashlib.sha1(seed.encode("utf-8")).hexdigest().upper()
+        mapped = f"{prefix}{digest[:digest_chars]}"
+        if mapped not in used:
+            return mapped
+        attempt += 1
+
+
+def build_solver_name_map(names: Iterable[str], *, max_length: int = MAX_ASTER_NAME_LEN) -> dict[str, str]:
+    mapping: dict[str, str] = {}
+    used: set[str] = set()
+    for name in names:
+        if len(name) <= max_length and name not in used:
+            mapped = name
+        else:
+            mapped = _hashed_solver_name(name, max_length=max_length, used=used)
+        mapping[name] = mapped
+        used.add(mapped)
+    return mapping
 
 
 def platform_stable(value: Any) -> Any:

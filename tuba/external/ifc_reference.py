@@ -11,7 +11,7 @@ import zipfile
 from pathlib import Path
 
 import numpy as np
-from tuba.geometry._native_worker import (MAX_ENTITIES, MAX_PRODUCTS, MAX_VERTICES, MAX_FACES,
+from tuba._worker import (MAX_ENTITIES, MAX_PRODUCTS, MAX_VERTICES, MAX_FACES,
     MAX_PROPERTY_VALUES, MAX_PROPERTY_DEPTH, NativeImportError, check_source, read_source, run_native)
 
 

@@ -7,7 +7,7 @@ import sys
 
 import pytest
 
-from tuba.geometry import _native_worker as worker
+from tuba import _worker as worker
 from tuba.geometry import step_analysis_importer as step
 from tuba.external.ifc_reference import _json_safe
 

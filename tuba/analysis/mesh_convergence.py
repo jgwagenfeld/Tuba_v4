@@ -248,7 +248,7 @@ def run_mesh_convergence(model, load_case_name, *, scales, output_dir, solver_op
 
 def reopen_mesh_convergence(model, directory):
     """Reverify each independent level; never reattest or trust saved measurements."""
-    from tuba import Model
+    from tuba.model import TubaModel as Model
     from tuba.analysis.code_aster_artifacts import import_code_aster_artifacts
     root = Path(directory)
     saved = json.loads((root / "comparison.json").read_text(encoding="utf-8"))

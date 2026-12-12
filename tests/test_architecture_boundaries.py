@@ -23,21 +23,14 @@ TUBA_ROOT = REPO_ROOT / "tuba"
 KNOWN_BIDIRECTIONAL_CYCLES: frozenset[tuple[str, str]] = frozenset(
     {
         ("analysis", "solver"),
-        ("analysis", "tuba"),
         ("analysis", "tuba.model"),
-        ("external", "geometry"),
-        ("geometry", "meshing"),
-        ("geometry", "solver"),
         ("geometry", "tuba.mixed"),
         ("geometry", "tuba.model"),
         ("geometry", "tuba.physical"),
-        ("meshing", "solver"),
         ("meshing", "tuba.model"),
         ("plotting", "solver"),
         ("process", "search"),
         ("project", "reporting"),
-        ("project", "solver"),
-        ("project", "tuba.verify"),
         ("solver", "tuba.model"),
         ("tuba.builder", "tuba.model"),
         ("tuba.fragments", "tuba.model"),
@@ -105,9 +98,19 @@ def test_no_utf8_bom_in_python_sources():
     assert bom_files == [], f"UTF-8 BOM found in Python source files: {bom_files}"
 
 
-def test_tuba_io_leaf_has_zero_internal_dependencies():
+def test_leaf_utility_modules_have_zero_internal_dependencies():
     adj = _subpackage_import_graph()
-    assert adj.get("tuba._io", set()) == set()
+    for leaf in ("tuba._io", "tuba._gmsh", "tuba._worker", "tuba.script_lint", "tuba.canonical"):
+        assert adj.get(leaf, set()) == set(), f"{leaf} unexpectedly imports {sorted(adj.get(leaf, set()))}"
+
+
+def test_geometry_meshing_solver_and_verify_respect_downward_boundaries():
+    adj = _subpackage_import_graph()
+    assert not ({"external", "meshing", "solver"} & adj.get("geometry", set()))
+    assert "solver" not in adj.get("meshing", set())
+    assert "project" not in adj.get("solver", set())
+    assert "project" not in adj.get("tuba.verify", set())
+    assert "tuba" not in adj.get("analysis", set())
 
 
 def test_visualization_layer_does_not_import_higher_or_peer_application_layers():

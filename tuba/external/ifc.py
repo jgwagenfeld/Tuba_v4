@@ -601,7 +601,7 @@ class IfcImporter:
 
     def import_model(self, file_path: str | Path) -> TubaModel:
         """Import untrusted IFC with the same bounded worker as reference imports."""
-        from tuba.geometry._native_worker import read_source, run_native
+        from tuba._worker import read_source, run_native
         from tuba.model import TubaModel
         model = TubaModel.from_dict(run_native("ifc_model", read_source(file_path)))
         model.project_name = Path(file_path).stem

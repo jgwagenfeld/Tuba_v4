@@ -896,7 +896,7 @@ class ProjectStudioServer(PreviewServer):
         return self.project.root / "references" / "ifc"
 
     def _ifc_manifests(self):
-        from tuba.geometry._native_worker import MAX_OUTPUT_BYTES
+        from tuba._worker import MAX_OUTPUT_BYTES
         retained = 0
         vertices = faces = products = 0
         for path in sorted(self._ifc_root.glob("*/manifest.json")):
@@ -1026,7 +1026,7 @@ class ProjectStudioServer(PreviewServer):
                 self._ifc_preview = preview["sha256"], preview, meshes
                 return 200, {"ok": True, "preview": preview}
             if route == "attach":
-                from tuba.geometry._native_worker import check_source, write_bounded_json
+                from tuba._worker import check_source, write_bounded_json
                 check_source(body or b"")
                 identity = hashlib.sha256(body).hexdigest()
                 target = self._ifc_root / identity

@@ -396,7 +396,7 @@ def test_step_geometry_and_boundary_guards(tmp_path, fault):
 
 
 def test_step_source_change_during_meshing_blocks_publication(tmp_path, monkeypatch):
-    import tuba.geometry._native_worker as worker
+    import tuba._worker as worker
     from test_code_aster_step_component_reference import build_step_reference
 
     model, _, tip = build_step_reference(tmp_path, mesh_size=0.012)

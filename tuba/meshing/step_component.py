@@ -11,15 +11,24 @@ from uuid import uuid4
 import gmsh
 import numpy as np
 
+from tuba._gmsh import gmsh_model
+from tuba._io import write_artifact_text
+from tuba._worker import (
+    MAX_CAD_ENTITIES,
+    MAX_FACES,
+    MAX_OUTPUT_BYTES,
+    MAX_VERTICES,
+    NativeImportError,
+    NativeMeshQualityError,
+    read_source,
+    run_native,
+)
 from tuba.analysis import AnalysisMesh, MeshElementSource, MeshNodeSource
+from tuba.canonical import build_solver_name_map
 from tuba.geometry.step_analysis_importer import StepAnalysisImporter
-from tuba.meshing._gmsh import gmsh_model
 from tuba.meshing.policy import has_mesh_policy, has_legacy_refinements, resolve_mesh_policy, gmsh_policy
-from tuba.meshing.quality import mesh_review
+from tuba.meshing.quality import MeshQualityError, mesh_review
 from tuba.refs import EntityRef
-from tuba.solver.aster_sidecar import build_solver_name_map
-from tuba.geometry._native_worker import (MAX_CAD_ENTITIES, MAX_FACES, MAX_VERTICES,
-    MAX_OUTPUT_BYTES, NativeImportError, read_source, run_native)
 
 
 @dataclass(frozen=True)
@@ -73,7 +82,6 @@ def step_line_modelisation(model):
 
 def mesh_step_model(model, output_path, *, max_element_size=None, line_segments=None):
     """Generate a diagnostic mixed mesh without loads or Code_Aster execution."""
-    from tuba.solver.code_aster_runtime import write_artifact_text
     output = Path(output_path).resolve()
     if output.suffix.lower() != ".med":
         raise ValueError("STEP mesh output_path must end in .med.")
@@ -96,11 +104,14 @@ def build_step_component_mesh(model, output_path, *, region=None, max_element_si
         if asset.source_format.upper() in {"STEP", "STP"}:
             source_digests.append((str(Path(asset.source_path).resolve()), hashlib.sha256(read_source(asset.source_path)).hexdigest()))
     data = json.dumps(model.to_dict(), allow_nan=False, separators=(",", ":")).encode("utf-8")
-    generated = run_native("step_mesh", data, output_path=str(Path(output_path).resolve()),
-        region=region.to_dict() if region is not None else None, max_element_size=max_element_size,
-        line_modelisation=line_modelisation, line_segments=line_segments,
-        source_digests=source_digests,
-        mesh_policy={"data": mesh_policy._data, "samples": mesh_policy._samples} if mesh_policy is not None else None)
+    try:
+        generated = run_native("step_mesh", data, output_path=str(Path(output_path).resolve()),
+            region=region.to_dict() if region is not None else None, max_element_size=max_element_size,
+            line_modelisation=line_modelisation, line_segments=line_segments,
+            source_digests=source_digests,
+            mesh_policy={"data": mesh_policy._data, "samples": mesh_policy._samples} if mesh_policy is not None else None)
+    except NativeMeshQualityError as exc:
+        raise MeshQualityError(exc.mesh_review) from exc
     return GeneratedStepComponentMesh(AnalysisMesh.from_dict(generated["analysis_mesh"]),
         {key: tuple(value) for key, value in generated["groups"].items()}, generated["gmsh_version"], generated["settings"])
 

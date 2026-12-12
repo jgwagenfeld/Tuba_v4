@@ -498,17 +498,26 @@ def export_text(lines: list[str]) -> str:
     return "\n".join(lines)
 
 
-def write_artifact_text(path: str | Path, text: str) -> None:
-    """Write a solver artifact without letting the platform choose its line endings.
+from tuba._io import write_artifact_text
 
-    The execution attestation binds every artifact's exact size and SHA-256, so
-    the bytes may not depend on where the study was compiled. Text mode rewrites
-    each "\\n" as "\\r\\n" on Windows, which left a study compiled there
-    unverifiable on Linux: the regenerated study.comm was one byte per line
-    shorter than the attestation demanded. Code_Aster's own outputs already
-    arrive as LF, so this keeps the whole inventory platform-independent.
+
+def exported_study_matches(work_dir: str | Path, identity: SolverInputIdentity) -> bool:
+    """Whether *work_dir* already holds a solve for *identity*.
+
+    This is the cheap reuse probe before re-execution, not the trust check: any unreadable,
+    mismatched, or incomplete attestation is a miss that re-executes, so a half-deleted work
+    directory still solves instead of raising. :func:`tuba.project.evidence.evidence_verdict`
+    is the full judgement; the artifact import still runs full attestation validation on
+    whatever is reused.
     """
-    Path(path).write_text(text, encoding="utf-8", newline="")
+    try:
+        attestation = load_code_aster_execution_attestation(work_dir)
+        if attestation is None:
+            return False
+        attested = SolverInputIdentity.from_dict(attestation["solver_input_identity"])
+    except (KeyError, OSError, TypeError, ValueError):
+        return False
+    return attested == identity
 
 
 def _file_integrity(path: Path) -> dict[str, int | str]:

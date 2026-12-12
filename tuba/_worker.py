@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import hashlib
+import importlib
 import os
 from pathlib import Path
 import re
@@ -32,6 +33,14 @@ _slots = threading.BoundedSemaphore(2)
 
 class NativeImportError(ValueError):
     """Native input exceeded a budget or its disposable worker failed."""
+
+
+class NativeMeshQualityError(NativeImportError):
+    """Isolated mesher returned a structured mesh quality failure."""
+
+    def __init__(self, mesh_review: dict):
+        self.mesh_review = mesh_review
+        super().__init__("Native mesh quality check failed.")
 
 
 def check_source(data: bytes) -> None:
@@ -180,8 +189,8 @@ def run_native(operation: str, data: bytes, **options):
         write_bounded_json(request, {"operation": operation, "source": str(source), "options": options, "job_name": job_name})
         env = dict(os.environ)
         env.update(OPENBLAS_NUM_THREADS="1", OMP_NUM_THREADS="1", MKL_NUM_THREADS="1")
-        env["PYTHONPATH"] = str(Path(__file__).resolve().parents[2]) + os.pathsep + env.get("PYTHONPATH", "")
-        process = subprocess.Popen([sys.executable, "-m", "tuba.geometry._native_worker", str(request), str(output)],
+        env["PYTHONPATH"] = str(Path(__file__).resolve().parents[1]) + os.pathsep + env.get("PYTHONPATH", "")
+        process = subprocess.Popen([sys.executable, "-m", "tuba._worker", str(request), str(output)],
                                    stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, env=env,
                                    creationflags=(0x4 | subprocess.CREATE_NO_WINDOW) if os.name == "nt" else 0)
         close_job = None
@@ -202,11 +211,10 @@ def run_native(operation: str, data: bytes, **options):
             reply = json.loads(output.read_bytes())
             if "error" in reply:
                 if "mesh_review" in reply:
-                    from tuba.meshing.quality import MeshQualityError
                     target = Path(options["output_path"]).with_suffix(".quality.json")
                     target.parent.mkdir(parents=True, exist_ok=True)
                     write_bounded_json(target, reply["mesh_review"])
-                    raise MeshQualityError(reply["mesh_review"])
+                    raise NativeMeshQualityError(reply["mesh_review"])
                 if reply.get("type") == "ImportError":
                     raise ImportError(reply["error"])
                 if reply.get("type") == "KeyError":
@@ -259,38 +267,47 @@ def _main():
         if os.name == "nt":
             _verify_windows_worker_job(request["job_name"])
         source, options = Path(request["source"]), request["options"]
-        if request["operation"] == "step":
-            from tuba.geometry.step_analysis_importer import StepAnalysisImporter
-            value = StepAnalysisImporter()._parse_native(source, **options)
-        elif request["operation"] == "ifc_extract":
-            from tuba.external.ifc_reference import _extract_native
-            value = _extract_native(read_source(source), **options)
-        elif request["operation"] == "ifc_convert":
-            from tuba.external.ifc_reference import _convert_pipes_native
-            value = _convert_pipes_native(source, **options).to_dict()
-        elif request["operation"] == "ifc_model":
-            from tuba.external.ifc import IfcImporter
-            value = IfcImporter()._import_model_native(source).to_dict()
-        elif request["operation"] == "step_mesh":
-            from tuba.model import TubaModel
-            from tuba.mixed import AnalysisRegion
-            from tuba.meshing.policy import ResolvedMeshPolicy
-            from tuba.meshing.step_component import _build_step_component_mesh_native
-            model = TubaModel.from_dict(json.loads(source.read_bytes()))
+        operation = request["operation"]
+        if operation == "step":
+            mod = importlib.import_module("tuba.geometry.step_analysis_importer")
+            value = mod.StepAnalysisImporter()._parse_native(source, **options)
+        elif operation == "ifc_extract":
+            mod = importlib.import_module("tuba.external.ifc_reference")
+            value = mod._extract_native(read_source(source), **options)
+        elif operation == "ifc_convert":
+            mod = importlib.import_module("tuba.external.ifc_reference")
+            value = mod._convert_pipes_native(source, **options).to_dict()
+        elif operation == "ifc_model":
+            mod = importlib.import_module("tuba.external.ifc")
+            value = mod.IfcImporter()._import_model_native(source).to_dict()
+        elif operation == "step_mesh":
+            model_mod = importlib.import_module("tuba.model")
+            mixed_mod = importlib.import_module("tuba.mixed")
+            policy_mod = importlib.import_module("tuba.meshing.policy")
+            step_mod = importlib.import_module("tuba.meshing.step_component")
+            model = model_mod.TubaModel.from_dict(json.loads(source.read_bytes()))
             options.pop("output_path")
             options.pop("source_digests", None)
             region = options.pop("region", None)
             policy = options.pop("mesh_policy", None)
-            generated = _build_step_component_mesh_native(model, request_path.parent / "mesh.med",
-                region=AnalysisRegion.from_dict(region) if region else None,
-                mesh_policy=ResolvedMeshPolicy(policy["data"], tuple(policy["samples"])) if policy else None, **options)
-            value = {"analysis_mesh": generated.analysis_mesh.to_dict(), "groups": generated.groups,
-                     "gmsh_version": generated.gmsh_version, "settings": generated.settings}
-        elif request["operation"] == "legacy_step_mesh":
-            from tuba.model import TubaModel
-            from tuba.solver.mixed_study import MixedCodeAsterStudyExporter
-            model = TubaModel.from_dict(json.loads(source.read_bytes()))
-            MixedCodeAsterStudyExporter()._write_med_with_gmsh_native(model, request_path.parent / "mesh.med")
+            generated = step_mod._build_step_component_mesh_native(
+                model,
+                request_path.parent / "mesh.med",
+                region=mixed_mod.AnalysisRegion.from_dict(region) if region else None,
+                mesh_policy=policy_mod.ResolvedMeshPolicy(policy["data"], tuple(policy["samples"])) if policy else None,
+                **options,
+            )
+            value = {
+                "analysis_mesh": generated.analysis_mesh.to_dict(),
+                "groups": generated.groups,
+                "gmsh_version": generated.gmsh_version,
+                "settings": generated.settings,
+            }
+        elif operation == "legacy_step_mesh":
+            model_mod = importlib.import_module("tuba.model")
+            mixed_study_mod = importlib.import_module("tuba.solver.mixed_study")
+            model = model_mod.TubaModel.from_dict(json.loads(source.read_bytes()))
+            mixed_study_mod.MixedCodeAsterStudyExporter()._write_med_with_gmsh_native(model, request_path.parent / "mesh.med")
             value = {}
         else:
             raise ValueError("Unknown native import operation.")

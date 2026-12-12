@@ -102,7 +102,7 @@ def verify_model(
 
     script_findings: list[str] = []
     if script is not None:
-        from tuba.project.script import check_model_script
+        from tuba.script_lint import check_model_script
 
         script_findings = check_model_script(script)
 

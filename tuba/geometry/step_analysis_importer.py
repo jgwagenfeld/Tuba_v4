@@ -8,9 +8,9 @@ from pathlib import Path
 from numbers import Real
 from typing import Any
 
-from tuba.meshing._gmsh import gmsh_model
+from tuba._gmsh import gmsh_model
 from tuba.mixed import CadAsset, ImportedComponent, Port, normalize_placement, transform_axis, transform_point
-from tuba.geometry._native_worker import MAX_CAD_ENTITIES, MAX_FACES, MAX_VERTICES, NativeImportError, read_source, run_native
+from tuba._worker import MAX_CAD_ENTITIES, MAX_FACES, MAX_VERTICES, NativeImportError, read_source, run_native
 
 try:
     import gmsh  # type: ignore

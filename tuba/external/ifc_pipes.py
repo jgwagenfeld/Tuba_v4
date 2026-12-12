@@ -167,9 +167,9 @@ def _pipe_axis_points(model: Any, elem: Any) -> list[np.ndarray]:
             np.asarray(model.nodes[elem.n2].coords, dtype=float),
         ]
 
-    from tuba.solver.aster import CodeAsterSolver
+    from tuba.geometry.bends import resolve_bend_arc
 
-    center, axis, r1, theta = CodeAsterSolver._get_bend_geometry(model, elem)
+    center, axis, r1, theta = resolve_bend_arc(model, elem)
     steps = 8
     points = []
     for index in range(steps + 1):

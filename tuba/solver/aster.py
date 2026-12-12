@@ -36,13 +36,13 @@ from tuba.solver.aster_sidecar import (
 from tuba.solver.code_aster_runtime import (
     CodeAsterExecution,
     CodeAsterRuntimeConfig,
+    exported_study_matches,
     run_code_aster_export,
     export_text,
     write_artifact_text,
     write_code_aster_execution_attestation,
 )
 from tuba.analysis import AnalysisRun, AnalysisStudy
-from tuba.project.evidence import exported_study_matches
 from tuba.solver.compiler_contract import beam_contract, bend_segments
 from tuba.solver.modelisation import PipeModelization
 from tuba.analysis.provenance import (

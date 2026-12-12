@@ -19,7 +19,11 @@ from typing import Any, Literal
 
 from tuba.analysis.provenance import SolverInputIdentity
 from tuba.analysis.staged_run import operation_folder_name
-from tuba.solver.code_aster_runtime import execution_trust, load_code_aster_execution_attestation
+from tuba.solver.code_aster_runtime import (
+    execution_trust,
+    exported_study_matches,
+    load_code_aster_execution_attestation,
+)
 
 EVIDENCE = "evidence"
 ATTESTATION = "study_execution.json"
@@ -141,24 +145,6 @@ def evidence_verdict(folder: str | Path, identity: SolverInputIdentity) -> Evide
     except (KeyError, TypeError, ValueError):
         return EvidenceVerdict(state, False)
     return EvidenceVerdict(state, attested == identity)
-
-
-def exported_study_matches(work_dir: str | Path, identity: SolverInputIdentity) -> bool:
-    """Whether *work_dir* already holds a solve for *identity*.
-
-    This is the cheap reuse probe before re-execution, not the trust check: any unreadable,
-    mismatched, or incomplete attestation is a miss that re-executes, so a half-deleted work
-    directory still solves instead of raising. :func:`evidence_verdict` is the full judgement;
-    the artifact import still runs the full attestation validation on whatever is reused.
-    """
-    try:
-        attestation = load_code_aster_execution_attestation(work_dir)
-        if attestation is None:
-            return False
-        attested = SolverInputIdentity.from_dict(attestation["solver_input_identity"])
-    except (KeyError, OSError, TypeError, ValueError):
-        return False
-    return attested == identity
 
 
 _ATTESTATION_CACHE: dict[tuple[Any, ...], dict[str, Any] | None] = {}

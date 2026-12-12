@@ -146,9 +146,9 @@ def element_point(model, element, t):
     if element.type != "pipe_bend":
         return start + (end - start) * t
     # Use the same geometry fallback as the native compiler, including authored bends.
-    from tuba.solver.aster_mesh import AsterMeshGenerator, _rotate_about_axis
-    center, axis, radial, angle = AsterMeshGenerator()._get_bend_geometry(model, element)
-    return center + _rotate_about_axis(radial, axis / np.linalg.norm(axis), angle * t)
+    from tuba.geometry.bends import resolve_bend_arc, rotate_about_axis
+    center, axis, radial, angle = resolve_bend_arc(model, element)
+    return center + rotate_about_axis(radial, axis / np.linalg.norm(axis), angle * t)
 
 
 def _element_shape(model, element):
@@ -156,8 +156,8 @@ def _element_shape(model, element):
     section = model.sections[element.section]
     radius = float(getattr(section, "OD", 0)) / 2
     if element.type == "pipe_bend":
-        from tuba.solver.aster_mesh import AsterMeshGenerator
-        center, axis, radial, angle = AsterMeshGenerator()._get_bend_geometry(model, element)
+        from tuba.geometry.bends import resolve_bend_arc
+        center, axis, radial, angle = resolve_bend_arc(model, element)
         return {"kind": "arc", "center_m": list(center), "axis": list(axis / np.linalg.norm(axis)),
                 "radial_m": list(radial), "angle_rad": float(angle), "radius_m": radius}
     return {"kind": "cylinder", "start_m": start, "end_m": end, "radius_m": radius}
@@ -178,15 +178,15 @@ def _distance(shape, point):
         radial = float(np.linalg.norm(p-a-station*axis))
         return math.hypot(max(0., -station, station-length), max(0., radial-shape["radius_m"]))
     if kind == "arc":
-        from tuba.solver.aster_mesh import _rotate_about_axis
+        from tuba.geometry.bends import rotate_about_axis
         center, axis, radial = (np.asarray(shape[key]) for key in ("center_m", "axis", "radial_m"))
         q = p-center
         angle = math.atan2(float(np.dot(np.cross(radial,q),axis)), float(np.dot(radial,q)))
         sweep = shape["angle_rad"]
-        candidates = [center+radial, center+_rotate_about_axis(radial,axis,sweep)]
+        candidates = [center+radial, center+rotate_about_axis(radial,axis,sweep)]
         for a in (angle, angle+2*math.pi, angle-2*math.pi):
             if min(0,sweep) <= a <= max(0,sweep):
-                candidates.append(center+_rotate_about_axis(radial,axis,a))
+                candidates.append(center+rotate_about_axis(radial,axis,a))
         return max(0., min(float(np.linalg.norm(p-c)) for c in candidates)-shape["radius_m"])
     raise ValueError(f"Unsupported distance geometry {kind!r}.")
 

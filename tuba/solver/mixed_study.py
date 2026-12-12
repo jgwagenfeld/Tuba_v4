@@ -11,7 +11,7 @@ from typing import Any, NamedTuple
 
 from tuba.analysis import AnalysisMesh, AnalysisStudy, MeshElementSource, MeshNodeSource
 from tuba.analysis.provenance import build_solver_input_identity
-from tuba.meshing._gmsh import gmsh_model
+from tuba._gmsh import gmsh_model
 from tuba.model import TubaModel
 from tuba.refs import EntityRef
 from tuba.solver.aster_sidecar import build_solver_name_map, dump_solver_sidecar, dump_study_manifest
@@ -441,7 +441,7 @@ class MixedCodeAsterStudyExporter:
         ]
 
     def _write_med_with_gmsh(self, model: TubaModel, path: Path) -> None:
-        from tuba.geometry._native_worker import read_source, run_native
+        from tuba._worker import read_source, run_native
         source_digests = []
         for asset in self._existing_step_assets(model):
             source_digests.append((str(Path(asset.source_path).resolve()), hashlib.sha256(read_source(asset.source_path)).hexdigest()))
@@ -455,7 +455,7 @@ class MixedCodeAsterStudyExporter:
             raise RuntimeError("gmsh is required to write MED studies from STEP assets.") from exc
 
         name_map = self._group_name_map(model)
-        from tuba.geometry._native_worker import MAX_CAD_ENTITIES, MAX_OUTPUT_BYTES, NativeImportError, read_source
+        from tuba._worker import MAX_CAD_ENTITIES, MAX_OUTPUT_BYTES, NativeImportError, read_source
         from tuba.meshing.step_component import _check_mesh_budget
         try:
             with gmsh_model(gmsh, "tuba_mixed"):

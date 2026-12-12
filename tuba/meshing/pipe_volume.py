@@ -14,12 +14,12 @@ import numpy as np
 
 from tuba.analysis.mesh import AnalysisMesh, MeshElementSource, MeshNodeSource
 from tuba.geometry.volume import VolumeGeometry, build_volume_geometry
-from tuba.meshing._gmsh import gmsh_model
+from tuba._gmsh import gmsh_model
 from tuba.meshing.policy import resolve_mesh_policy, has_mesh_policy, gmsh_policy
 from tuba.meshing.quality import mesh_review
 from tuba.model import TubaModel
 from tuba.refs import EntityRef
-from tuba.solver.aster_sidecar import build_solver_name_map
+from tuba.canonical import build_solver_name_map
 
 
 @dataclass(frozen=True)

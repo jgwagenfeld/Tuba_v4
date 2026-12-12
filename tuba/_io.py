@@ -70,6 +70,11 @@ def atomic_write_text(
     )
 
 
+def write_artifact_text(path: str | Path, text: str) -> None:
+    """Write a solver or mesh artifact with exact LF line endings across platforms."""
+    Path(path).write_text(text, encoding="utf-8", newline="")
+
+
 def atomic_json(
     path: str | Path,
     value: Any,
