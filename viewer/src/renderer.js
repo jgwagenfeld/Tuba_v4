@@ -645,6 +645,26 @@ export function createThreeCanvasRenderer(canvas, options = {}) {
       if (!orbitCameraBy(camera, controls.target, deltaAzimuth, deltaPolar)) return;
       controls.update();
       if (currentGraph) drawFrame(currentGraph);
+    },
+    dispose() {
+      if (redrawFrameId !== null) {
+        cancelAnimationFrame(redrawFrameId);
+        redrawFrameId = null;
+      }
+      resizeObserver?.disconnect();
+      graphCache.clear();
+      currentGraph = null;
+      currentState = null;
+      controls.dispose();
+      viewHelper.dispose?.();
+      for (const pass of outlinePasses) pass.dispose?.();
+      outlinePasses.length = 0;
+      highlightComposer?.dispose?.();
+      highlightComposer = null;
+      highlightRenderPass = null;
+      transparencyRenderer.dispose?.();
+      deformationOverlay.canvas?.remove?.();
+      renderer.dispose();
     }
   };
 }
@@ -685,11 +705,11 @@ function drawDeformationOverlay(overlay, preview, camera) {
   context.stroke();
 }
 
-export function disposeThreeSceneGraph(graph) {
+export function disposeThreeObject(root) {
   const geometries = new Set();
   const materials = new Set();
   const textures = new Set();
-  graph?.scene?.traverse((object) => {
+  root?.traverse?.((object) => {
     if (object.geometry) {
       geometries.add(object.geometry);
     }
@@ -707,6 +727,10 @@ export function disposeThreeSceneGraph(graph) {
   for (const texture of textures) {
     texture.dispose();
   }
+}
+
+export function disposeThreeSceneGraph(graph) {
+  disposeThreeObject(graph?.scene);
 }
 
 function renderedFitBounds(request, graph) {
@@ -929,6 +953,15 @@ export function sectionBoxClippingPlanes(sectionBox) {
 const CUT_OUTLINE_COLOR = 0x4c5b63;
 
 export function applySectionBoxClipping(graph, sectionBox) {
+  const clippingKey = sectionBox
+    ? `${sectionBox.min.join(",")}|${sectionBox.max.join(",")}`
+    : null;
+  if (graph && graph._lastSectionBoxKey === clippingKey) {
+    return;
+  }
+  if (graph) {
+    graph._lastSectionBoxKey = clippingKey;
+  }
   const clippingPlanes = sectionBox ? sectionBoxClippingPlanes(sectionBox) : null;
   updateCutOutline(graph, sectionBox);
   const anchor = new THREE.Vector3();
@@ -950,9 +983,13 @@ export function applySectionBoxClipping(graph, sectionBox) {
     // looking into, so they show exactly while a cut is on.
     if (object.userData?.volumeMeshEdges) object.visible = Boolean(sectionBox);
     const materials = Array.isArray(object.material) ? object.material : object.material ? [object.material] : [];
+    const nextCount = clippingPlanes?.length ?? 0;
     for (const material of materials) {
+      const prevCount = material.clippingPlanes?.length ?? 0;
       material.clippingPlanes = clippingPlanes;
-      material.needsUpdate = true;
+      if (prevCount !== nextCount) {
+        material.needsUpdate = true;
+      }
     }
   });
 }
@@ -1364,9 +1401,13 @@ function createRenderableForAsset(asset, payload, state) {
       applyVisualDeformationScale(result.object, state);
     } else if (result.object && morph) {
       const base = createPreparedRenderable(asset, payload, state, format, morph.baseConfig);
-      if (base.object && attachVisualDeformationMorph(result.object, base.object, morph.sourceScale)) {
-        if (isSolvedShapeSurface(format, preparedConfig)) result.object.traverse((child) => { child.userData.followsActiveShape = true; });
-        applyVisualDeformationScale(result.object, state);
+      try {
+        if (base.object && attachVisualDeformationMorph(result.object, base.object, morph.sourceScale)) {
+          if (isSolvedShapeSurface(format, preparedConfig)) result.object.traverse((child) => { child.userData.followsActiveShape = true; });
+          applyVisualDeformationScale(result.object, state);
+        }
+      } finally {
+        disposeThreeObject(base.object);
       }
     }
     return result;
@@ -1469,10 +1510,12 @@ function attachVisualDeformationMorph(sourceRoot, baseRoot, sourceScale) {
       continue;
     }
     object.geometry.morphAttributes.position = [basePosition];
+    base.geometry.deleteAttribute("position");
     const normal = object.geometry.getAttribute("normal");
     const baseNormal = base.geometry.getAttribute("normal");
     if (normal && baseNormal?.count === normal.count) {
       object.geometry.morphAttributes.normal = [baseNormal];
+      base.geometry.deleteAttribute("normal");
     }
     object.updateMorphTargets?.();
     attached = true;

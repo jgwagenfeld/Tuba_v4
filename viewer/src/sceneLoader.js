@@ -166,6 +166,14 @@ export function createViewerState(bundle) {
     return insulatedRefs.has(obj.metadata?.entity_ref);
   });
   const geometryAssets = scene.geometry_assets?.length ? scene.geometry_assets : bundle.geometryAssets ?? [];
+  const geometryAssetByObjectId = {};
+  for (const asset of geometryAssets) {
+    for (const objectId of asset.object_ids ?? []) {
+      if (!(objectId in geometryAssetByObjectId)) {
+        geometryAssetByObjectId[objectId] = asset;
+      }
+    }
+  }
   const overlays = (scene.overlays?.length ? scene.overlays : bundle.overlays ?? [])
     .filter((overlay) => overlay.kind !== "physical_envelope" ||
       overlay.object_ids?.some((id) => objects.some((obj) => obj.id === id)));
@@ -199,6 +207,7 @@ export function createViewerState(bundle) {
     objects,
     objectMap: bundle.objectMap ?? {},
     geometryAssets,
+    geometryAssetByObjectId,
     geometryPayloads: bundle.geometryPayloads ?? [],
     overlays,
     issues: scene.issues ?? [],
@@ -462,7 +471,9 @@ function objectIntersectsSectionBox(state, objectId) {
   if (!state.sectionBox) {
     return true;
   }
-  const asset = state.geometryAssets.find((candidate) => (candidate.object_ids ?? []).includes(objectId));
+  const asset =
+    state.geometryAssetByObjectId?.[objectId] ??
+    state.geometryAssets.find((candidate) => (candidate.object_ids ?? []).includes(objectId));
   if (!asset?.bounds || asset.bounds.length !== 6) {
     return true;
   }

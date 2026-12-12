@@ -167,4 +167,16 @@ export class TransparencyRenderer {
       renderer.setRenderTarget(oldTarget);
     }
   }
+
+  dispose() {
+    if (this.targets) {
+      this.targets.opaque?.depthTexture?.dispose?.();
+      for (const target of Object.values(this.targets)) {
+        target?.dispose?.();
+      }
+      this.targets = null;
+    }
+    this.quad?.material?.dispose?.();
+    this.quad?.dispose?.();
+  }
 }

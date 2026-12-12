@@ -2712,3 +2712,49 @@ test("an FE mesh is coloured per member like Gmsh, not with the default member t
   assert.notEqual(nodeColor, 0x059669);
   disposeThreeSceneGraph(graph);
 });
+
+test("applySectionBoxClipping only flags material.needsUpdate when clipping plane count changes", () => {
+  const graph = createThreeSceneGraph({
+    bounds: [0, -0.1, -0.1, 1, 0.1, 0.1],
+    geometryAssets: [
+      {
+        id: "geometry:pipe",
+        format: "tube",
+        bounds: [0, -0.05, -0.05, 1, 0.05, 0.05],
+        object_ids: ["object:pipe"],
+        generation_config: { points: [[0, 0, 0], [1, 0, 0]], radius_m: 0.05, source: "tuba.element" }
+      }
+    ],
+    geometryPayloads: [],
+    objects: [{ id: "object:pipe", kind: "pipe_straight", entity_ref: "element:P1" }],
+    visibleObjectIds: ["object:pipe"],
+    overlays: []
+  });
+  const pipe = graph.objectsByObjectId.get("object:pipe");
+  const material = Array.isArray(pipe.material) ? pipe.material[0] : pipe.material;
+  const initialVersion = material.version;
+
+  // Null -> null should not trigger shader recompile.
+  applySectionBoxClipping(graph, null);
+  assert.equal(material.version, initialVersion);
+  applySectionBoxClipping(graph, null);
+  assert.equal(material.version, initialVersion);
+
+  // 0 -> 6 planes triggers needsUpdate once.
+  applySectionBoxClipping(graph, { min: [0, -1, -1], max: [0.5, 1, 1] });
+  const afterEnable = material.version;
+  assert.equal(afterEnable, initialVersion + 1);
+  assert.equal(material.clippingPlanes.length, 6);
+
+  // Updating box bounds (6 -> 6 planes) updates planes without recompiling shader.
+  applySectionBoxClipping(graph, { min: [0.1, -1, -1], max: [0.8, 1, 1] });
+  assert.equal(material.version, afterEnable);
+  assert.equal(material.clippingPlanes.length, 6);
+
+  // 6 -> 0 planes triggers needsUpdate once.
+  applySectionBoxClipping(graph, null);
+  assert.equal(material.version, afterEnable + 1);
+  assert.equal(material.clippingPlanes, null);
+
+  disposeThreeSceneGraph(graph);
+});
