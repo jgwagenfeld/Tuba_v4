@@ -1,0 +1,147 @@
+"""Architectural guardrails: prevent dependency cycles, UTF-8 BOMs, and layer regressions.
+
+The known cycle set below is a *ratchet*: existing cycles tracked in
+``docs/architecture/architecture-refactoring-roadmap.md`` may be removed as
+refactoring phases land, and any newly introduced cycle fails immediately.
+"""
+
+from __future__ import annotations
+
+import ast
+import collections
+from pathlib import Path
+
+import pytest
+
+from tuba._io import atomic_json, atomic_write_text
+
+REPO_ROOT = Path(__file__).resolve().parents[1]
+TUBA_ROOT = REPO_ROOT / "tuba"
+
+# Ratcheted baseline of bidirectional subpackage/root-module cycles.
+# Shrink this set as refactoring phases break each cycle; never add to it.
+KNOWN_BIDIRECTIONAL_CYCLES: frozenset[tuple[str, str]] = frozenset(
+    {
+        ("analysis", "solver"),
+        ("analysis", "tuba"),
+        ("analysis", "tuba.model"),
+        ("analysis", "visualization"),
+        ("external", "geometry"),
+        ("external", "visualization"),
+        ("geometry", "meshing"),
+        ("geometry", "solver"),
+        ("geometry", "tuba.mixed"),
+        ("geometry", "tuba.model"),
+        ("geometry", "tuba.physical"),
+        ("meshing", "solver"),
+        ("meshing", "tuba.model"),
+        ("plotting", "solver"),
+        ("process", "search"),
+        ("process", "visualization"),
+        ("project", "reporting"),
+        ("project", "solver"),
+        ("project", "tuba.verify"),
+        ("project", "visualization"),
+        ("solver", "tuba.model"),
+        ("tuba.builder", "tuba.model"),
+        ("tuba.fragments", "tuba.model"),
+        ("tuba.model", "tuba.validation"),
+        ("tuba.model", "tuba.verify"),
+    }
+)
+
+
+def _subpackage_import_graph() -> dict[str, set[str]]:
+    modules: dict[str, Path] = {}
+    for path in TUBA_ROOT.rglob("*.py"):
+        if "__pycache__" in path.parts:
+            continue
+        rel = path.relative_to(REPO_ROOT).with_suffix("")
+        parts = list(rel.parts)
+        if parts[-1] == "__init__":
+            parts.pop()
+        modules[".".join(parts)] = path
+
+    subpkgs = {
+        entry.name
+        for entry in TUBA_ROOT.iterdir()
+        if entry.is_dir() and entry.name != "__pycache__"
+    }
+
+    def bucket(module_name: str) -> str:
+        parts = module_name.split(".")
+        if len(parts) == 1:
+            return "tuba"
+        return parts[1] if parts[1] in subpkgs else f"tuba.{parts[1]}"
+
+    adj: dict[str, set[str]] = collections.defaultdict(set)
+    for mod, path in modules.items():
+        tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
+        source_bucket = bucket(mod)
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Import):
+                for alias in node.names:
+                    if alias.name.startswith("tuba"):
+                        target_bucket = bucket(alias.name)
+                        if source_bucket != target_bucket:
+                            adj[source_bucket].add(target_bucket)
+            elif isinstance(node, ast.ImportFrom):
+                target: str | None = None
+                if node.level > 0:
+                    base = mod.split(".") if path.name != "__init__.py" else [*mod.split("."), "_"]
+                    prefix = base[: -node.level]
+                    target = ".".join(prefix + ([node.module] if node.module else []))
+                elif node.module and node.module.startswith("tuba"):
+                    target = node.module
+                if target and target.startswith("tuba"):
+                    target_bucket = bucket(target)
+                    if source_bucket != target_bucket:
+                        adj[source_bucket].add(target_bucket)
+    return adj
+
+
+def test_no_utf8_bom_in_python_sources():
+    bom_files = [
+        str(path.relative_to(REPO_ROOT))
+        for path in TUBA_ROOT.rglob("*.py")
+        if "__pycache__" not in path.parts and path.read_bytes().startswith(b"\xef\xbb\xbf")
+    ]
+    assert bom_files == [], f"UTF-8 BOM found in Python source files: {bom_files}"
+
+
+def test_tuba_io_leaf_has_zero_internal_dependencies():
+    adj = _subpackage_import_graph()
+    assert adj.get("tuba._io", set()) == set()
+
+
+def test_visualization_does_not_import_search():
+    adj = _subpackage_import_graph()
+    assert "search" not in adj.get("visualization", set())
+
+
+def test_no_new_bidirectional_subpackage_cycles():
+    adj = _subpackage_import_graph()
+    observed = {
+        tuple(sorted((left, right)))
+        for left, targets in adj.items()
+        for right in targets
+        if left in adj.get(right, set())
+    }
+    new_cycles = sorted(observed - KNOWN_BIDIRECTIONAL_CYCLES)
+    assert new_cycles == [], f"New bidirectional subpackage cycles introduced: {new_cycles}"
+
+
+def test_atomic_io_primitives(tmp_path):
+    target = tmp_path / "nested" / "record.json"
+    atomic_json(target, {"b": 2, "a": 1}, replace=False, compact=True, sort_keys=True, trailing_newline=True)
+    assert target.read_text(encoding="utf-8") == '{"a":1,"b":2}\n'
+
+    with pytest.raises(FileExistsError):
+        atomic_json(target, {"a": 9}, replace=False)
+
+    mtime_before = target.stat().st_mtime_ns
+    atomic_write_text(target, '{"a":1,"b":2}\n', skip_if_unchanged=True)
+    assert target.stat().st_mtime_ns == mtime_before
+
+    with pytest.raises(ValueError):
+        atomic_json(target, {"x": float("nan")}, allow_nan=False)

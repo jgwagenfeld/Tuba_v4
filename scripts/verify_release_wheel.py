@@ -163,7 +163,8 @@ def verify_wheel(wheel: Path) -> None:
             url = _readline_bounded(process.stdout).strip()
             if not re.fullmatch(r"http://127\.0\.0\.1:\d+/\?bundle=/bundle", url):
                 raise RuntimeError(f"unexpected tuba-viewer URL: {url!r}")
-            if "Tuba Viewer" not in urlopen(url, timeout=5).read().decode():
+            html = urlopen(url, timeout=5).read().decode()
+            if "data-app-header" not in html or "<title>Tuba" not in html:
                 raise RuntimeError("installed tuba-viewer did not serve the packaged application")
             scene_url = url.split("/?", 1)[0] + "/bundle/scene.json"
             scene = json.loads(urlopen(scene_url, timeout=5).read())

@@ -33,7 +33,8 @@ def test_viewer_server_serves_packaged_app_and_selected_bundle(tmp_path):
     thread.start()
     try:
         assert url == f"http://127.0.0.1:{server.server_port}/?bundle=/bundle"
-        assert "Tuba Viewer" in urlopen(url, timeout=5).read().decode()
+        html = urlopen(url, timeout=5).read().decode()
+        assert "data-app-header" in html and "<title>Tuba" in html
         payload = json.load(urlopen(f"http://127.0.0.1:{server.server_port}/bundle/scene.json", timeout=5))
         assert payload["scene_id"] == "scene:test"
         response = urlopen(f"http://127.0.0.1:{server.server_port}/bundle/scene.json", timeout=5)
@@ -166,7 +167,10 @@ def test_viewer_replay_default_scene_is_confined(tmp_path, monkeypatch, view):
 def test_viewer_replay_requires_compatible_assets(tmp_path, monkeypatch):
     from tuba.visualization.viewer import create_server
     root = _replay_bundle(tmp_path, monkeypatch)
-    monkeypatch.delenv('TUBA_VIEWER_ASSETS')
+    stale_viewer = tmp_path / "stale-viewer"
+    stale_viewer.mkdir()
+    (stale_viewer / "index.html").write_text("<html><title>Tuba</title></html>", encoding="utf-8")
+    monkeypatch.setenv('TUBA_VIEWER_ASSETS', str(stale_viewer))
     with pytest.raises(ValueError, match='Replay requires'):
         create_server(root)
 

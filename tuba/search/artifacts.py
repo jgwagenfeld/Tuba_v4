@@ -9,20 +9,12 @@ from pathlib import Path, PurePosixPath
 import shutil
 import uuid
 
+from tuba._io import atomic_write_bytes, no_links
 from .contracts import safe_id
 from .history import encode
 
 EXCLUDED = {".scratch", ".tmp", ".build", ".git", ".venv", "venv", "env",
             "node_modules", "__pycache__", ".pytest_cache", "evidence", "archives", "attempts"}
-
-
-def no_links(path: Path) -> None:
-    """Inspect ancestors before resolving; Windows junctions are reparse points."""
-    for item in reversed((path, *path.parents)):
-        if item.exists() or item.is_symlink():
-            info = item.lstat()
-            if item.is_symlink() or getattr(info, "st_file_attributes", 0) & 0x400:
-                raise ValueError(f"Archive refuses link/reparse point: {item}")
 
 
 def digest_file(path: Path) -> str:
@@ -35,16 +27,13 @@ def digest_file(path: Path) -> str:
 
 
 def atomic_json(path: Path, value: dict, *, replace: bool = False) -> None:
-    no_links(path)
-    path.parent.mkdir(parents=True, exist_ok=True)
-    if path.exists() and not replace:
-        raise FileExistsError(path)
-    temporary = path.with_name(f".{path.name}.{uuid.uuid4().hex}.partial")
-    with temporary.open("xb") as stream:
-        stream.write((encode(value) + "\n").encode("utf-8"))
-        stream.flush()
-        os.fsync(stream.fileno())
-    os.replace(temporary, path)
+    atomic_write_bytes(
+        path,
+        (encode(value) + "\n").encode("utf-8"),
+        replace=replace,
+        check_links=True,
+        fsync=True,
+    )
 
 
 class ArtifactStore:

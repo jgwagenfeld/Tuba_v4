@@ -165,19 +165,17 @@ def _object_map(objects: list[dict[str, Any]]) -> dict[str, dict[str, Any]]:
 
 
 def _write_json(path: Path, data: Any, compact: bool = False) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    if compact:
-        text = json.dumps(data, separators=(",", ":"), sort_keys=True)
-    else:
-        text = json.dumps(data, indent=2, sort_keys=True)
-    if path.exists() and path.read_text(encoding="utf-8") == text:
-        return
-    temporary = path.with_name(f".{path.name}.{uuid4().hex}.tmp")
-    try:
-        temporary.write_text(text, encoding="utf-8")
-        temporary.replace(path)
-    finally:
-        temporary.unlink(missing_ok=True)
+    from tuba._io import atomic_json
+
+    atomic_json(
+        path,
+        data,
+        compact=compact,
+        indent=None if compact else 2,
+        sort_keys=True,
+        allow_nan=True,
+        skip_if_unchanged=True,
+    )
 
 
 def _content_hash(data: Any) -> str:

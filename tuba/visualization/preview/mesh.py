@@ -17,12 +17,11 @@ import time
 from uuid import uuid4
 
 
+from tuba._io import atomic_json as _atomic_json
+
+
 def atomic_json(path, record):
-    path = Path(path)
-    path.parent.mkdir(parents=True, exist_ok=True)
-    temporary = path.with_name(f".{path.name}-{uuid4().hex}.tmp")
-    temporary.write_text(json.dumps(record, allow_nan=False), encoding="utf-8")
-    temporary.replace(path)
+    _atomic_json(path, record, allow_nan=False)
 
 
 def digest(path):

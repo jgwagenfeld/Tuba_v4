@@ -713,6 +713,7 @@ PATCH_SCHEMA_V1 = {
                         "material",
                         "section",
                         "load_case",
+                        "operation",
                         "placement_frame",
                         "cad_asset",
                         "component",

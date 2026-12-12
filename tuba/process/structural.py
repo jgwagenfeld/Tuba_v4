@@ -1,4 +1,4 @@
-﻿"""Verified steady-fluid pressure, wall temperature and filled-contents mapping.
+"""Verified steady-fluid pressure, wall temperature and filled-contents mapping.
 
 This is a one-way operating-load transfer, not a flow-induced-stress model.
 Code_Aster's existing pressure formulation receives the pressure once; this

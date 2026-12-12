@@ -179,10 +179,14 @@ class ProjectStudioServer(PreviewServer):
 
     def start_process(self):
         """Use the existing project job slot and retain each real hydraulic attempt."""
+        from tuba._io import atomic_json as _atomic_json
         from tuba.process.studio import process_bound
         from tuba.project.claim import claim_solve, solve_claimed, SolveBusy
-        from tuba.search.artifacts import atomic_json
         from uuid import uuid4
+
+        def atomic_json(path: Path, value: dict) -> None:
+            _atomic_json(path, value, replace=False, check_links=True, fsync=True,
+                         compact=True, sort_keys=True, allow_nan=False, trailing_newline=True)
 
         with self._script_lock:
             if self.watch_fingerprint() != self._last_fingerprint:
@@ -241,9 +245,13 @@ class ProjectStudioServer(PreviewServer):
             return 202, {"ok": True, "status": "running"}
 
     def _run_process(self, attempt, claim):
+        from tuba._io import atomic_json as _atomic_json
         from tuba.process.pandapipes import PandapipesBackend
         from tuba.process.studio import process_projection
-        from tuba.search.artifacts import atomic_json
+
+        def atomic_json(path: Path, value: dict) -> None:
+            _atomic_json(path, value, replace=False, check_links=True, fsync=True,
+                         compact=True, sort_keys=True, allow_nan=False, trailing_newline=True)
 
         event_type = "process_finished"
         try:

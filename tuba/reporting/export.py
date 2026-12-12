@@ -339,14 +339,17 @@ def write_engineering_review(
 
 
 def _write_json(path: Path, data: Any) -> None:
-    text = json.dumps(
+    from tuba._io import atomic_json
+
+    atomic_json(
+        path,
         data,
-        allow_nan=False,
-        ensure_ascii=False,
         indent=2,
         sort_keys=True,
-    ) + "\n"
-    path.write_text(text, encoding="utf-8", newline="\n")
+        allow_nan=False,
+        ensure_ascii=False,
+        trailing_newline=True,
+    )
 
 
 def regenerate_received_review(root: Path) -> None:

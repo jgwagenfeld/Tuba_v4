@@ -340,14 +340,14 @@ def test_mesh_verification_failure_cannot_leak_claim(studio, portable_backend, m
 
 
 def test_completion_record_failure_still_releases_slot(studio, portable_backend, monkeypatch):
-    import tuba.search.artifacts as artifacts
+    import tuba._io as io_mod
     from tuba.project.claim import solve_claimed
-    original = artifacts.atomic_json
-    def fail_status(path, record):
+    original = io_mod.atomic_json
+    def fail_status(path, record, **kwargs):
         if Path(path).name == 'status.json':
             raise OSError('disk unavailable')
-        return original(path, record)
-    monkeypatch.setattr(artifacts, 'atomic_json', fail_status)
+        return original(path, record, **kwargs)
+    monkeypatch.setattr(io_mod, 'atomic_json', fail_status)
     assert studio.start_process()[0] == 202
     wait_finished(studio)
     assert not studio._solving

@@ -1,4 +1,4 @@
-﻿"""Typed process circuits beside Tuba's structural model."""
+"""Typed process circuits beside Tuba's structural model."""
 
 from tuba.process.network import (
     BoundFlowSegment,
