@@ -59,7 +59,7 @@ def test_blocking_clash_preserves_evidence_on_every_surface(tmp_path, monkeypatc
         assert response['verification']['passed'] is False
         assert 'clashes' in response['message']
     else:
-        from tuba.visualization.preview.server import ProjectStudioServer
+        from tuba.studio.server import ProjectStudioServer
 
         studio = ProjectStudioServer(tmp_path, tmp_path / 'review', port=0, solver=solver).start()
         try:

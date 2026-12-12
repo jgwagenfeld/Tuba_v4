@@ -16,7 +16,7 @@ ifc = pytest.importorskip("ifcopenshell")
 
 from tuba.external.ifc_reference import conversion_zip, convert_pipes, extract
 from tuba.project import run_model_script
-from tuba.visualization.preview.server import ProjectStudioServer
+from tuba.studio.server import ProjectStudioServer
 
 
 def fixture_bytes():

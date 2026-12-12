@@ -2,7 +2,7 @@
 
 **Date:** 2026-12-12  
 **Baseline:** `87ac2a3` (`main`)  
-**Status:** Active — Phase 1 starting immediately.
+**Status:** Phase 1 (1A–1C) and Phase 2 package extraction (`tuba/studio/` + `tuba/project/mesh_artifacts.py`) implemented and verified locally; subpackage cycles reduced from **26 -> 21** (zero `visualization <-> *` cycles remaining). Phase 2 service decomposition (`ProjectStudioServer`) and Phases 3–5 remain next.
 
 ## Purpose & Constraints
 

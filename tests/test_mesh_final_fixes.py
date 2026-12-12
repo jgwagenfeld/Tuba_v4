@@ -14,7 +14,7 @@ from tests.test_studio_mesh_jobs import studio, complete, convergence_settings, 
 @pytest.mark.parametrize("formulation", ["POU_D_T", "TUYAU_3M"])
 def test_diagnostic_matches_effective_study_compiler(studio, authored, formulation):
     from tuba.solver.aster_mesh import generate_analysis_mesh
-    from tuba.visualization.preview.mesh import read_native_line_mail
+    from tuba.studio.mesh_jobs import read_native_line_mail
     server, process = studio
     if not authored:
         server.project.model_path.write_text(SCRIPT.replace("model.set_mesh_size(.025)\n", ""))
@@ -86,7 +86,7 @@ def test_unsupported_runtime_rejected_before_launch(studio, monkeypatch):
 def test_cleanup_failure_survives_exit_reopening_and_cross_process_claim(studio, monkeypatch):
     from tuba.solver import code_aster_process as owned
     from tuba.project.claim import claim_solve, solve_claimed, SolveBusy
-    from tuba.visualization.preview.mesh import MeshJobManager
+    from tuba.studio.mesh_jobs import MeshJobManager
     server, process = studio
     convergence_settings(server)
     def refuse(self):
@@ -122,7 +122,7 @@ def test_cleanup_failure_survives_exit_reopening_and_cross_process_claim(studio,
 
 
 def test_owner_death_durable_claim_and_worker_exit_barrier(studio, monkeypatch):
-    from tuba.visualization.preview.mesh import MeshJobManager, atomic_json
+    from tuba.studio.mesh_jobs import MeshJobManager, atomic_json
     from tuba.project.claim import solve_claimed
     from tuba.solver import code_aster_process as owned
     server, _ = studio

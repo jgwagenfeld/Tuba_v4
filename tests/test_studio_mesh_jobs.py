@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pytest
 
-from tuba.visualization.preview.server import ProjectStudioServer
+from tuba.studio.server import ProjectStudioServer
 
 
 SCRIPT = '''from tuba import Model
@@ -48,7 +48,7 @@ def studio(tmp_path, monkeypatch):
 
 
 def complete(server, process):
-    from tuba.visualization.preview.mesh_worker import run
+    from tuba.studio.mesh_worker import run
 
     job = server.mesh_jobs._job
     run(server.project.root, Path(job["directory"]))
@@ -60,7 +60,7 @@ def complete(server, process):
 @pytest.mark.parametrize("corrupt", [False, True])
 def test_worker_receipt_has_one_independent_host_import(studio, monkeypatch, shell, corrupt):
     from tuba.analysis.mesh import AnalysisMesh
-    from tuba.visualization.preview.mesh_worker import run
+    from tuba.studio.mesh_worker import run
 
     server, process = studio
     if shell:
@@ -94,7 +94,7 @@ def test_worker_receipt_has_one_independent_host_import(studio, monkeypatch, she
 
 @pytest.mark.parametrize("publication_fails", [False, True])
 def test_completion_time_includes_verified_import_and_scene_publication(studio, monkeypatch, publication_fails):
-    import tuba.visualization.preview.mesh as mesh
+    import tuba.studio.mesh_jobs as mesh
     from tuba.project.claim import solve_claimed
 
     server, process = studio
@@ -134,7 +134,7 @@ def test_completion_time_includes_verified_import_and_scene_publication(studio, 
 def test_source_change_rejects_completed_mesh_publication(studio):
     server, process = studio
     assert server.mesh_jobs.start(expected_source_revision=server.revision)[0] == 202
-    from tuba.visualization.preview.mesh_worker import run
+    from tuba.studio.mesh_worker import run
     run(server.project.root, Path(server.mesh_jobs._job["directory"]))
     complete_source = server.revision
     (server.project.model_path).write_text(SCRIPT.replace(".025", ".02"))
@@ -299,7 +299,7 @@ def test_convergence_uses_single_slot_and_survives_worker_death_and_shutdown(stu
 
 
 def test_mesh_and_convergence_receipts_survive_switching_modes_and_reopen(studio,monkeypatch):
-    from tuba.visualization.preview.mesh import MeshJobManager,atomic_json
+    from tuba.studio.mesh_jobs import MeshJobManager,atomic_json
     server, process=studio
     convergence_settings(server)
     server.mesh_jobs.start()
@@ -383,7 +383,7 @@ def test_cad_bytes_change_without_python_edit_blocks_reuse_and_late_publication(
     server.project.model_path.write_text(code)
     assert server._run_script()[0]["ok"]
     server.mesh_jobs.start()
-    from tuba.visualization.preview.mesh_worker import run
+    from tuba.studio.mesh_worker import run
     run(server.project.root, Path(server.mesh_jobs._job["directory"]))
     revision = server.revision
     cad.write_bytes(b"changed CAD reference bytes")
@@ -404,7 +404,7 @@ def test_cad_bytes_change_without_python_edit_blocks_reuse_and_late_publication(
 
 
 def test_mail_readback_rejects_matching_hash_with_missing_connectivity(studio):
-    from tuba.visualization.preview.mesh import digest
+    from tuba.studio.mesh_jobs import digest
     server, process = studio
     server.mesh_jobs.start()
     complete(server, process)
@@ -432,7 +432,7 @@ def test_setup_failure_releases_project_claim(studio, monkeypatch):
     server, _ = studio
     def unavailable(*args):
         raise OSError("Diagnostic output directory is unavailable")
-    monkeypatch.setattr("tuba.visualization.preview.mesh.atomic_json", unavailable)
+    monkeypatch.setattr("tuba.studio.mesh_jobs.atomic_json", unavailable)
     status, response = server.mesh_jobs.start()
     assert status == 500
     assert not response["current"]
@@ -453,7 +453,7 @@ def test_ifc_request_takes_script_lock_before_publication_lock(studio, monkeypat
 
 def test_cancel_terminates_and_rejects_late_completion_when_cleanup_io_fails(studio, monkeypatch):
     from tuba.project.claim import solve_claimed
-    from tuba.visualization.preview.mesh import atomic_json
+    from tuba.studio.mesh_jobs import atomic_json
     server, process = studio
     _, job = server.mesh_jobs.start()
     def unavailable(path, record):
@@ -461,7 +461,7 @@ def test_cancel_terminates_and_rejects_late_completion_when_cleanup_io_fails(stu
             raise OSError(f"Cannot write {Path(path).name}")
         return atomic_json(path, record)
     with monkeypatch.context() as patcher:
-        patcher.setattr("tuba.visualization.preview.mesh.atomic_json", unavailable)
+        patcher.setattr("tuba.studio.mesh_jobs.atomic_json", unavailable)
         code, cancelled = server.mesh_jobs.cancel(job["id"])
         assert code == 200
         assert process.terminated
@@ -524,7 +524,7 @@ model.add_element(id="frame", type="beam", n1=a, n2=b, section="Frame", material
 
 def test_worker_runs_where_the_host_ran_model_py(tmp_path, monkeypatch):
     # A cwd-relative CAD path resolved by the host must resolve the same way in the worker.
-    import tuba.visualization.preview.mesh as mesh
+    import tuba.studio.mesh_jobs as mesh
 
     monkeypatch.chdir(tmp_path)
     root = tmp_path / "project"

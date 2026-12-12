@@ -211,7 +211,7 @@ def _ensure_study_file(model: TubaModel) -> Dict[str, Any]:
 
 def _studio_hint() -> Dict[str, Any]:
     """How to see this session: the studio command and viewer URL for its project folder."""
-    from tuba.project.session import project_id, studio_session
+    from tuba.studio.session import project_id, studio_session
 
     root = _ACTIVE_PATH.parent if _ACTIVE_PATH is not None else Path.cwd()
     command = ["python", "-m", "tuba.cli_studio", str(root)]

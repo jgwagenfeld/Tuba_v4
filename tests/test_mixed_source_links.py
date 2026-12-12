@@ -12,7 +12,7 @@ from tuba.visualization import SceneRequest, build_visualization_scene
 
 def test_large_finite_quaternion_stays_valid_through_upload_and_asset():
     from tuba.mixed import CadAsset
-    from tuba.visualization.preview.geometry import upload_options
+    from tuba.studio.geometry import upload_options
 
     options = json.dumps({'id': 'part', 'unit_scale_to_m': .001,
                           'placement': {'rotation': [1e308, 1e308, 0, 0]}})

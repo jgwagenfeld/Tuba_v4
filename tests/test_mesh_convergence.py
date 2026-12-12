@@ -106,7 +106,7 @@ def portable_execution_fixture(monkeypatch):
     from tuba.solver.aster import CodeAsterSolver
     from tuba.solver.code_aster_runtime import CodeAsterExecution, CodeAsterRuntimeCandidate
     def execute(self,directory):
-        from tuba.visualization.preview.mesh import read_native_line_mail
+        from tuba.studio.mesh_jobs import read_native_line_mail
         _fake_solved_artifacts(Path(directory))
         nodes,cells=read_native_line_mail(Path(directory) / "study.mail")
         (Path(directory) / "study_depl.csv").write_text("NOEUD,DX,DY,DZ,DRX,DRY,DRZ\n"+
@@ -121,7 +121,7 @@ def test_attested_mail_ignores_unrelated_med_in_execution_reopen_and_cache(tmp_p
     import json
     import meshio
     from tuba.analysis.mesh_convergence import run_mesh_convergence,reopen_mesh_convergence
-    from tuba.visualization.preview.mesh import MeshJobManager
+    from tuba.studio.mesh_jobs import MeshJobManager
     portable_execution_fixture(monkeypatch)
     m=model()
     m.set_mesh_size(.1)

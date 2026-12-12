@@ -4,7 +4,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from tuba.visualization.preview.server import ProjectStudioServer
+from tuba.studio.server import ProjectStudioServer
 from tuba.visualization.scene import VisualizationScene
 
 
@@ -33,7 +33,7 @@ def test_retained_ifc_scene_serialized_quota_blocks_publication(tmp_path, monkey
     (project / "model.py").write_text("from tuba import Model\nmodel=Model('Quota')\n")
     server = ProjectStudioServer(project, tmp_path / "out", port=0)
     monkeypatch.setattr(server, "_ifc_manifests", lambda: [("reference", {"preview": {"name": "Reference", "products": []}, "meshes": {}})])
-    monkeypatch.setattr("tuba.visualization.preview.server.MAX_REFERENCE_SCENE_BYTES", 32)
+    monkeypatch.setattr("tuba.studio.server.MAX_REFERENCE_SCENE_BYTES", 32)
     with pytest.raises(ValueError, match="before publication"):
         server._merge_ifc_references(VisualizationScene(scene_id="scene", model_id="model"))
 
@@ -51,8 +51,8 @@ def test_ifc_scene_quota_counts_the_compact_published_bytes(tmp_path, monkeypatc
     observed = scene()
     server._merge_ifc_references(observed)
     size = len(json.dumps(observed.to_dict(), sort_keys=True, separators=(",", ":"), allow_nan=False).encode("utf-8"))
-    monkeypatch.setattr("tuba.visualization.preview.server.MAX_REFERENCE_SCENE_BYTES", size)
+    monkeypatch.setattr("tuba.studio.server.MAX_REFERENCE_SCENE_BYTES", size)
     server._merge_ifc_references(scene())
-    monkeypatch.setattr("tuba.visualization.preview.server.MAX_REFERENCE_SCENE_BYTES", size - 1)
+    monkeypatch.setattr("tuba.studio.server.MAX_REFERENCE_SCENE_BYTES", size - 1)
     with pytest.raises(ValueError, match="before publication"):
         server._merge_ifc_references(scene())

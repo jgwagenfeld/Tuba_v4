@@ -9,7 +9,7 @@ import zipfile
 import pytest
 
 from tuba.project.package import export_project_package
-from tuba.studio_launcher import StudioLauncher, create_project
+from tuba.studio.launcher import StudioLauncher, create_project
 
 
 @pytest.mark.parametrize("archive_format", ["zip", "tgz"])

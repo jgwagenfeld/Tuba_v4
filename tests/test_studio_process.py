@@ -12,7 +12,7 @@ import pytest
 from tuba.process.modelica import HydraulicResults
 from tuba.process.pandapipes import PandapipesBackend
 from tuba.process.studio import mapped_namespace, process_projection
-from tuba.visualization.preview.server import ProjectStudioServer
+from tuba.studio.server import ProjectStudioServer
 from tests.test_process_structural import _circuit, _fixture_results
 
 MODEL = """from tests.test_process_structural import _circuit
@@ -244,7 +244,7 @@ def test_mapping_requires_matching_operation_and_explicit_wall_model(studio, por
 
 
 def test_process_route_uses_existing_authorization_and_strict_empty_payload(studio, portable_backend):
-    from tuba.visualization.preview.transport import PreviewServer
+    from tuba.studio.transport import PreviewServer
     PreviewServer.start(studio)
     try:
         def post(body, authorized=True):
@@ -305,7 +305,7 @@ def test_changed_hydraulic_receipt_fails_loudly_and_withdraws_fields(studio, por
 
 def test_mapped_worker_snapshot_and_retained_authored_inputs(studio, portable_backend, monkeypatch):
     from tests.test_studio_mesh_jobs import Process
-    from tuba.visualization.preview.mesh_worker import run
+    from tuba.studio.mesh_worker import run
     studio.start_process()
     wait_finished(studio)
     attempt = studio._process_attempt['directory']

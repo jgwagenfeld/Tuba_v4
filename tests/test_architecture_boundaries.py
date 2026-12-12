@@ -25,9 +25,7 @@ KNOWN_BIDIRECTIONAL_CYCLES: frozenset[tuple[str, str]] = frozenset(
         ("analysis", "solver"),
         ("analysis", "tuba"),
         ("analysis", "tuba.model"),
-        ("analysis", "visualization"),
         ("external", "geometry"),
-        ("external", "visualization"),
         ("geometry", "meshing"),
         ("geometry", "solver"),
         ("geometry", "tuba.mixed"),
@@ -37,11 +35,9 @@ KNOWN_BIDIRECTIONAL_CYCLES: frozenset[tuple[str, str]] = frozenset(
         ("meshing", "tuba.model"),
         ("plotting", "solver"),
         ("process", "search"),
-        ("process", "visualization"),
         ("project", "reporting"),
         ("project", "solver"),
         ("project", "tuba.verify"),
-        ("project", "visualization"),
         ("solver", "tuba.model"),
         ("tuba.builder", "tuba.model"),
         ("tuba.fragments", "tuba.model"),
@@ -114,9 +110,18 @@ def test_tuba_io_leaf_has_zero_internal_dependencies():
     assert adj.get("tuba._io", set()) == set()
 
 
-def test_visualization_does_not_import_search():
+def test_visualization_layer_does_not_import_higher_or_peer_application_layers():
     adj = _subpackage_import_graph()
-    assert "search" not in adj.get("visualization", set())
+    forbidden = {"project", "process", "external", "search", "studio"}
+    leaked = forbidden & adj.get("visualization", set())
+    assert leaked == set(), f"tuba.visualization imported higher/peer layers: {sorted(leaked)}"
+
+
+def test_analysis_and_project_do_not_import_studio_or_preview():
+    adj = _subpackage_import_graph()
+    assert "visualization" not in adj.get("analysis", set())
+    assert "studio" not in adj.get("analysis", set())
+    assert "studio" not in adj.get("project", set())
 
 
 def test_no_new_bidirectional_subpackage_cycles():

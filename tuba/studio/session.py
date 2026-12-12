@@ -14,7 +14,7 @@ import urllib.request
 import uuid
 
 from tuba.project.source import replace_source, source_lock, source_revision
-from tuba.local_auth import LocalAccess, capability_url, new_access_token
+from tuba.studio.auth import LocalAccess, capability_url, new_access_token
 
 
 def project_id(root: str | Path) -> str:

@@ -12,7 +12,7 @@ import pytest
 
 from tuba.project import load_project
 from tuba.project import package
-from tuba.studio_launcher import create_project
+from tuba.studio.launcher import create_project
 
 
 @pytest.mark.parametrize("suffix", [".tubaproject", ".tgz", ".tar.gz"])

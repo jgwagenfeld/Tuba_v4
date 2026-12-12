@@ -95,7 +95,7 @@ def actual_mesh(directory, attestation):
                     "hexahedron":"HEXA8", "hexahedron20":"HEXA20", "vertex":"POINT1"}
         return mesh_topology({str(i):xyz for i,xyz in enumerate(med.points)},
                              [(families.get(block.type, block.type), tuple(str(i) for i in cell)) for block in med.cells for cell in block.data])
-    from tuba.visualization.preview.mesh import read_native_line_mail
+    from tuba.analysis.mesh import read_native_line_mail
     nodes, cells = read_native_line_mail(root / "study.mail")
     return mesh_topology(nodes, [(f"SEG{len(ns)}", ns) for ns in cells.values()])
 
@@ -172,7 +172,7 @@ def run_mesh_convergence(model, load_case_name, *, scales, output_dir, solver_op
                          volume_export=None, relative_tolerance=.05, execution_controller=None, progress=None):
     from tuba.solver.aster import CodeAsterSolver
     from tuba.analysis.code_aster_artifacts import import_code_aster_artifacts
-    from tuba.visualization.preview.mesh import atomic_json
+    from tuba._io import atomic_json
     settings = validate_convergence_settings({"scales": scales, "relative_tolerance": relative_tolerance})
     options = deepcopy(solver_options or {})
     if "line_segments" in options:

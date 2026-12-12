@@ -5,7 +5,7 @@ import threading
 
 import pytest
 
-from tuba import cli_studio
+from tuba.studio import cli as cli_studio
 
 
 def test_the_studio_refuses_anything_but_a_project_folder(tmp_path: Path, capsys):

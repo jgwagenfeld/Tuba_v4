@@ -11,7 +11,7 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import parse_qs, unquote, urlencode, urlsplit
 
-from tuba.local_auth import LocalAccess, capability_url, new_access_token
+from tuba.studio.auth import LocalAccess, capability_url, new_access_token
 from tuba.project import load_project
 from tuba.project.study import study_scaffold
 from tuba.visualization.viewer import LocalHTTPServer
@@ -115,8 +115,8 @@ class StudioLauncher:
                 "is_project": (root / "model.py").is_file(), "drives": drives}
 
     def open_project(self, value: Any, *, create: bool = False) -> dict[str, Any]:
-        from tuba.project.session import project_bundle_dir, project_id, studio_session
-        from tuba.visualization.preview.server import ProjectStudioServer
+        from tuba.studio.session import project_bundle_dir, project_id, studio_session
+        from tuba.studio.server import ProjectStudioServer
 
         root = local_folder(value)
         with self._lock:

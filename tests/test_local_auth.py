@@ -9,9 +9,9 @@ from urllib.request import Request, urlopen
 
 import pytest
 
-from tuba.local_auth import LocalAccess, new_access_token
-from tuba.studio_launcher import StudioLauncher
-from tuba.visualization.preview.transport import PreviewEventBroker, _handler_factory
+from tuba.studio.auth import LocalAccess, new_access_token
+from tuba.studio.launcher import StudioLauncher
+from tuba.studio.transport import PreviewEventBroker, _handler_factory
 from tuba.visualization.viewer import LocalHTTPServer
 
 

@@ -12,7 +12,7 @@ from urllib.request import Request, urlopen
 
 import pytest
 
-from tuba.visualization.preview.server import ProjectStudioServer
+from tuba.studio.server import ProjectStudioServer
 
 
 MODEL = "from tuba import Model\nmodel=Model('Geometry project')\n"
@@ -99,7 +99,7 @@ def test_preview_store_reuses_inspection_and_storage_quota_precedes_parsing(serv
     assert upload(server)[0] == 200
     monkeypatch.setattr("tuba.geometry.stl_reference.inspect_stl_reference", lambda _: pytest.fail("preview must not be reparsed"))
     assert upload(server, "store")[0] == 200
-    monkeypatch.setattr("tuba.visualization.preview.geometry.MAX_STORED_GEOMETRIES", 1)
+    monkeypatch.setattr("tuba.studio.geometry.MAX_STORED_GEOMETRIES", 1)
     status, result = upload(server, "store", body=binary_triangle(2))
     assert status == 422 and "stored geometry exceeds" in result["error"]
 

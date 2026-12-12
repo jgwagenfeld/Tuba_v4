@@ -17,8 +17,8 @@ import pytest
 from tuba.project import load_project
 from tuba.project.claim import SolveBusy, claim_held_by, claim_solve
 from tuba.project.solve import solve_project
-from tuba.visualization.preview.server import ProjectStudioServer
-from tuba.visualization.preview.transport import _MAX_WS_CLIENT_FRAME_BYTES, _maybe_gzip
+from tuba.studio.server import ProjectStudioServer
+from tuba.studio.transport import _MAX_WS_CLIENT_FRAME_BYTES, _maybe_gzip
 from tuba.visualization.viewer import create_server
 
 

@@ -7,7 +7,7 @@ from urllib.parse import urlencode
 
 import pytest
 
-from tuba.project.session import project_bundle_dir, project_id, register_studio, studio_session, unregister_studio
+from tuba.studio.session import project_bundle_dir, project_id, register_studio, studio_session, unregister_studio
 
 
 def test_sessions_use_full_paths_and_validate_live_project_nonce(tmp_path):

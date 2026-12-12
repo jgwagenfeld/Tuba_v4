@@ -7,7 +7,7 @@ import subprocess
 import sys
 import time
 
-from tuba.visualization.preview.server import ProjectStudioServer
+from tuba.studio.server import ProjectStudioServer
 from tests.test_studio_analysis_mesh import request
 
 

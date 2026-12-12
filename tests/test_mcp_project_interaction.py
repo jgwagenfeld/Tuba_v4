@@ -183,7 +183,7 @@ def test_unverified_real_artifacts_are_returned_without_claiming_engineering_res
 
 
 def test_studio_endpoint_matches_explicit_project_binding_and_quotes_spaces(tmp_path, monkeypatch):
-    from tuba.project import session
+    from tuba.studio import session
 
     folder = tmp_path / "Project with spaces"
     folder.mkdir()

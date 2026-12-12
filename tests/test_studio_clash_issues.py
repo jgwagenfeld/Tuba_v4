@@ -31,7 +31,7 @@ model.add_element(id="beam_b", type="beam", n1=a1, n2=b1, section="RS", material
 
 class TestStudioClashIssues(unittest.TestCase):
     def _start_studio(self, root: Path, script: str):
-        from tuba.visualization.preview.server import ProjectStudioServer
+        from tuba.studio.server import ProjectStudioServer
 
         project = root / "project"
         project.mkdir()

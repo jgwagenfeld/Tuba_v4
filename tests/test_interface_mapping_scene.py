@@ -220,7 +220,7 @@ def test_meshed_shell_edge_shows_actual_boundary_nodes_and_connectivity():
 def test_studio_build_reads_the_authored_volume_selection(tmp_path):
     import json
     from pathlib import Path
-    from tuba.visualization.preview.server import ProjectStudioServer
+    from tuba.studio.server import ProjectStudioServer
     project = tmp_path / "project"
     project.mkdir()
     source = Path(__file__).resolve().parents[1] / "examples" / "pipe-tee-volume-review" / "model.py"
@@ -239,7 +239,7 @@ def mapping_server_fixture(tmp_path, monkeypatch):
     """Deterministic artifact-loader fixture; it does not claim engineering solver results."""
     from types import SimpleNamespace
     from tuba.analysis.provenance import SolverInputIdentity
-    from tuba.visualization.preview.server import ProjectStudioServer
+    from tuba.studio.server import ProjectStudioServer
     project = tmp_path / "project"
     project.mkdir()
     (project / "model.py").write_text("from tuba import Model\nmodel=Model('Mapping fixture')\n")

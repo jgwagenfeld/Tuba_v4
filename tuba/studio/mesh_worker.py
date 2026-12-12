@@ -5,7 +5,8 @@ import json
 from pathlib import Path
 import sys
 
-from tuba.visualization.preview.mesh import atomic_json, digest, mesh_inputs, read_native_line_mail
+from tuba.analysis.mesh import read_native_line_mail
+from tuba.project.mesh_artifacts import atomic_json, digest, mesh_inputs
 
 
 def run(project_root, directory):

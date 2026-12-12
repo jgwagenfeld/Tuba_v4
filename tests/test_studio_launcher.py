@@ -7,7 +7,7 @@ from urllib.request import Request, urlopen
 import pytest
 
 from tuba.project import load_project
-from tuba.studio_launcher import StudioLauncher, create_project, local_folder
+from tuba.studio.launcher import StudioLauncher, create_project, local_folder
 
 
 def request(launcher, route, body=None, **headers):

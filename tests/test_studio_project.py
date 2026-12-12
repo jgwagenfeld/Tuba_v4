@@ -58,7 +58,7 @@ class _RecordingClient:
 
 class StudioProjectModeTest(unittest.TestCase):
     def _server(self, root: Path, study: str = STUDY):
-        from tuba.visualization.preview.server import ProjectStudioServer
+        from tuba.studio.server import ProjectStudioServer
 
         project = root / "project"
         project.mkdir()
@@ -75,7 +75,7 @@ class StudioProjectModeTest(unittest.TestCase):
 
     def _rack_server(self, root: Path, *, evidence: bool = True, study_edit=lambda text: text, solver=None):
         """A studio on a copy of the support-rack project, started and settled after its startup import."""
-        from tuba.visualization.preview.server import ProjectStudioServer
+        from tuba.studio.server import ProjectStudioServer
 
         project = root / "project"
         shutil.copytree(SUPPORT_RACK, project, ignore=None if evidence else shutil.ignore_patterns("evidence"))
@@ -322,7 +322,7 @@ class StudioProjectModeTest(unittest.TestCase):
         self.assertIn("result_trust == 'verified'", info["review_error"])
 
     def test_existing_receipts_recover_after_source_fix_and_reversion(self):
-        from tuba.visualization.preview.server import ProjectStudioServer
+        from tuba.studio.server import ProjectStudioServer
 
         root = Path(self.enterContext(TemporaryDirectory()))
         project = root / "project"
@@ -388,7 +388,7 @@ class StudioProjectModeTest(unittest.TestCase):
         previous_scene = (server.out_dir / "review" / "scene.json").read_bytes()
 
         from unittest.mock import patch
-        from tuba.visualization.preview.server import ProjectStudioServer
+        from tuba.studio.server import ProjectStudioServer
 
         with patch("examples.code_aster_artifact_review.solve_or_import", side_effect=AssertionError("must import existing evidence")):
             reopened = ProjectStudioServer(project, root / "reopened", port=0).start()

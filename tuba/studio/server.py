@@ -15,7 +15,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from tuba.model import TubaModel
-from tuba.visualization.preview.transport import PreviewServer, file_fingerprint
+from tuba.studio.transport import PreviewServer, file_fingerprint
 from tuba.visualization.viewer import MAX_SCENE_BYTES
 from tuba.visualization.web_export import write_scene_bundle
 
@@ -84,6 +84,7 @@ class ProjectStudioServer(PreviewServer):
         self._ifc_lock = threading.RLock()
         # Busy with a review (the startup import or a Solve); _preparing marks the import.
         self._solving = False
+        self._solve_claim_token: str | None = None
         self._preparing = False
         self._process_running = False
         self._process_attempt = None
@@ -100,7 +101,7 @@ class ProjectStudioServer(PreviewServer):
         self._studio_session: dict[str, Any] | None = None
         self._evidence_signature = self._external_evidence_signature()
         self._executed_fingerprint = None
-        from tuba.visualization.preview.mesh import MeshJobManager
+        from tuba.studio.mesh_jobs import MeshJobManager
 
         self.mesh_jobs = MeshJobManager(self)
 
@@ -324,7 +325,7 @@ class ProjectStudioServer(PreviewServer):
 
     def start(self) -> "ProjectStudioServer":
         super().start()
-        from tuba.project.session import register_studio
+        from tuba.studio.session import register_studio
 
         try:
             self._studio_session = register_studio(self.project.root, self.base_url, self.access_token)
@@ -361,7 +362,7 @@ class ProjectStudioServer(PreviewServer):
         return self
 
     def stop(self) -> None:
-        from tuba.project.session import unregister_studio
+        from tuba.studio.session import unregister_studio
 
         try:
             self.mesh_jobs.close()
@@ -808,7 +809,7 @@ class ProjectStudioServer(PreviewServer):
 
     def project_info(self) -> dict[str, Any]:
         from tuba.project.claim import solve_claimed
-        from tuba.project.session import project_id
+        from tuba.studio.session import project_id
 
         operations = self._declared_operations()
         return {
@@ -860,7 +861,7 @@ class ProjectStudioServer(PreviewServer):
 
     def geometry_request(self, route, body, name, options):
         """Inspect/store bytes and return explicit Python; authored source is unchanged."""
-        from tuba.visualization.preview.geometry import geometry_upload, upload_options
+        from tuba.studio.geometry import geometry_upload, upload_options
         from tuba.geometry.step_analysis_importer import StepImportError
 
         try:
@@ -1183,27 +1184,33 @@ class ProjectStudioServer(PreviewServer):
             except SolveBusy:
                 return 409, {"ok": False, "error": "Another process is solving this project."}
             self._solving = True
+            self._solve_claim_token = claim_token
         try:
             threading.Thread(
-                target=self._solve,
-                args=(namespace, force, claim, claim_token),
+                target=self._run_solve_thread,
+                args=(namespace, force, claim),
                 name="tuba-studio-solve",
                 daemon=True,
             ).start()
         except Exception:
             claim.__exit__(None, None, None)
             with self._solve_lock:
+                self._solve_claim_token = None
                 self._solving = False
             raise
         return 202, {"ok": True}
 
-    def _solve(
-        self,
-        namespace: dict[str, Any],
-        force: bool = False,
-        claim: Any = None,
-        claim_token: str | None = None,
-    ) -> None:
+    def _run_solve_thread(self, namespace: dict[str, Any], force: bool, claim: Any) -> None:
+        try:
+            self._solve(namespace, force)
+        finally:
+            if claim is not None:
+                claim.__exit__(None, None, None)
+            with self._solve_lock:
+                self._solve_claim_token = None
+                self._solving = False
+
+    def _solve(self, namespace: dict[str, Any], force: bool = False) -> None:
         from tuba.project.evidence import study_artifact_dir
         from tuba.project.solve import solve_project
 
@@ -1218,7 +1225,7 @@ class ProjectStudioServer(PreviewServer):
                     namespace,
                     force=force,
                     solver=self.solver,
-                    claim_token=claim_token,
+                    claim_token=self._solve_claim_token,
                 ).unverified
                 artifact_dir = study_artifact_dir(self.project.root, operations)
             self._produce_review(namespace, artifact_dir=artifact_dir)
@@ -1235,8 +1242,6 @@ class ProjectStudioServer(PreviewServer):
                 "review_stale": self.review_stale,
             })
         finally:
-            if claim is not None:
-                claim.__exit__(None, None, None)
             with self._solve_lock:
                 self._solving = False
 

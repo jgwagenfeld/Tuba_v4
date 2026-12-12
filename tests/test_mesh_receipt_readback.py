@@ -5,7 +5,7 @@ import numpy as np
 import pytest
 
 from tuba.analysis.mesh import AnalysisMesh, MeshElementSource
-from tuba.visualization.preview.mesh import atomic_json, digest, validate_artifact
+from tuba.studio.mesh_jobs import atomic_json, digest, validate_artifact
 
 
 FAMILIES = {

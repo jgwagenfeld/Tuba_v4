@@ -175,8 +175,8 @@ class TestStudioServer(unittest.TestCase):
         self.assertEqual(saved["source_revision"], server.get_python_script()["source_revision"])
 
     def test_project_api_identifies_session_and_stop_unregisters_only_its_own_session(self):
-        from tuba.project.session import project_id, studio_session
-        from tuba.visualization.preview.server import ProjectStudioServer
+        from tuba.studio.session import project_id, studio_session
+        from tuba.studio.server import ProjectStudioServer
 
         server = self._start_studio(Path(self.enterContext(TemporaryDirectory())))
         with urlopen(Request(server.base_url + "api/project", headers={"Authorization": "Bearer " + server.access_token}), timeout=10) as response:
@@ -231,7 +231,7 @@ class TestStudioServer(unittest.TestCase):
             self.assertEqual(snapshot["area_m2"], math.nextafter(raw_area, math.inf))
 
     def _start_studio(self, root: Path, script: str = _SMALL_SCRIPT, **kwargs):
-        from tuba.visualization.preview.server import ProjectStudioServer
+        from tuba.studio.server import ProjectStudioServer
 
         project = root / "project"
         project.mkdir()
@@ -579,7 +579,7 @@ class TestStudioServer(unittest.TestCase):
     def test_studio_transport_refuses_a_port_another_server_is_serving(self):
         # Windows let a second server share a port an older studio still served
         # (SO_REUSEADDR), and the browser kept talking to the old one.
-        from tuba.visualization.preview.transport import PreviewServer
+        from tuba.studio.transport import PreviewServer
 
         with TemporaryDirectory() as tmpdir:
             root = Path(tmpdir)

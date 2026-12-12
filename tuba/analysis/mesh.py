@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from pathlib import Path
 from typing import Any
 
 from tuba.analysis.provenance import SolverInputIdentity
@@ -294,3 +295,30 @@ def _float_tuple(values: Any, length: int, label: str) -> tuple[float, ...]:
 def _require_nonempty(value: str, label: str) -> None:
     if not value:
         raise ValueError(f"{label} must not be empty.")
+
+
+def read_native_line_mail(path: str | Path) -> tuple[dict[str, tuple[float, float, float]], dict[str, tuple[str, ...]]]:
+    """Read actual ASTER line topology from a ``.mail`` file, including quadratic midsides."""
+    text = Path(path).read_text(encoding="utf-8")
+    if "COOR_3D" not in text or "FINSF" not in text or not text.rstrip().endswith("FIN"):
+        raise ValueError("Native ASTER mesh is incomplete; regenerate.")
+    nodes: dict[str, tuple[float, float, float]] = {}
+    elements: dict[str, tuple[str, ...]] = {}
+    block: str | None = None
+    for raw in text.splitlines():
+        line = raw.strip()
+        if line in {"COOR_3D", "SEG2", "SEG3"}:
+            block = line
+        elif line == "FINSF":
+            block = None
+        elif line and block:
+            label, *values = line.split()
+            if block == "COOR_3D":
+                if len(values) != 3 or label in nodes:
+                    raise ValueError("Invalid ASTER node record; regenerate.")
+                nodes[label] = (float(values[0]), float(values[1]), float(values[2]))
+            else:
+                if len(values) != int(block[-1]) or label in elements:
+                    raise ValueError("Invalid ASTER connectivity record; regenerate.")
+                elements[label] = tuple(values)
+    return nodes, elements

@@ -24,7 +24,7 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import parse_qs, unquote, urlparse
 
-from tuba.local_auth import LocalAccess, new_access_token
+from tuba.studio.auth import LocalAccess, new_access_token
 from tuba.visualization.viewer import LocalHTTPServer, viewer_assets_path
 
 

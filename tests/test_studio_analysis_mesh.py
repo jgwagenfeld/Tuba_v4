@@ -5,7 +5,7 @@ import time
 from urllib.request import Request, urlopen
 from urllib.error import HTTPError
 
-from tuba.visualization.preview.server import ProjectStudioServer
+from tuba.studio.server import ProjectStudioServer
 
 
 SCRIPT = '''from tuba import Model
@@ -71,7 +71,7 @@ def test_native_job_http_generation_reuse_force_stale_and_med_validation(tmp_pat
     try:
         assert server.mesh_jobs.status()["current"]
         # Hashes alone do not prove MED validity: matching corrupt receipts fail readback.
-        from tuba.visualization.preview.mesh import digest
+        from tuba.studio.mesh_jobs import digest
         (directory / "mesh.med").write_bytes(b"corrupt MED bytes")
         manifest = json.loads((directory / "manifest.json").read_text())
         manifest["sha256"]["mesh.med"] = digest(directory / "mesh.med")
@@ -94,8 +94,8 @@ def test_policy_free_step_preview_matches_solver_mesh(tmp_path):
     from tuba.project import run_model_script
     from tuba.meshing.policy import resolve_mesh_policy
     from tuba.solver.aster import CodeAsterSolver
-    from tuba.visualization.preview.mesh import mesh_inputs
-    from tuba.visualization.preview.mesh_worker import run
+    from tuba.studio.mesh_jobs import mesh_inputs
+    from tuba.studio.mesh_worker import run
 
     project = tmp_path / "project"
     project.mkdir()

@@ -192,7 +192,7 @@ LINE = [
 
 
 def test_a_model_py_session_keeps_a_running_studio_live(tmp_path: Path):
-    from tuba.visualization.preview.server import ProjectStudioServer
+    from tuba.studio.server import ProjectStudioServer
 
     script = tmp_path / "line" / "model.py"
     init_session(project_name="Live Line", file_path=str(script), load_existing=False)
