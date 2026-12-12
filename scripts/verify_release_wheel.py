@@ -2,20 +2,19 @@
 
 from __future__ import annotations
 
-from hashlib import sha256
 import json
 import os
-from pathlib import Path
-from queue import Empty, Queue
 import re
 import shutil
 import subprocess
 import sys
 import tempfile
+import zipfile
+from hashlib import sha256
+from pathlib import Path
+from queue import Empty, Queue
 from threading import Thread
 from urllib.request import urlopen
-import zipfile
-
 
 INSTALL_TIMEOUT_SECONDS = 300
 

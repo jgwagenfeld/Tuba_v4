@@ -5,8 +5,13 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from .network import (
-    FixedLossComponent, MassFlowSource, PressureSink, ProcessNetwork,
-    _Record, _identifier, _strict,
+    FixedLossComponent,
+    MassFlowSource,
+    PressureSink,
+    ProcessNetwork,
+    _identifier,
+    _Record,
+    _strict,
 )
 
 PID_SCHEMA = "tuba.process-pid.v1"

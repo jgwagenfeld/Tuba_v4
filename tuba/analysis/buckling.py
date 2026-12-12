@@ -11,9 +11,10 @@ compounds with the missing imperfection.
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
 import math
-from typing import Any, Mapping, Sequence
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass, field
+from typing import Any
 
 
 def _finite(value: Any, what: str) -> float:
@@ -69,7 +70,7 @@ class BucklingMode:
         }
 
     @classmethod
-    def from_dict(cls, data: Mapping[str, Any]) -> "BucklingMode":
+    def from_dict(cls, data: Mapping[str, Any]) -> BucklingMode:
         return cls(
             mode=int(data["mode"]),
             critical_factor=float(data["critical_factor"]),
@@ -143,7 +144,7 @@ class BucklingResult:
         }
 
     @classmethod
-    def from_dict(cls, data: Mapping[str, Any]) -> "BucklingResult":
+    def from_dict(cls, data: Mapping[str, Any]) -> BucklingResult:
         modes: Sequence[Mapping[str, Any]] = data.get("modes") or ()
         return cls(
             modes=tuple(BucklingMode.from_dict(entry) for entry in modes),

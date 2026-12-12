@@ -2,11 +2,11 @@
 
 from __future__ import annotations
 
+from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
-from typing import Iterable, Sequence, TypeVar
+from typing import TypeVar
 
 import numpy as np
-
 
 Bounds = tuple[float, float, float, float, float, float]
 T = TypeVar("T")
@@ -30,7 +30,7 @@ class SpatialIndex:
         object.__setattr__(self, "bounds", array)
 
     @classmethod
-    def from_bounds(cls, items: Iterable[tuple[T, Sequence[float]]]) -> "SpatialIndex[T]":
+    def from_bounds(cls, items: Iterable[tuple[T, Sequence[float]]]) -> SpatialIndex[T]:
         ids: list[T] = []
         bounds: list[Bounds] = []
         for item_id, item_bounds in items:

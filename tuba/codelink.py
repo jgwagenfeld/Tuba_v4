@@ -18,7 +18,7 @@ from __future__ import annotations
 import sys
 from functools import cache
 from pathlib import Path
-from typing import Any, Optional, Tuple
+from typing import Any
 
 
 @cache
@@ -29,7 +29,7 @@ def _inside_tuba(filename: str) -> bool:
     return Path(filename).resolve().is_relative_to(package_dir)
 
 
-def script_lines() -> Tuple[Optional[int], Optional[int]]:
+def script_lines() -> tuple[int | None, int | None]:
     """Where the running script created a model record: ``(line, call_line)``."""
     frame = sys._getframe()
     while frame is not None and (

@@ -5,12 +5,12 @@ from __future__ import annotations
 import json
 import math
 import os
-from pathlib import Path
 import shutil
 import subprocess
 import threading
+from pathlib import Path
 
-from tuba.visualization.viewer import create_server, _read_bundle_json
+from tuba.visualization.viewer import _read_bundle_json, create_server
 
 
 class FilmCaptureError(RuntimeError):

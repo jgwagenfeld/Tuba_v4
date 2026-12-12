@@ -1,29 +1,55 @@
 """Review scene builders: routes, clashes, rules, costs."""
 
 from __future__ import annotations
+
+from collections.abc import Iterable
 from typing import Any
-from typing import Iterable
+
 import numpy as np
 
 from tuba.assemblies import rack_assemblies
+from tuba.clash.types import ClashResult
+from tuba.load_path import GroundedSupportLoad, LoadPathReport, SupportRackAssociation
 from tuba.model import TubaModel
 from tuba.quantities import quantity_takeoff
 from tuba.refs import EntityRef
-from tuba.clash.types import ClashResult
-from tuba.load_path import GroundedSupportLoad
-from tuba.load_path import LoadPathReport
-from tuba.load_path import SupportRackAssociation
 from tuba.routing.types import PipeRouteResult
 from tuba.rules import RuleResult
-from tuba.visualization.scene import GeometryAsset
-from tuba.visualization.scene import Issue
-from tuba.visualization.scene import Overlay
-from tuba.visualization.scene import RouteReview
-from tuba.visualization.scene import SceneDiagnostic
-from tuba.visualization.scene import SceneObject
-from tuba.visualization.scene import ViewState
 from tuba.visualization.builders._contract import SceneContribution
-from tuba.visualization.builders._helpers import _asset_id, _bounds_for_points, _candidate_length, _clash_envelope_source, _clash_issue_id, _clash_location, _dedupe, _issue_severity_for_clash, _object_id, _point_for_refs, _reaction_for_association, _route_candidate_entity_id, _route_candidate_ref, _route_candidate_summary, _route_cost_terms, _route_points, _route_segment_to_dict, _rule_issue_id, _safe_bounds_for_points, _safe_id, _support_point, _vector_endpoint, model_span
+from tuba.visualization.builders._helpers import (
+    _asset_id,
+    _bounds_for_points,
+    _candidate_length,
+    _clash_envelope_source,
+    _clash_issue_id,
+    _clash_location,
+    _dedupe,
+    _issue_severity_for_clash,
+    _object_id,
+    _point_for_refs,
+    _reaction_for_association,
+    _route_candidate_entity_id,
+    _route_candidate_ref,
+    _route_candidate_summary,
+    _route_cost_terms,
+    _route_points,
+    _route_segment_to_dict,
+    _rule_issue_id,
+    _safe_bounds_for_points,
+    _safe_id,
+    _support_point,
+    _vector_endpoint,
+    model_span,
+)
+from tuba.visualization.scene import (
+    GeometryAsset,
+    Issue,
+    Overlay,
+    RouteReview,
+    SceneDiagnostic,
+    SceneObject,
+    ViewState,
+)
 
 
 def _build_route_result_scene(

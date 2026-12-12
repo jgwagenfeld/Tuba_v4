@@ -2,9 +2,9 @@
 
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass, field
 from typing import Any
-import math
 
 from tuba.refs import EntityRef
 
@@ -47,7 +47,7 @@ class InsulationSpec:
         return data
 
     @classmethod
-    def from_dict(cls, id: str, data: dict[str, Any]) -> "InsulationSpec":
+    def from_dict(cls, id: str, data: dict[str, Any]) -> InsulationSpec:
         return cls(
             id=id,
             material=data["material"],
@@ -89,7 +89,7 @@ class AttributeAssignment:
         return data
 
     @classmethod
-    def from_dict(cls, data: dict[str, Any]) -> "AttributeAssignment":
+    def from_dict(cls, data: dict[str, Any]) -> AttributeAssignment:
         return cls(
             target=EntityRef.from_dict(data["target"]),
             key=data["key"],

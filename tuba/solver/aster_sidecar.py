@@ -14,12 +14,13 @@ from tuba.analysis.provenance import (
     validate_solver_input_identity,
 )
 from tuba.analysis.study import AnalysisStudy
-from tuba.canonical import (
-    MAX_ASTER_NAME_LEN as MAX_ASTER_NAME_LEN,
-    SolverNameMap as SolverNameMap,
-    build_solver_name_map as build_solver_name_map,
+from tuba.canonical import MAX_ASTER_NAME_LEN as MAX_ASTER_NAME_LEN
+from tuba.canonical import SolverNameMap as SolverNameMap
+from tuba.canonical import build_solver_name_map as build_solver_name_map
+from tuba.solver.code_aster_runtime import (
+    validate_code_aster_execution_attestation,
+    write_artifact_text,
 )
-from tuba.solver.code_aster_runtime import validate_code_aster_execution_attestation, write_artifact_text
 from tuba.solver.compiler_contract import compiler_id_for
 
 

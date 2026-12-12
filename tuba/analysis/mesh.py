@@ -7,7 +7,6 @@ from pathlib import Path
 from typing import Any
 
 from tuba.analysis.provenance import SolverInputIdentity
-
 from tuba.refs import EntityRef
 
 
@@ -47,7 +46,7 @@ class MeshNodeSource:
         return data
 
     @classmethod
-    def from_dict(cls, data: dict[str, Any]) -> "MeshNodeSource":
+    def from_dict(cls, data: dict[str, Any]) -> MeshNodeSource:
         return cls(
             node_id=data["node_id"],
             source_ref=EntityRef.from_dict(data["source_ref"]),
@@ -89,7 +88,7 @@ class MeshElementSource:
         return data
 
     @classmethod
-    def from_dict(cls, data: dict[str, Any]) -> "MeshElementSource":
+    def from_dict(cls, data: dict[str, Any]) -> MeshElementSource:
         return cls(
             element_id=data["element_id"],
             source_ref=EntityRef.from_dict(data["source_ref"]),
@@ -250,7 +249,7 @@ class AnalysisMesh:
         return data
 
     @classmethod
-    def from_dict(cls, data: dict[str, Any]) -> "AnalysisMesh":
+    def from_dict(cls, data: dict[str, Any]) -> AnalysisMesh:
         return cls(
             id=data["id"],
             model_revision=data["model_revision"],

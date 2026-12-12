@@ -2,10 +2,11 @@
 
 from __future__ import annotations
 
-from dataclasses import replace
 import math
+from collections.abc import Iterable
+from dataclasses import replace
 from pathlib import Path
-from typing import Any, Iterable, NamedTuple
+from typing import Any, NamedTuple
 
 from tuba.analysis import AnalysisStudy
 from tuba.analysis.provenance import (
@@ -13,14 +14,18 @@ from tuba.analysis.provenance import (
     build_solver_input_identity,
 )
 from tuba.geometry.volume import VolumeGeometry, build_volume_geometry
-from tuba.solver.compiler_contract import volume_contract, reject_fluid_contents
 from tuba.meshing import build_pipe_volume_mesh
 from tuba.meshing.policy import resolve_mesh_policy
 from tuba.model import PipeSection, RectangularSection, TubaModel
 from tuba.solver.aster_comm import _pipe_orientation_vector
-from tuba.solver.code_aster_runtime import export_text, write_artifact_text
 from tuba.solver.aster_loads import resolve_operation_field_groups
-from tuba.solver.aster_sidecar import build_solver_name_map, dump_solver_sidecar, dump_study_manifest
+from tuba.solver.aster_sidecar import (
+    build_solver_name_map,
+    dump_solver_sidecar,
+    dump_study_manifest,
+)
+from tuba.solver.code_aster_runtime import export_text, write_artifact_text
+from tuba.solver.compiler_contract import reject_fluid_contents, volume_contract
 from tuba.solver.modelisation import PipeModelization
 
 
@@ -363,8 +368,14 @@ def mixed_pipe_generatrices(model, line_elements):
 
 def mixed_load_inputs(model, load_case, line_elements, physical_regions):
     """Resolve supported mixed loads once for the compiler's auditable identity."""
-    from tuba.physical import _fluid_density_by_element, _physical_properties_for_element
-    from tuba.solver.aster_loads import resolve_region_temperature_groups, resolve_node_temperatures
+    from tuba.physical import (
+        _fluid_density_by_element,
+        _physical_properties_for_element,
+    )
+    from tuba.solver.aster_loads import (
+        resolve_node_temperatures,
+        resolve_region_temperature_groups,
+    )
 
     refused = sorted({field.quantity for field in load_case.fields} - {"temperature", "pressure", "fluid_density"})
     if refused:
@@ -554,7 +565,10 @@ def _write_comm(
     affe_entries = ([f"        _F(GROUP_MA='{solid}', MATER=MAT),"] if solid else []) if extended else [
         "        _F(TOUT='OUI', MATER=MAT)," if mixed else f"        _F(GROUP_MA='{solid}', MATER=MAT),"]
     if extended:
-        from tuba.physical import _fluid_density_by_element, _physical_properties_for_element
+        from tuba.physical import (
+            _fluid_density_by_element,
+            _physical_properties_for_element,
+        )
 
         densities = _fluid_density_by_element(model, load_case)
         rows = [(f"G_LINE_{element.id}", element.material, element) for element in line_elements]

@@ -1,27 +1,37 @@
 """Deformed/geometry-state and analysis-mesh scene builders."""
 
 from __future__ import annotations
-from typing import Any
-from typing import Iterable
+
+from collections.abc import Iterable
 from dataclasses import dataclass
+from typing import Any
+
 import numpy as np
+
 from tuba.analysis.mesh import AnalysisMesh
 from tuba.analysis.projection import project_deformed_centerline
-from tuba.model import TubaModel
 from tuba.analysis.results import ResultState
 from tuba.analysis.states import GeometryState
 from tuba.geometry.deformed import build_deformed_envelopes
 from tuba.geometry.profiles import profile_for_section
 from tuba.geometry.section_mesh import deformed_section_sweep_surface_mesh
+from tuba.model import TubaModel
 from tuba.refs import EntityRef
 from tuba.solver.aster_mesh import _nodal_force_node_ids
-from tuba.visualization.scene import GeometryAsset
-from tuba.visualization.scene import Overlay
-from tuba.visualization.scene import SceneDiagnostic
-from tuba.visualization.scene import SceneObject
 from tuba.visualization.builders._contract import SceneContribution
-from tuba.visualization.builders._helpers import _bounds_for_points, _dedupe, _node_coords, _safe_bounds_for_points
+from tuba.visualization.builders._helpers import (
+    _bounds_for_points,
+    _dedupe,
+    _node_coords,
+    _safe_bounds_for_points,
+)
 from tuba.visualization.builders._results import SCALAR_COLOR_MAP
+from tuba.visualization.scene import (
+    GeometryAsset,
+    Overlay,
+    SceneDiagnostic,
+    SceneObject,
+)
 
 
 def _analysis_line_element_ids(mesh: AnalysisMesh) -> set[str]:

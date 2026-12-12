@@ -8,6 +8,14 @@ from pathlib import Path
 from typing import Any
 
 from tuba._gmsh import gmsh_model
+from tuba._worker import (
+    MAX_CAD_ENTITIES,
+    MAX_FACES,
+    MAX_VERTICES,
+    NativeImportError,
+    read_source,
+    run_native,
+)
 from tuba.mixed import (
     CadAsset,
     ImportedComponent,
@@ -17,7 +25,6 @@ from tuba.mixed import (
     transform_point,
     validate_face_selector,
 )
-from tuba._worker import MAX_CAD_ENTITIES, MAX_FACES, MAX_VERTICES, NativeImportError, read_source, run_native
 
 try:
     import gmsh  # type: ignore

@@ -5,12 +5,13 @@ them to finite OCC faces; an unbound face never pretends to have a distance.
 """
 from __future__ import annotations
 
-from copy import deepcopy
-from contextlib import contextmanager
-from dataclasses import dataclass, field
 import math
+from collections.abc import Callable
+from contextlib import contextmanager
+from copy import deepcopy
+from dataclasses import dataclass, field
 from numbers import Real
-from typing import Any, Callable
+from typing import Any
 
 import numpy as np
 
@@ -108,7 +109,10 @@ def _target(model, target):
             raise ValueError("Box bounds must have positive width along every axis.")
         return {"kind": kind, "min_m": lo, "max_m": hi}
     if kind == "face":
-        from tuba.geometry.step_analysis_importer import StepAnalysisImporter, StepImportError
+        from tuba.geometry.step_analysis_importer import (
+            StepAnalysisImporter,
+            StepImportError,
+        )
         if set(target) - {"kind", "component", "selector"}:
             raise ValueError("Unsupported face target fields; use source-local selector syntax.")
         component = str(target.get("component", ""))

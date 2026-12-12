@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import json
-from typing import Any, Dict, List
+from typing import Any
 
 from tuba.model import TubaModel
 
@@ -23,7 +23,7 @@ def json_safe(value: Any) -> Any:
 
 def clash_warnings_for_new(
     model: TubaModel, *, element_ids: Any = (), node_ids: Any = ()
-) -> List[Dict[str, Any]]:
+) -> list[dict[str, Any]]:
     """Clash results touching freshly built records, for inline tool feedback."""
     from tuba.clash import ClashEngine
 
@@ -34,9 +34,9 @@ def clash_warnings_for_new(
     ]
 
 
-def element_inspection(element: Any) -> Dict[str, Any]:
+def element_inspection(element: Any) -> dict[str, Any]:
     """One element in the builder's vocabulary: route and station range included."""
-    view: Dict[str, Any] = {
+    view: dict[str, Any] = {
         "id": element.id,
         "type": element.type,
         "n1": element.n1,
@@ -56,9 +56,9 @@ def element_inspection(element: Any) -> Dict[str, Any]:
     return view
 
 
-def support_inspection(support: Any) -> Dict[str, Any]:
+def support_inspection(support: Any) -> dict[str, Any]:
     """One support named the way ``add_support`` names it."""
-    view: Dict[str, Any] = {"id": support.id, "node": support.node, "type": support.type}
+    view: dict[str, Any] = {"id": support.id, "node": support.node, "type": support.type}
     if support.direction:
         view["direction"] = support.direction
     if support.attached_to is not None:
@@ -71,9 +71,9 @@ def support_inspection(support: Any) -> Dict[str, Any]:
     return view
 
 
-def route_inspection(model: TubaModel) -> Dict[str, Any]:
+def route_inspection(model: TubaModel) -> dict[str, Any]:
     """Route id -> its elements, section and material, and station span (min start, max end)."""
-    routes: Dict[str, Any] = {}
+    routes: dict[str, Any] = {}
     for element in model.elements:
         if element.route_id is None:
             continue
@@ -103,7 +103,7 @@ def route_inspection(model: TubaModel) -> Dict[str, Any]:
     return routes
 
 
-def attachment_points_inspection(group: Dict[str, Any]) -> Dict[str, str]:
+def attachment_points_inspection(group: dict[str, Any]) -> dict[str, str]:
     """A group's named attachment points, with the ``node:`` ref prefix stripped."""
     points = group.get("metadata", {}).get("attachment_points", {})
     return {
@@ -116,10 +116,10 @@ def build_inspect_model_payload(
     model: TubaModel,
     *,
     project_root: str,
-    studio: Dict[str, Any],
-) -> Dict[str, Any]:
+    studio: dict[str, Any],
+) -> dict[str, Any]:
     """Serialize *model* in the builder/authored vocabulary for MCP inspection."""
-    def mixed_records(records: Dict[str, Any]) -> Dict[str, Any]:
+    def mixed_records(records: dict[str, Any]) -> dict[str, Any]:
         return {
             key: {
                 **record.to_dict(),
@@ -186,14 +186,14 @@ def build_check_clashes_payload(
     clearance_m: float = 0.0,
     include_self: bool = True,
     include_duplicate_nodes: bool = True,
-) -> Dict[str, Any]:
+) -> dict[str, Any]:
     """Run join-aware clash detection and partition results for MCP reporting."""
     from tuba.clash import ClashEngine
 
     engine = ClashEngine()
-    obstacle: List[Dict[str, Any]] = []
-    self_clashes: List[Dict[str, Any]] = []
-    duplicates: List[Dict[str, Any]] = []
+    obstacle: list[dict[str, Any]] = []
+    self_clashes: list[dict[str, Any]] = []
+    duplicates: list[dict[str, Any]] = []
     for clash in engine.check_all(model, clearance_m=clearance_m):
         kind = clash.metadata.get("check")
         if clash.right.kind == "obstacle":
@@ -222,7 +222,7 @@ def build_verify_model_payload(
     *,
     script_text: str,
     clearance_m: float = 0.0,
-) -> Dict[str, Any]:
+) -> dict[str, Any]:
     """Run the cold-model verification gate and decorate its report for MCP."""
     from tuba.verify import verify_model as _verify
 

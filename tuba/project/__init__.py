@@ -88,7 +88,7 @@ class Project:
 
         return SimpleNamespace(**execute_project_script(path, run_name=f"tuba_study.{self.name}.{path.stem}"))
 
-    def load_settings(self, filename: str = STUDY_SCRIPT) -> "StudySettings":
+    def load_settings(self, filename: str = STUDY_SCRIPT) -> StudySettings:
         """The study's validated settings, or the empty record when it has no study.
 
         Every one-shot surface loads a study through here, so validation happens once. The

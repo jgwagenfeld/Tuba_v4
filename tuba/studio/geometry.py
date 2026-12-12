@@ -2,17 +2,16 @@
 
 from __future__ import annotations
 
-from collections import Counter
 import hashlib
 import json
 import math
-from pathlib import Path
 import re
+from collections import Counter
+from pathlib import Path
 from tempfile import TemporaryDirectory
 from urllib.parse import unquote
 
 from tuba.mixed import normalize_placement, transform_point
-
 
 MAX_GEOMETRY_BYTES = 16 * 1024 * 1024
 MAX_STORED_GEOMETRY_BYTES = 256 * 1024 * 1024

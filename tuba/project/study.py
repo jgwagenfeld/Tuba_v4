@@ -138,6 +138,7 @@ def cases_literal(cases: list[str]) -> str:
 def import_study_evidence(namespace, settings: StudySettings, artifact_dir: str | Path):
     """Import only evidence for this study's current inputs, then run its engineering checks."""
     from types import SimpleNamespace
+
     from tuba.analysis.code_aster_artifacts import import_code_aster_artifacts
     from tuba.project.evidence import evidence_verdict
     from tuba.project.freshness import expected_identity

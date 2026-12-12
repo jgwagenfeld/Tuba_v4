@@ -4,14 +4,13 @@ from __future__ import annotations
 
 import argparse
 import os
-from pathlib import Path
 import shutil
 import subprocess
 import tempfile
+from pathlib import Path
 
 import nbformat
 from nbclient import NotebookClient
-
 
 ROOT = Path(__file__).resolve().parents[1]
 #: The notebooks this repository keeps, and why there are only two.

@@ -16,10 +16,8 @@ from typing import Any
 from urllib.parse import urlsplit
 
 from tuba.model import BendGeometry, sample_bend_geometry
-from tuba.reporting.isometry import project_point
-from tuba.reporting.profile_svg import section_svg
 from tuba.reporting.csv_cells import spreadsheet_cell
-
+from tuba.reporting.isometry import project_point
 from tuba.reporting.model import (
     EngineeringReviewError,
     EngineeringReviewPackage,
@@ -30,7 +28,7 @@ from tuba.reporting.model import (
     _json_value,
     _validate_report_table_id,
 )
-
+from tuba.reporting.profile_svg import section_svg
 
 _MANIFEST_SCHEMA = "engineering_review_manifest.v1"
 _SCENE_METADATA_URIS = (

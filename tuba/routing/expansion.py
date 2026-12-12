@@ -9,8 +9,12 @@ import numpy as np
 from tuba.model import TubaModel
 from tuba.routing.postprocess import build_segments, validate_bend_geometry
 from tuba.routing.thermal import ExpansionLoopSpec
-from tuba.routing.types import PipeRouteCandidate, PipeRouteRequest, Point3D, RoutingConstraints
-
+from tuba.routing.types import (
+    PipeRouteCandidate,
+    PipeRouteRequest,
+    Point3D,
+    RoutingConstraints,
+)
 
 _PLANE_AXES = {
     "xy": (0, 1),

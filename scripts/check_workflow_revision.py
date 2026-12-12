@@ -2,11 +2,10 @@
 
 import json
 import os
-from pathlib import Path
 import re
+from pathlib import Path
 from urllib.parse import quote
 from urllib.request import Request, urlopen
-
 
 REPOSITORY = "jgwagenfeld/Tuba_v4"
 

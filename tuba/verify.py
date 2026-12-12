@@ -7,8 +7,9 @@ quietly run only the checks that were convenient to call.
 
 from __future__ import annotations
 
+from collections.abc import Iterable
 from dataclasses import dataclass, field
-from typing import Any, Iterable
+from typing import Any
 
 from tuba.clash import ClashEngine
 from tuba.clash.types import ClashResult

@@ -30,11 +30,10 @@ as an evaluation.
 
 from __future__ import annotations
 
-from dataclasses import dataclass, replace
 import math
+from dataclasses import dataclass, replace
 
 from tuba.geometry.profiles import profile_for_section
-
 
 #: Arc segments per quarter-turn in the filleted I-beam outline. A quarter circle
 #: inscribed in a polygon loses ``1 - 2sin(pi/4n)/n`` of its area, which is
@@ -66,7 +65,7 @@ class SectionProperties:
     #: The property names Code_Aster is given, for a surface that has to write them.
     code_aster: dict[str, float]
 
-    def _with_kind(self, kind: str) -> "SectionProperties":
+    def _with_kind(self, kind: str) -> SectionProperties:
         """The same properties under the kind of the section they came from.
 
         A pipe and a solid bar are both circular sections with identical closed

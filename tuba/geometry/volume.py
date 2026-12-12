@@ -10,8 +10,9 @@ re-derives the geometry for itself.
 from __future__ import annotations
 
 import math
+from collections.abc import Iterable
 from dataclasses import dataclass
-from typing import Any, Iterable
+from typing import Any
 
 import numpy as np
 
@@ -67,7 +68,7 @@ class CylinderSolid:
         return {"kind": "cylinder", "start": list(self.start), "axis": list(self.axis), "radius": self.radius}
 
     @classmethod
-    def from_dict(cls, data: dict[str, Any]) -> "CylinderSolid":
+    def from_dict(cls, data: dict[str, Any]) -> CylinderSolid:
         return cls(start=_vector(data["start"]), axis=_vector(data["axis"]), radius=float(data["radius"]))
 
 
@@ -110,7 +111,7 @@ class SweptAnnulusSolid:
         }
 
     @classmethod
-    def from_dict(cls, data: dict[str, Any]) -> "SweptAnnulusSolid":
+    def from_dict(cls, data: dict[str, Any]) -> SweptAnnulusSolid:
         return cls(
             start=_vector(data["start"]),
             tangent=_vector(data["tangent"]),
@@ -147,7 +148,7 @@ class VolumeTerminal:
         }
 
     @classmethod
-    def from_dict(cls, data: dict[str, Any]) -> "VolumeTerminal":
+    def from_dict(cls, data: dict[str, Any]) -> VolumeTerminal:
         return cls(
             node_id=str(data["node_id"]),
             element_id=str(data["element_id"]),
@@ -226,7 +227,7 @@ class VolumeGeometry:
         return {"id": self.id, "fingerprint": self.fingerprint, **self.definition()}
 
     @classmethod
-    def from_dict(cls, data: dict[str, Any]) -> "VolumeGeometry":
+    def from_dict(cls, data: dict[str, Any]) -> VolumeGeometry:
         return cls(
             id=str(data["id"]),
             fingerprint=str(data["fingerprint"]),

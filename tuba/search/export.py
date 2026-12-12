@@ -2,12 +2,12 @@
 
 from __future__ import annotations
 
-from dataclasses import replace
 import hashlib
 import json
 import os
-from pathlib import Path
 import shutil
+from dataclasses import replace
+from pathlib import Path
 
 from tuba.analysis.code_aster_artifacts import import_code_aster_artifacts
 from tuba.analysis.staged_run import stage_runs
@@ -15,7 +15,13 @@ from tuba.clash.types import ClashResult
 from tuba.model import TubaModel
 from tuba.refs import EntityRef
 from tuba.reporting import ReportColumn, ReportTable, build_engineering_review
-from tuba.visualization import Issue, SceneBuildOptions, SceneRequest, build_visualization_scene, write_engineering_review_with_scene
+from tuba.visualization import (
+    Issue,
+    SceneBuildOptions,
+    SceneRequest,
+    build_visualization_scene,
+    write_engineering_review_with_scene,
+)
 
 from .artifacts import ArtifactStore, atomic_json, digest_file, no_links
 from .checks import render_reason

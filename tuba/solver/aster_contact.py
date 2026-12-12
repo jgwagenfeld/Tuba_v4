@@ -1,8 +1,9 @@
 """Native point-contact compilation for fixed-frame piping shoes."""
 from __future__ import annotations
 
-from dataclasses import dataclass
 import math
+from dataclasses import dataclass
+
 import numpy as np
 
 from tuba.solver.modelisation import PipeModelization

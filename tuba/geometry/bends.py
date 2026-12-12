@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import Any, Tuple
+from typing import Any
 
 import numpy as np
 
@@ -17,7 +17,7 @@ def rotate_about_axis(vector: np.ndarray, unit_axis: np.ndarray, angle: float) -
     )
 
 
-def resolve_bend_arc(model: Any, elem: Any) -> Tuple[np.ndarray, np.ndarray, np.ndarray, float]:
+def resolve_bend_arc(model: Any, elem: Any) -> tuple[np.ndarray, np.ndarray, np.ndarray, float]:
     """Return ``(center, unit_axis, radial_start, sweep_angle_rad)`` for a pipe bend element."""
     if elem.bend_geometry is not None:
         geometry = elem.bend_geometry

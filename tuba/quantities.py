@@ -2,12 +2,16 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
 import math
+from dataclasses import dataclass, field
 from typing import Any
 
 from tuba.model import TubaModel
-from tuba.physical import _element_quantities, _fluid_density_by_element, _physical_properties_for_element
+from tuba.physical import (
+    _element_quantities,
+    _fluid_density_by_element,
+    _physical_properties_for_element,
+)
 from tuba.refs import EntityRef
 
 

@@ -5,7 +5,6 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Any, Literal
 
-
 LoopFamily = Literal["u_loop", "z_loop", "offset_loop"]
 
 
@@ -44,5 +43,5 @@ class SolverAcceptanceCriteria:
     max_operating_clearance_violation_m: float = 0.0
 
     @classmethod
-    def hot_line_defaults(cls) -> "SolverAcceptanceCriteria":
+    def hot_line_defaults(cls) -> SolverAcceptanceCriteria:
         return cls()

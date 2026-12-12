@@ -7,7 +7,6 @@ from typing import Any
 from jsonschema import Draft202012Validator
 from jsonschema.exceptions import ValidationError
 
-
 SCENE_SCHEMA_VERSION = "visualization.scene.v1"
 
 LAYER_CATEGORIES = ("design", "analysis_mesh", "results", "annotations")

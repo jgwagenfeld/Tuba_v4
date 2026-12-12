@@ -6,22 +6,29 @@ import argparse
 import difflib
 import hashlib
 import json
-from pathlib import Path
 import sqlite3
 import uuid
+from pathlib import Path
 
 from scripts import benchmark_llm_piping as benchmark
 from scripts.piping_comparison_cases import CASE_IDS, DEFAULT_CASE_ID, get_case
 from tuba.project import load_project
 from tuba.project.freshness import expected_identity
 from tuba.project.study import StudySettings
-from tuba.search.artifacts import ArtifactStore, atomic_json, digest_file, no_links
-from tuba.search.contracts import Candidate, CheckResult, CheckSpec, Decision, Evaluation, EvaluationContext, decide
+from tuba.search.artifacts import ArtifactStore, atomic_json, no_links
+from tuba.search.contracts import (
+    Candidate,
+    CheckResult,
+    CheckSpec,
+    Decision,
+    Evaluation,
+    EvaluationContext,
+    decide,
+)
 from tuba.search.evaluate import evaluate_candidate
 from tuba.search.export import inspect_history
-from tuba.search.history import History, SCHEMA
+from tuba.search.history import SCHEMA, History
 from tuba.search.run import coordinator, digest, objective_values
-
 
 REPO = Path(__file__).resolve().parents[1]
 CASE = get_case()

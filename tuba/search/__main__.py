@@ -4,16 +4,16 @@ from __future__ import annotations
 
 import argparse
 import json
-from pathlib import Path
 import sqlite3
 import sys
+from pathlib import Path
 
 from .checks import render_reason
 from .contracts import CheckResult
 from .export import export_history, inspect_history, write_candidate_review
-from .run import SearchBlocked, run_search
+from .film import FilmCaptureError, write_search_film
 from .replay import write_search_replay
-from .film import write_search_film, FilmCaptureError
+from .run import SearchBlocked, run_search
 
 
 def main(argv=None, *, solver=None) -> int:

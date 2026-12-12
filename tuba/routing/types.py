@@ -3,8 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import asdict, dataclass, field
-from typing import Any, Literal, Optional
-
+from typing import Any, Literal
 
 Point3D = tuple[float, float, float]
 GridIndex = tuple[int, int, int]
@@ -14,15 +13,15 @@ GridIndex = tuple[int, int, int]
 class RouteEndpoint:
     id: str
     point: Point3D
-    direction: Optional[Point3D] = None
+    direction: Point3D | None = None
     min_straight: float = 0.0
 
 
 @dataclass(frozen=True)
 class RoutingGridSpec:
     cell_size: float = 0.25
-    bounds_min: Optional[Point3D] = None
-    bounds_max: Optional[Point3D] = None
+    bounds_min: Point3D | None = None
+    bounds_max: Point3D | None = None
     margin: float = 1.0
     allow_diagonal: bool = False
     max_cells: int = 2_000_000
@@ -32,15 +31,15 @@ class RoutingGridSpec:
 class RoutingConstraints:
     clearance: float = 0.05
     insulation_thickness: float = 0.0
-    min_bend_radius: Optional[float] = None
+    min_bend_radius: float | None = None
     min_straight_between_bends: float = 0.0
-    max_bends: Optional[int] = None
-    max_length: Optional[float] = None
-    slope: Optional[float] = None
-    slope_axis: Optional[str] = None
+    max_bends: int | None = None
+    max_length: float | None = None
+    slope: float | None = None
+    slope_axis: str | None = None
     avoid_existing_pipes: bool = True
     avoid_obstacles: bool = True
-    allowed_directions: Optional[tuple[tuple[int, int, int], ...]] = None
+    allowed_directions: tuple[tuple[int, int, int], ...] | None = None
 
 
 @dataclass(frozen=True)
@@ -79,8 +78,8 @@ class RouteSegment:
     start: Point3D
     end: Point3D
     kind: Literal["straight", "bend"]
-    bend_radius: Optional[float] = None
-    bend_angle: Optional[float] = None
+    bend_radius: float | None = None
+    bend_angle: float | None = None
 
 
 @dataclass
@@ -99,11 +98,11 @@ class PipeRouteCandidate:
 class PipeRouteResult:
     request: PipeRouteRequest
     candidates: list[PipeRouteCandidate]
-    selected_index: Optional[int]
+    selected_index: int | None
     diagnostics: list[str]
 
     @property
-    def selected(self) -> Optional[PipeRouteCandidate]:
+    def selected(self) -> PipeRouteCandidate | None:
         if self.selected_index is None:
             return None
         if self.selected_index < 0 or self.selected_index >= len(self.candidates):

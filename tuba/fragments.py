@@ -34,7 +34,7 @@ class ModelFragment:
         }
 
     @classmethod
-    def from_dict(cls, data: dict) -> "ModelFragment":
+    def from_dict(cls, data: dict) -> ModelFragment:
         return cls(
             name=data["name"],
             model=TubaModel.from_dict(data["model"]),

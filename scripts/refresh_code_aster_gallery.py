@@ -3,8 +3,8 @@
 from __future__ import annotations
 
 import argparse
-from pathlib import Path
 import sys
+from pathlib import Path
 from tempfile import TemporaryDirectory
 from typing import Any
 
@@ -14,7 +14,6 @@ from scripts.official_gallery import OFFICIAL_GALLERIES
 from tuba.analysis.code_aster_artifacts import import_code_aster_artifacts
 from tuba.solver.aster import CodeAsterSolver
 from tuba.solver.code_aster_runtime import execution_trust
-
 
 _SOLVER_OUTPUT_FILES = (
     "study.mess",

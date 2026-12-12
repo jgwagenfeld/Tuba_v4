@@ -9,7 +9,8 @@ from __future__ import annotations
 
 import copy
 import json
-from typing import Any, Callable, Dict
+from collections.abc import Callable
+from typing import Any
 
 import numpy as np
 
@@ -25,7 +26,7 @@ from tuba.mixed import (
 from tuba.placements import PlacementAssignment, PlacementFrame
 
 
-def section_to_dict(section: Any) -> Dict[str, Any]:
+def section_to_dict(section: Any) -> dict[str, Any]:
     """Serialize a polymorphic cross-section dataclass to its schema dict."""
     kind = type(section).__name__
     if kind == "PipeSection":
@@ -65,8 +66,8 @@ def section_to_dict(section: Any) -> Dict[str, Any]:
     return {}
 
 
-def serialize_specs(specs: Dict[str, Dict[str, Any]]) -> Dict[str, Dict[str, Any]]:
-    serialized: Dict[str, Dict[str, Any]] = {}
+def serialize_specs(specs: dict[str, dict[str, Any]]) -> dict[str, dict[str, Any]]:
+    serialized: dict[str, dict[str, Any]] = {}
     for kind, entries in specs.items():
         serialized[kind] = {}
         for spec_id, spec in entries.items():
@@ -77,8 +78,8 @@ def serialize_specs(specs: Dict[str, Dict[str, Any]]) -> Dict[str, Dict[str, Any
     return serialized
 
 
-def deserialize_specs(data: Dict[str, Dict[str, Any]]) -> Dict[str, Dict[str, Any]]:
-    specs: Dict[str, Dict[str, Any]] = {}
+def deserialize_specs(data: dict[str, dict[str, Any]]) -> dict[str, dict[str, Any]]:
+    specs: dict[str, dict[str, Any]] = {}
     for kind, entries in data.items():
         if kind == "insulation":
             specs[kind] = {
@@ -95,7 +96,7 @@ def serialize_model(
     *,
     version: str,
     resolve_buckling: Callable[[Any], Any],
-) -> Dict[str, Any]:
+) -> dict[str, Any]:
     """Serialize *model* to a plain dict matching the Tuba JSON schema."""
     return {
         "meta": {
@@ -186,7 +187,7 @@ def serialize_model(
 
 def deserialize_model(
     model_cls: type,
-    data: Dict[str, Any],
+    data: dict[str, Any],
     *,
     node_cls: type,
     bend_geometry_cls: type,

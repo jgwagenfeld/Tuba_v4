@@ -48,7 +48,7 @@ class AnalysisStudy:
         return data
 
     @classmethod
-    def from_dict(cls, data: dict[str, Any]) -> "AnalysisStudy":
+    def from_dict(cls, data: dict[str, Any]) -> AnalysisStudy:
         return cls(
             id=data["id"],
             model_revision=data["model_revision"],

@@ -7,14 +7,12 @@ from __future__ import annotations
 
 import argparse
 import ast
-from contextlib import contextmanager, nullcontext
-import hashlib
 import gzip
+import hashlib
+import importlib.machinery
 import io
 import json
 import os
-import importlib.machinery
-from pathlib import Path, PurePosixPath
 import re
 import shutil
 import stat
@@ -25,9 +23,11 @@ import tarfile
 import tempfile
 import zipfile
 import zlib
+from contextlib import contextmanager, nullcontext
+from pathlib import Path, PurePosixPath
 
-from tuba.project import load_project
 from tuba.analysis.staged_run import operation_folder_name
+from tuba.project import load_project
 
 FORMAT = "tuba.project-package.v1"
 MAX_ARCHIVE_BYTES = 2 * 1024**3

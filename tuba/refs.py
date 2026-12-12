@@ -5,7 +5,6 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any
 
-
 ENTITY_REF_KINDS = frozenset(
     {
         "node",
@@ -43,14 +42,14 @@ class EntityRef:
             raise ValueError("Entity ref id must not be empty.")
 
     @classmethod
-    def parse(cls, text: str) -> "EntityRef":
+    def parse(cls, text: str) -> EntityRef:
         if ":" not in text:
             raise ValueError(f"Entity ref {text!r} must use '<kind>:<id>' format.")
         kind, entity_id = text.split(":", 1)
         return cls(kind=kind, id=entity_id)
 
     @classmethod
-    def from_dict(cls, data: dict[str, Any]) -> "EntityRef":
+    def from_dict(cls, data: dict[str, Any]) -> EntityRef:
         return cls(kind=data["kind"], id=data["id"])
 
     def to_dict(self) -> dict[str, str]:

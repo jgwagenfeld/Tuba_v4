@@ -8,12 +8,11 @@ from __future__ import annotations
 
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any
 
 import numpy as np
 
 from tuba.analysis.buckling import BucklingResult
-
 
 # ---------------------------------------------------------------------------
 # Result containers
@@ -25,7 +24,7 @@ class NodeResult:
 
     node_id: str
     displacement: np.ndarray  # shape (6,) — ux, uy, uz, rx, ry, rz
-    reaction_force: Optional[np.ndarray] = None  # shape (6,) — Fx, Fy, Fz, Mx, My, Mz
+    reaction_force: np.ndarray | None = None  # shape (6,) — Fx, Fy, Fz, Mx, My, Mz
 
 
 @dataclass
@@ -97,7 +96,7 @@ class ContactResult:
         return asdict(self)
 
     @classmethod
-    def from_dict(cls, data: dict[str, Any]) -> "ContactResult":
+    def from_dict(cls, data: dict[str, Any]) -> ContactResult:
         return cls(**data)
 
 
@@ -110,22 +109,22 @@ class FEAResults:
     """
 
     solver_name: str
-    load_case: Optional[str] = None
+    load_case: str | None = None
 
-    node_results: Dict[str, NodeResult] = field(default_factory=dict)
-    element_results: Dict[str, ElementResult] = field(default_factory=dict)
-    analysis_node_results: Dict[str, NodeResult] = field(default_factory=dict)
+    node_results: dict[str, NodeResult] = field(default_factory=dict)
+    element_results: dict[str, ElementResult] = field(default_factory=dict)
+    analysis_node_results: dict[str, NodeResult] = field(default_factory=dict)
     # Detailed per-cross-section FE fibre stress (von Mises) at TUYAU sub-points,
     # for visualization only; it is not a piping-code compliance result.
-    tuyau_subpoints: List[Dict[str, Any]] = field(default_factory=list)
-    volume_von_mises: Dict[str, float] = field(default_factory=dict)
-    parser_diagnostics: List[str] = field(default_factory=list)
+    tuyau_subpoints: list[dict[str, Any]] = field(default_factory=list)
+    volume_von_mises: dict[str, float] = field(default_factory=dict)
+    parser_diagnostics: list[str] = field(default_factory=list)
 
     # Path to the raw result file (e.g. .rmed)
-    result_file: Optional[Path] = None
+    result_file: Path | None = None
 
     # Reference to original model for visualization, SIFs, etc.
-    _model: Optional[Any] = None
+    _model: Any | None = None
 
     contact_results: dict[str, ContactResult] = field(default_factory=dict)
     metadata: dict[str, Any] = field(default_factory=dict)
@@ -134,7 +133,7 @@ class FEAResults:
     buckling: BucklingResult | None = None
     #: Files the buckling results were read from, so a persistent record can name
     #: the artifacts a reviewer must be able to reopen.
-    buckling_artifacts: Dict[str, Path] = field(default_factory=dict)
+    buckling_artifacts: dict[str, Path] = field(default_factory=dict)
 
     # ------------------------------------------------------------------
     # Accessors
@@ -146,11 +145,11 @@ class FEAResults:
     def get_analysis_displacement(self, node_id: str) -> np.ndarray:
         return self.analysis_node_results[node_id].displacement
 
-    def get_reaction(self, node_id: str) -> Optional[np.ndarray]:
+    def get_reaction(self, node_id: str) -> np.ndarray | None:
         nr = self.node_results.get(node_id)
         return nr.reaction_force if nr else None
 
-    def get_forces(self, element_id: str) -> Dict[str, np.ndarray]:
+    def get_forces(self, element_id: str) -> dict[str, np.ndarray]:
         er = self.element_results[element_id]
         return {"n1": er.forces_n1, "n2": er.forces_n2}
 
@@ -190,7 +189,7 @@ class FEAResults:
         self,
         deform_scale: float = 50.0,
         cmap: str = "turbo",
-        export_html: Optional[str] = None,
+        export_html: str | None = None,
         **kwargs,
     ):
         """Combined deformed shape colored by Von Mises stress — the primary view."""

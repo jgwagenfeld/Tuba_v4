@@ -6,8 +6,9 @@ import contextlib
 import copy
 import shutil
 import sys
+from collections.abc import Callable
 from pathlib import Path
-from typing import Any, Callable, Dict, Optional
+from typing import Any
 
 from tuba.assemblies import assemble, check_unit_style
 from tuba.mcp.inspection import clash_warnings_for_new
@@ -24,17 +25,17 @@ def unit_ref(name: str, func: str, where: str) -> str:
 
 def save_unit_action(
     *,
-    active_path: Optional[Path],
-    script_text: Optional[str],
+    active_path: Path | None,
+    script_text: str | None,
     get_model_fn: Callable[[], TubaModel],
     require_unchanged_fn: Callable[[], None],
-    run_model_script_fn: Callable[[Path], Dict[str, Any]] = _default_run_model_script,
+    run_model_script_fn: Callable[[Path], dict[str, Any]] = _default_run_model_script,
     name: str,
     code: str,
     func: str = "build",
     where: str = "units",
-    params: Optional[Dict[str, Any]] = None,
-) -> tuple[Dict[str, Any], Optional[str]]:
+    params: dict[str, Any] | None = None,
+) -> tuple[dict[str, Any], str | None]:
     """Validate and save a reusable construction unit; returns (payload, updated_script_text)."""
     require_unchanged_fn()
     if where not in ("units", "model"):
@@ -125,14 +126,14 @@ def save_unit_action(
 
 def apply_unit_action(
     *,
-    active_path: Optional[Path],
-    script_text: Optional[str],
+    active_path: Path | None,
+    script_text: str | None,
     get_model_fn: Callable[[], TubaModel],
     edit_fn: Callable[[Callable[[TubaModel], Any]], Any],
     require_unchanged_fn: Callable[[], None],
     ref: str,
-    params: Optional[Dict[str, Any]] = None,
-) -> Dict[str, Any]:
+    params: dict[str, Any] | None = None,
+) -> dict[str, Any]:
     require_unchanged_fn()
     with project_namespace(active_path, run_name="tuba_unit_apply") as namespace:
         prologue_namespace(script_text, namespace)
@@ -162,13 +163,13 @@ def apply_unit_action(
 
 def run_model_code_action(
     *,
-    active_path: Optional[Path],
-    script_text: Optional[str],
+    active_path: Path | None,
+    script_text: str | None,
     get_model_fn: Callable[[], TubaModel],
     edit_fn: Callable[[Callable[[TubaModel], Any]], Any],
     require_unchanged_fn: Callable[[], None],
     code: str,
-) -> Dict[str, Any]:
+) -> dict[str, Any]:
     require_unchanged_fn()
     before = get_model_fn()
     counts_before = (len(before.nodes), len(before.elements), len(before.supports))

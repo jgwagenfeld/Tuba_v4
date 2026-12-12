@@ -3,9 +3,9 @@
 from __future__ import annotations
 
 import os
-from pathlib import Path
 import subprocess
-from typing import Iterable
+from collections.abc import Iterable
+from pathlib import Path
 
 
 def _run_git(

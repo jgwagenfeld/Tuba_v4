@@ -18,7 +18,7 @@ The formulae are the classical bend relations (``h = tR/r_m^2``,
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Optional
+from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
     from tuba.model import Element, TubaModel
@@ -32,7 +32,7 @@ class ElbowFlexibility:
     k: float
 
 
-def elbow_flexibility(element: "Element", model: "TubaModel") -> Optional[ElbowFlexibility]:
+def elbow_flexibility(element: Element, model: TubaModel) -> ElbowFlexibility | None:
     """Return the bend's flexibility, or None when the element is not a bend."""
     if element.type != "pipe_bend" or element.bend_radius is None:
         return None

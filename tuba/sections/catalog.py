@@ -4,9 +4,9 @@ from __future__ import annotations
 
 import csv
 import math
+from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Mapping
 
 
 @dataclass(frozen=True)
@@ -39,7 +39,7 @@ class SectionCatalog:
         self._pipe_profiles: dict[str, PipeProfile] | None = None
 
     @classmethod
-    def default(cls) -> "SectionCatalog":
+    def default(cls) -> SectionCatalog:
         return cls(Path(__file__).parent / "data")
 
     def list_ibeam_profiles(self) -> tuple[IBeamProfile, ...]:

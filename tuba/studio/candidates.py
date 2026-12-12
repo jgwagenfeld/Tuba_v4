@@ -3,8 +3,9 @@
 from __future__ import annotations
 
 import mimetypes
+from collections.abc import Mapping
 from pathlib import Path, PurePosixPath
-from typing import Any, Mapping
+from typing import Any
 
 from tuba.search.contracts import safe_id
 from tuba.search.diagnosis import diagnose_recorded_candidate

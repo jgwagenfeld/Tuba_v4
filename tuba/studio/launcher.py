@@ -11,9 +11,9 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import parse_qs, unquote, urlencode, urlsplit
 
-from tuba.studio.auth import LocalAccess, capability_url, new_access_token
 from tuba.project import load_project
 from tuba.project.study import study_scaffold
+from tuba.studio.auth import LocalAccess, capability_url, new_access_token
 from tuba.visualization.viewer import LocalHTTPServer
 
 
@@ -115,8 +115,8 @@ class StudioLauncher:
                 "is_project": (root / "model.py").is_file(), "drives": drives}
 
     def open_project(self, value: Any, *, create: bool = False) -> dict[str, Any]:
-        from tuba.studio.session import project_bundle_dir, project_id, studio_session
         from tuba.studio.server import ProjectStudioServer
+        from tuba.studio.session import project_bundle_dir, project_id, studio_session
 
         root = local_folder(value)
         with self._lock:
@@ -151,7 +151,7 @@ class StudioLauncher:
                 replace_source(recent_path, json.dumps(paths[:20], ensure_ascii=False), source_revision(recent_path))
         return {"ok": True, "project_root": str(project.root), "project_id": key, "viewer_url": url, "reused": reused}
 
-    def start(self) -> "StudioLauncher":
+    def start(self) -> StudioLauncher:
         launcher = self
 
         class Handler(BaseHTTPRequestHandler):
@@ -218,7 +218,10 @@ class StudioLauncher:
                     return
                 try:
                     if urlsplit(self.path).path == "/api/projects/import":
-                        from tuba.project.package import MAX_ARCHIVE_BYTES, unpack_project_package
+                        from tuba.project.package import (
+                            MAX_ARCHIVE_BYTES,
+                            unpack_project_package,
+                        )
                         length = int(self.headers.get("Content-Length", "0"))
                         if (not 0 < length <= MAX_ARCHIVE_BYTES or self.headers.get("Transfer-Encoding")
                                 or self.headers.get_content_type() != "application/octet-stream"):

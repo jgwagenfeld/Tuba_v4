@@ -2,17 +2,23 @@
 from __future__ import annotations
 
 import argparse
-from contextlib import redirect_stdout
 import hashlib
 import json
 import sys
+from contextlib import redirect_stdout
 from pathlib import Path
 from uuid import uuid4
 
 from tuba.project import load_project
 from tuba.project.claim import claim_solve, release_cleanup_claim
+from tuba.project.mesh_artifacts import (
+    atomic_json,
+    digest,
+    launch_mesh_worker,
+    mesh_inputs,
+    validate_artifact,
+)
 from tuba.project.study import study_settings
-from tuba.project.mesh_artifacts import atomic_json, digest, launch_mesh_worker, mesh_inputs, validate_artifact
 
 
 def run_project_mesh(project_root, output_dir, *, mode="mesh") -> dict:

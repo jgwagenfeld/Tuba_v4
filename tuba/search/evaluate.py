@@ -2,18 +2,24 @@
 
 from __future__ import annotations
 
+import sqlite3
+import uuid
 from dataclasses import replace
 from pathlib import Path
-import sqlite3
 from time import monotonic
-import uuid
 
 from tuba.project.evidence import evidence_verdict
 from tuba.project.freshness import export_study
 
-from .contracts import Candidate, CheckResult, Evaluation, EvaluationContext, LoadedSearch
-from .checks import evaluate_checks, verification_checks
 from .artifacts import digest_file
+from .checks import evaluate_checks, verification_checks
+from .contracts import (
+    Candidate,
+    CheckResult,
+    Evaluation,
+    EvaluationContext,
+    LoadedSearch,
+)
 
 
 def unknown_checks(specs, checks, reason):

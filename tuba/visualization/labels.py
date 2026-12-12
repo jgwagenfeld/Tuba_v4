@@ -2,10 +2,15 @@
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from math import isfinite
-from typing import Sequence
 
-from tuba.visualization.scene import GeometryAsset, SceneLayer, SceneObject, VisualizationScene
+from tuba.visualization.scene import (
+    GeometryAsset,
+    SceneLayer,
+    SceneObject,
+    VisualizationScene,
+)
 from tuba.visualization.schema import SceneValidationError
 
 LABEL_LAYER_ID = "annotations:labels"

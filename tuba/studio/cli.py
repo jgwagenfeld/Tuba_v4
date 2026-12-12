@@ -10,9 +10,9 @@ from pathlib import Path
 
 from tuba.project import load_project
 from tuba.project.package import package_suffix, unpack_project_package
-from tuba.studio.session import project_bundle_dir, studio_session
 from tuba.studio.launcher import StudioLauncher, viewer_url
 from tuba.studio.server import ProjectStudioServer
+from tuba.studio.session import project_bundle_dir, studio_session
 
 
 def main(argv: list[str] | None = None) -> int:

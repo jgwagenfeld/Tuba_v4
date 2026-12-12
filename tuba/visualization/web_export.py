@@ -2,9 +2,9 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 import re
-import hashlib
 import shutil
 from dataclasses import dataclass
 from pathlib import Path

@@ -26,8 +26,9 @@ contradict a reader working in kN.
 from __future__ import annotations
 
 import math
+from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
-from typing import Any, Iterable, Sequence
+from typing import Any
 
 from tuba.analysis.fea_results import ContactResult
 

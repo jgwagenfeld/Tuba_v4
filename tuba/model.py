@@ -11,18 +11,18 @@ from __future__ import annotations
 
 import json
 import math
+from collections.abc import Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass, field
 from numbers import Real
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, Dict, List, Optional, Sequence, Tuple
+from typing import TYPE_CHECKING, Any
 
 import numpy as np
 
 from tuba.attributes import AttributeAssignment, InsulationSpec, coerce_entity_ref
 from tuba.codelink import script_line_field, script_lines
 from tuba.coordinates import CoordinateSystem
-from tuba.placements import PlacementAssignment, PlacementFrame, resolve_placement_frame
 from tuba.mixed import (
     AnalysisRegion,
     CadAsset,
@@ -31,6 +31,7 @@ from tuba.mixed import (
     MeshGroup,
     Port,
 )
+from tuba.placements import PlacementAssignment, PlacementFrame, resolve_placement_frame
 from tuba.refs import EntityRef
 
 if TYPE_CHECKING:
@@ -58,10 +59,10 @@ class Material:
     nu: float  # Poisson's ratio [-]
     rho: float = 7850.0  # Density [kg/m³]
     alpha: float = 0.0  # Mean thermal expansion coeff [1/K]
-    allowable_stress: Dict[float, float] = field(default_factory=dict)
+    allowable_stress: dict[float, float] = field(default_factory=dict)
     """Mapping of temperature [°C] → allowable stress [Pa]."""
-    source_line: Optional[int] = script_line_field()
-    source_call_line: Optional[int] = script_line_field()
+    source_line: int | None = script_line_field()
+    source_call_line: int | None = script_line_field()
 
     @property
     def G(self) -> float:
@@ -77,8 +78,8 @@ class PipeSection:
     OD: float  # Outer diameter [m]
     WT: float  # Wall thickness [m]
     corrosion_allowance: float = 0.0  # [m]
-    source_line: Optional[int] = script_line_field()
-    source_call_line: Optional[int] = script_line_field()
+    source_line: int | None = script_line_field()
+    source_call_line: int | None = script_line_field()
 
     @property
     def ID(self) -> float:  # noqa: N802 – intentional capital
@@ -127,8 +128,8 @@ class BarSection:
     name: str
     OD: float  # Outer diameter [m]
     WT: float  # Wall thickness [m] (0.0 if solid)
-    source_line: Optional[int] = script_line_field()
-    source_call_line: Optional[int] = script_line_field()
+    source_line: int | None = script_line_field()
+    source_call_line: int | None = script_line_field()
 
     @property
     def area(self) -> float:
@@ -153,8 +154,8 @@ class CableSection:
     #: the usual value) when slackening is the point, as it is for a guy that
     #: sheds its load to the windward side.
     compression_modulus_ratio: float = 1.0
-    source_line: Optional[int] = script_line_field()
-    source_call_line: Optional[int] = script_line_field()
+    source_line: int | None = script_line_field()
+    source_call_line: int | None = script_line_field()
 
     @property
     def area(self) -> float:
@@ -170,8 +171,8 @@ class RectangularSection:
     height_z: float  # [m]
     thickness_y: float = 0.0  # [m], 0.0 if solid
     thickness_z: float = 0.0  # [m], 0.0 if solid
-    source_line: Optional[int] = script_line_field()
-    source_call_line: Optional[int] = script_line_field()
+    source_line: int | None = script_line_field()
+    source_call_line: int | None = script_line_field()
 
     @property
     def area(self) -> float:
@@ -192,9 +193,9 @@ class IBeamSection:
 
     name: str
     profile_name: str
-    properties: Dict[str, float] = field(default_factory=dict)
-    source_line: Optional[int] = script_line_field()
-    source_call_line: Optional[int] = script_line_field()
+    properties: dict[str, float] = field(default_factory=dict)
+    source_line: int | None = script_line_field()
+    source_call_line: int | None = script_line_field()
 
     @classmethod
     def load_from_db(cls, name: str, profile_name: str) -> IBeamSection:
@@ -211,8 +212,8 @@ class Node:
 
     id: str
     coords: np.ndarray  # shape (3,)
-    source_line: Optional[int] = script_line_field()
-    source_call_line: Optional[int] = script_line_field()
+    source_line: int | None = script_line_field()
+    source_call_line: int | None = script_line_field()
 
     def __post_init__(self):
         self.coords = np.asarray(self.coords, dtype=float)
@@ -228,25 +229,25 @@ class Element:
     n2: str  # end node id
     section: str  # PipeSection name
     material: str  # Material name
-    bend_radius: Optional[float] = None  # [m], only for bends
-    bend_angle: Optional[float] = None  # [deg], only for bends
-    bend_geometry: Optional["BendGeometry"] = None
+    bend_radius: float | None = None  # [m], only for bends
+    bend_angle: float | None = None  # [deg], only for bends
+    bend_geometry: BendGeometry | None = None
     twist_angle: float = 0.0  # [deg], local cross-section twist angle
-    route_id: Optional[str] = None
-    station_start: Optional[float] = None
-    station_end: Optional[float] = None
+    route_id: str | None = None
+    station_start: float | None = None
+    station_end: float | None = None
     # Where the user script built it (code <-> 3D link; see tuba.codelink). Deliberately
     # not serialized: it must never change model.json or the solver-input fingerprint.
-    source_line: Optional[int] = None
-    source_call_line: Optional[int] = None
+    source_line: int | None = None
+    source_call_line: int | None = None
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         """The canonical payload: optional fields stay absent, declared floats are float.
 
         The fingerprint hashes it, model.json writes it, and generated scripts project
         it; nothing may read the dataclass attributes into a second shape.
         """
-        data: Dict[str, Any] = {
+        data: dict[str, Any] = {
             "id": self.id,
             "type": self.type,
             "n1": self.n1,
@@ -279,15 +280,15 @@ class Element:
 class BendGeometry:
     """Explicit 3-D bend geometry for solver, visualization, and compliance."""
 
-    center: List[float]
-    normal: List[float]
+    center: list[float]
+    normal: list[float]
     radius: float
     angle: float
-    start_tangent: List[float]
-    end_tangent: List[float]
+    start_tangent: list[float]
+    end_tangent: list[float]
     generation_mode: str = "bend"
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         return {
             "center": [float(value) for value in self.center],
             "normal": [float(value) for value in self.normal],
@@ -299,7 +300,7 @@ class BendGeometry:
         }
 
     @classmethod
-    def from_dict(cls, data: Dict[str, Any]) -> "BendGeometry":
+    def from_dict(cls, data: dict[str, Any]) -> BendGeometry:
         return cls(
             center=[float(value) for value in data["center"]],
             normal=[float(value) for value in data["normal"]],
@@ -320,25 +321,25 @@ class Support:
 
     node: str
     type: str  # one of SUPPORT_TYPES
-    direction: Optional[List[float]] = None  # constrained direction [x, y, z]
-    stiffness: Optional[float] = None  # spring stiffness [N/m]
-    imposed_displacement: Optional[List[float]] = None  # [m]
-    stiffness_matrix: Optional[List[float]] = None  # discrete spring stiffnesses [K_x, K_y, K_z, K_rx, K_ry, K_rz]
-    blocked_dof: Optional[List[Any]] = None  # discrete blockings [x, y, z, rx, ry, rz]
+    direction: list[float] | None = None  # constrained direction [x, y, z]
+    stiffness: float | None = None  # spring stiffness [N/m]
+    imposed_displacement: list[float] | None = None  # [m]
+    stiffness_matrix: list[float] | None = None  # discrete spring stiffnesses [K_x, K_y, K_z, K_rx, K_ry, K_rz]
+    blocked_dof: list[Any] | None = None  # discrete blockings [x, y, z, rx, ry, rz]
     mass: float = 0.0  # discrete mass [kg]
     friction_coefficient: float = 0.0
-    id: Optional[str] = None
+    id: str | None = None
     gap: float = 0.0
-    normal_stiffness: Optional[float] = None
-    tangential_stiffness: Optional[float] = None
-    attached_to: Optional[str] = None  # the node the restraint acts against; None means ground
+    normal_stiffness: float | None = None
+    tangential_stiffness: float | None = None
+    attached_to: str | None = None  # the node the restraint acts against; None means ground
     attachment_mode: str = "rigid_offset"  # rigid lever arm, or global component equality
-    source_line: Optional[int] = None  # user script lines, not serialized (see Element)
-    source_call_line: Optional[int] = None
+    source_line: int | None = None  # user script lines, not serialized (see Element)
+    source_call_line: int | None = None
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         """The canonical payload: preserve prescribed motion across model saves."""
-        data: Dict[str, Any] = {"node": self.node, "type": self.type}
+        data: dict[str, Any] = {"node": self.node, "type": self.type}
         if self.id is not None:
             data["id"] = self.id
         if self.direction:
@@ -396,7 +397,7 @@ class Support:
             if direction.shape != (3,) or not np.all(np.isfinite(direction)) or np.linalg.norm(direction) == 0:
                 raise ValueError('Support direction must be a finite nonzero three-vector.')
 
-    def restraint(self) -> "SupportRestraint":
+    def restraint(self) -> SupportRestraint:
         """The six restraint states this support compiles to, and its resolved spring stiffness.
 
         The solver's DDL emission, the contact shoe's one-way axis and the review glyph all read
@@ -474,12 +475,12 @@ class Tee:
             raise ValueError(f"Unknown Tee type: {self.type}")
         self.pad_thickness = float(self.pad_thickness)
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         # node is the map key in TubaModel.tees, so it stays out of the value.
         return {"type": self.type, "pad_thickness": self.pad_thickness}
 
     @classmethod
-    def from_dict(cls, node: str, data: Dict[str, Any]) -> "Tee":
+    def from_dict(cls, node: str, data: dict[str, Any]) -> Tee:
         return cls(
             node=node,
             type=data.get("type", "unreinforced_tee"),
@@ -493,26 +494,26 @@ class OperationField:
 
     quantity: str
     value: float
-    direction: Optional[List[float]] = None
+    direction: list[float] | None = None
     scope: str = "all"
     profile: str = "uniform"
-    group: Optional[str] = None
-    route_id: Optional[str] = None
-    station_start: Optional[float] = None
-    station_end: Optional[float] = None
-    element_ids: List[str] = field(default_factory=list)
-    node_ids: List[str] = field(default_factory=list)
-    source_line: Optional[int] = script_line_field()
-    source_call_line: Optional[int] = script_line_field()
+    group: str | None = None
+    route_id: str | None = None
+    station_start: float | None = None
+    station_end: float | None = None
+    element_ids: list[str] = field(default_factory=list)
+    node_ids: list[str] = field(default_factory=list)
+    source_line: int | None = script_line_field()
+    source_call_line: int | None = script_line_field()
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         """The canonical payload: absent selectors stay absent, direction is float-cast.
 
         This is the one encoding of a field. The fingerprint hashes it, generated scripts
         write it, and reports project it; nothing may read the dataclass attributes into a
         second shape.
         """
-        data: Dict[str, Any] = {
+        data: dict[str, Any] = {
             "quantity": self.quantity,
             "value": self.value,
             "scope": self.scope,
@@ -540,9 +541,9 @@ class NodalForce:
     """Concentrated nodal force/moment in global coordinates."""
 
     node: str
-    components: List[float]
-    source_line: Optional[int] = script_line_field()
-    source_call_line: Optional[int] = script_line_field()
+    components: list[float]
+    source_line: int | None = script_line_field()
+    source_call_line: int | None = script_line_field()
 
     def __post_init__(self) -> None:
         if len(self.components) != 6:
@@ -553,20 +554,20 @@ class NodalForce:
     def from_force(
         cls,
         node: str,
-        force: List[float],
-        moment: Optional[List[float]] = None,
-    ) -> "NodalForce":
+        force: list[float],
+        moment: list[float] | None = None,
+    ) -> NodalForce:
         if len(force) == 6 and moment is None:
             return cls(node=node, components=list(force))
         if len(force) != 3:
             raise ValueError("force must contain either 3 force values or all 6 force/moment values.")
         return cls(node=node, components=list(force) + list(moment or [0.0, 0.0, 0.0]))
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         return {"node": self.node, "components": [float(value) for value in self.components]}
 
     @classmethod
-    def from_dict(cls, data: Dict[str, Any]) -> "NodalForce":
+    def from_dict(cls, data: dict[str, Any]) -> NodalForce:
         if "components" in data:
             return cls(node=data["node"], components=list(data["components"]))
         return cls.from_force(node=data["node"], force=list(data["force"]), moment=data.get("moment"))
@@ -618,7 +619,7 @@ class BucklingOptions:
                 f"buckling rigid_modes must be OUI or NON, got {self.rigid_modes!r}."
             )
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         return {
             "n_modes": int(self.n_modes),
             "modal_subspace": int(self.modal_subspace),
@@ -629,7 +630,7 @@ class BucklingOptions:
         }
 
     @classmethod
-    def from_dict(cls, data: Dict[str, Any]) -> "BucklingOptions":
+    def from_dict(cls, data: dict[str, Any]) -> BucklingOptions:
         return cls(
             n_modes=int(data["n_modes"]),
             modal_subspace=int(data.get("modal_subspace", 12)),
@@ -641,8 +642,8 @@ class BucklingOptions:
 
 
 def resolve_buckling_options(
-    buckling: Optional[BucklingOptions | Dict[str, Any]],
-) -> Optional[BucklingOptions]:
+    buckling: BucklingOptions | dict[str, Any] | None,
+) -> BucklingOptions | None:
     """Accept a BucklingOptions, a plain dict, or nothing; refuse a non-mapping otherwise."""
     if buckling is None:
         return None
@@ -664,17 +665,17 @@ class LoadCase:
     internal_pressure: float = 0.0  # [Pa]
     temperature: float = 20.0  # [°C]
     ref_temperature: float = 20.0  # [°C]
-    fields: List[OperationField] = field(default_factory=list)
-    nodal_forces: List[NodalForce] = field(default_factory=list)
-    buckling: Optional[BucklingOptions] = None
-    source_line: Optional[int] = script_line_field()
-    source_call_line: Optional[int] = script_line_field()
+    fields: list[OperationField] = field(default_factory=list)
+    nodal_forces: list[NodalForce] = field(default_factory=list)
+    buckling: BucklingOptions | None = None
+    source_line: int | None = script_line_field()
+    source_call_line: int | None = script_line_field()
 
     def add_nodal_force(
         self,
         node: str,
-        force: List[float],
-        moment: Optional[List[float]] = None,
+        force: list[float],
+        moment: list[float] | None = None,
     ) -> NodalForce:
         load = NodalForce.from_force(node=node, force=force, moment=moment)
         load.source_line, load.source_call_line = script_lines()
@@ -691,12 +692,12 @@ class Operation:
     internal_pressure: float = 0.0  # [Pa]
     temperature: float = 20.0  # [C]
     ref_temperature: float = 20.0  # [C]
-    metadata: Dict[str, Any] = field(default_factory=dict)
-    fields: List[OperationField] = field(default_factory=list)
-    nodal_forces: List[NodalForce] = field(default_factory=list)
-    buckling: Optional[BucklingOptions] = None
-    source_line: Optional[int] = script_line_field()
-    source_call_line: Optional[int] = script_line_field()
+    metadata: dict[str, Any] = field(default_factory=dict)
+    fields: list[OperationField] = field(default_factory=list)
+    nodal_forces: list[NodalForce] = field(default_factory=list)
+    buckling: BucklingOptions | None = None
+    source_line: int | None = script_line_field()
+    source_call_line: int | None = script_line_field()
 
     def to_load_case(self) -> LoadCase:
         return LoadCase(
@@ -713,8 +714,8 @@ class Operation:
     def add_nodal_force(
         self,
         node: str,
-        force: List[float],
-        moment: Optional[List[float]] = None,
+        force: list[float],
+        moment: list[float] | None = None,
     ) -> NodalForce:
         load = NodalForce.from_force(node=node, force=force, moment=moment)
         load.source_line, load.source_call_line = script_lines()
@@ -728,13 +729,13 @@ class Operation:
         *,
         scope: str = "all",
         profile: str = "uniform",
-        group: Optional[str] = None,
-        route_id: Optional[str] = None,
-        station_start: Optional[float] = None,
-        station_end: Optional[float] = None,
-        element_ids: Optional[List[str]] = None,
-        node_ids: Optional[List[str]] = None,
-        direction: Optional[List[float]] = None,
+        group: str | None = None,
+        route_id: str | None = None,
+        station_start: float | None = None,
+        station_end: float | None = None,
+        element_ids: list[str] | None = None,
+        node_ids: list[str] | None = None,
+        direction: list[float] | None = None,
     ) -> OperationField:
         field_record = _make_operation_field(
             quantity, value, scope=scope, profile=profile, group=group, route_id=route_id,
@@ -803,33 +804,33 @@ class TubaModel:
         self.project_name = project_name
         self.standard = standard
 
-        self.materials: Dict[str, Material] = {}
-        self.sections: Dict[str, PipeSection] = {}
-        self.nodes: Dict[str, Node] = {}
-        self.elements: List[Element] = []
-        self.supports: List[Support] = []
-        self.load_cases: Dict[str, LoadCase] = {}
-        self.operations: Dict[str, Operation] = {}
-        self.tees: Dict[str, Tee] = {}
-        self.obstacles: List[Dict[str, Any]] = []
-        self.groups: Dict[str, Dict[str, Any]] = {}
-        self.placement_frames: Dict[str, PlacementFrame] = {}
-        self.placement_assignments: List[PlacementAssignment] = []
-        self.specs: Dict[str, Dict[str, Any]] = {}
-        self.attributes: List[AttributeAssignment] = []
-        self.cad_assets: Dict[str, CadAsset] = {}
-        self.imported_components: Dict[str, ImportedComponent] = {}
-        self.analysis_regions: Dict[str, AnalysisRegion] = {}
-        self.ports: Dict[str, Port] = {}
-        self.mesh_groups: Dict[str, MeshGroup] = {}
-        self.couplings: Dict[str, CouplingSpec] = {}
-        self.mesh_settings: Dict[str, Any] = {}
-        self.mesh_refinements: Dict[str, Dict[str, Any]] = {}
+        self.materials: dict[str, Material] = {}
+        self.sections: dict[str, PipeSection] = {}
+        self.nodes: dict[str, Node] = {}
+        self.elements: list[Element] = []
+        self.supports: list[Support] = []
+        self.load_cases: dict[str, LoadCase] = {}
+        self.operations: dict[str, Operation] = {}
+        self.tees: dict[str, Tee] = {}
+        self.obstacles: list[dict[str, Any]] = []
+        self.groups: dict[str, dict[str, Any]] = {}
+        self.placement_frames: dict[str, PlacementFrame] = {}
+        self.placement_assignments: list[PlacementAssignment] = []
+        self.specs: dict[str, dict[str, Any]] = {}
+        self.attributes: list[AttributeAssignment] = []
+        self.cad_assets: dict[str, CadAsset] = {}
+        self.imported_components: dict[str, ImportedComponent] = {}
+        self.analysis_regions: dict[str, AnalysisRegion] = {}
+        self.ports: dict[str, Port] = {}
+        self.mesh_groups: dict[str, MeshGroup] = {}
+        self.couplings: dict[str, CouplingSpec] = {}
+        self.mesh_settings: dict[str, Any] = {}
+        self.mesh_refinements: dict[str, dict[str, Any]] = {}
 
         # Pipe runs built through pipe() or PipeRunRecipe.build, in the order they finished.
         # Runtime only, like source lines: never serialized, so a generated model script can
         # write each run back as its steps without changing model.json or the fingerprint.
-        self.pipe_runs: List["BuiltRun"] = []
+        self.pipe_runs: list[BuiltRun] = []
 
         # Assembly invocations applied through tuba.assemblies.assemble, in creation order.
         # Runtime only, like pipe_runs: each entry records the unit ref, its replayable
@@ -837,14 +838,14 @@ class TubaModel:
         # back as one assemble() call without changing model.json or the fingerprint.
         # Entry shape: {"ref": str, "params": dict, "node0": int, "element0": int,
         # "support0": int, "node1": int, "element1": int, "support1": int}.
-        self.assembly_calls: List[Dict[str, Any]] = []
+        self.assembly_calls: list[dict[str, Any]] = []
 
         self._node_counter: int = 0
-        self._element_counters: Dict[str, int] = {}
+        self._element_counters: dict[str, int] = {}
         self._support_counter: int = 0
-        self._node_point_index: Dict[Tuple[int, int, int], str] = {}
+        self._node_point_index: dict[tuple[int, int, int], str] = {}
         self._element_ids: set[str] = set()
-        self._element_by_id: Dict[str, Element] = {}
+        self._element_by_id: dict[str, Element] = {}
 
     # -- Materials -----------------------------------------------------------
 
@@ -855,7 +856,7 @@ class TubaModel:
         nu: float,
         rho: float = 7850.0,
         alpha: float = 0.0,
-        allowable_stress: Optional[Dict[float, float]] = None,
+        allowable_stress: dict[float, float] | None = None,
     ) -> Material:
         mat = Material(
             name=name,
@@ -1086,7 +1087,7 @@ class TubaModel:
 
     def find_node_by_point(
         self, coords, *, tol: float = DEFAULT_SNAPPING_TOLERANCE
-    ) -> Optional[str]:
+    ) -> str | None:
         """Return an existing node id at coords, if one exists within tolerance."""
         target = np.asarray(coords, dtype=float)
         tol_val = float(tol)
@@ -1143,7 +1144,7 @@ class TubaModel:
         self._sync_element_counter(elem.id)
         return elem
 
-    def get_element(self, element_id: str) -> Optional[Element]:
+    def get_element(self, element_id: str) -> Element | None:
         """Return an element by id using the maintained model index."""
 
         return self._element_by_id.get(element_id)
@@ -1182,18 +1183,18 @@ class TubaModel:
         self,
         node: str,
         type: str,
-        direction: Optional[List[float]] = None,
-        stiffness: Optional[float] = None,
-        imposed_displacement: Optional[List[float]] = None,
-        stiffness_matrix: Optional[List[float]] = None,
-        blocked_dof: Optional[List[Any]] = None,
+        direction: list[float] | None = None,
+        stiffness: float | None = None,
+        imposed_displacement: list[float] | None = None,
+        stiffness_matrix: list[float] | None = None,
+        blocked_dof: list[Any] | None = None,
         mass: float = 0.0,
         friction_coefficient: float = 0.0,
-        id: Optional[str] = None,
+        id: str | None = None,
         gap: float = 0.0,
-        normal_stiffness: Optional[float] = None,
-        tangential_stiffness: Optional[float] = None,
-        attached_to: Optional[str] = None,
+        normal_stiffness: float | None = None,
+        tangential_stiffness: float | None = None,
+        attached_to: str | None = None,
         attachment_mode: str = "rigid_offset",
     ) -> Support:
         """Add a restraint, using a rigid offset for attached nodes by default.
@@ -1236,7 +1237,7 @@ class TubaModel:
         self._support_counter = idx + 1
         return f"support_{idx}"
 
-    def _sync_support_counter(self, support_id: Optional[str]) -> None:
+    def _sync_support_counter(self, support_id: str | None) -> None:
         if not support_id or "_" not in support_id:
             return
         prefix, suffix = support_id.rsplit("_", 1)
@@ -1253,7 +1254,7 @@ class TubaModel:
         thickness_m: float,
         density_kg_m3: float = 0.0,
         cost_per_m: float = 0.0,
-        metadata: Optional[Dict[str, Any]] = None,
+        metadata: dict[str, Any] | None = None,
     ) -> InsulationSpec:
         """Define a named non-structural pipe insulation specification with thickness in metres and density in kg/m³."""
         spec = InsulationSpec(
@@ -1273,8 +1274,8 @@ class TubaModel:
         key: str,
         value: Any,
         *,
-        source: Optional[str] = None,
-        metadata: Optional[Dict[str, Any]] = None,
+        source: str | None = None,
+        metadata: dict[str, Any] | None = None,
     ) -> AttributeAssignment:
         line, call_line = script_lines()
         assignment = AttributeAssignment(
@@ -1294,8 +1295,8 @@ class TubaModel:
         target,
         insulation_spec_id: str,
         *,
-        source: Optional[str] = None,
-        metadata: Optional[Dict[str, Any]] = None,
+        source: str | None = None,
+        metadata: dict[str, Any] | None = None,
     ) -> AttributeAssignment:
         """Assign an existing insulation specification to a target entity ref (such as 'element:pipe_0' or 'group:hot')."""
         if insulation_spec_id not in self.specs.get("insulation", {}):
@@ -1308,14 +1309,14 @@ class TubaModel:
             metadata=metadata,
         )
 
-    def get_attribute_assignments(self, target) -> Dict[str, AttributeAssignment]:
+    def get_attribute_assignments(self, target) -> dict[str, AttributeAssignment]:
         """The assignment that supplies each attribute of *target*.
 
         Assignments to groups containing it come first and direct ones after; the last
         assignment of a key wins. :meth:`get_attributes` reads its values from here.
         """
         ref = coerce_entity_ref(target)
-        assignments: Dict[str, AttributeAssignment] = {}
+        assignments: dict[str, AttributeAssignment] = {}
 
         if ref.kind in _GROUP_MEMBER_KEYS:
             containing_groups = self._groups_containing_ref(ref)
@@ -1329,10 +1330,10 @@ class TubaModel:
 
         return assignments
 
-    def get_attributes(self, target) -> Dict[str, Any]:
+    def get_attributes(self, target) -> dict[str, Any]:
         return {key: assignment.value for key, assignment in self.get_attribute_assignments(target).items()}
 
-    def get_insulation(self, target) -> Optional[InsulationSpec]:
+    def get_insulation(self, target) -> InsulationSpec | None:
         spec_id = self.get_attributes(target).get("insulation")
         if spec_id is None:
             return None
@@ -1362,8 +1363,8 @@ class TubaModel:
         pressure: float = 0.0,
         temperature: float = 20.0,
         ref_temperature: float = 20.0,
-        fields: Optional[List[Dict[str, Any] | OperationField]] = None,
-        buckling: Optional[BucklingOptions | Dict[str, Any]] = None,
+        fields: list[dict[str, Any] | OperationField] | None = None,
+        buckling: BucklingOptions | dict[str, Any] | None = None,
     ) -> LoadCase:
         """Define a solver load case with uniform gravity, internal pressure (Pa), temperatures (°C), optional fields, and linear buckling."""
         if name in self.operations:
@@ -1392,9 +1393,9 @@ class TubaModel:
         pressure: float = 0.0,
         temperature: float = 20.0,
         ref_temperature: float = 20.0,
-        metadata: Optional[Dict[str, Any]] = None,
-        fields: Optional[List[Dict[str, Any] | OperationField]] = None,
-        buckling: Optional[BucklingOptions | Dict[str, Any]] = None,
+        metadata: dict[str, Any] | None = None,
+        fields: list[dict[str, Any] | OperationField] | None = None,
+        buckling: BucklingOptions | dict[str, Any] | None = None,
     ) -> Operation:
         """Define a named operating state (gravity, pressure in Pa, temperatures in °C, local fields, metadata, and optional buckling)."""
         if name in self.load_cases:
@@ -1417,7 +1418,7 @@ class TubaModel:
         self.operations[name] = op
         return op
 
-    def resolve_load_case(self, name: Optional[str] = None) -> Tuple[str, LoadCase]:
+    def resolve_load_case(self, name: str | None = None) -> tuple[str, LoadCase]:
         """Return a named load case or uniform operation as a load case."""
         if name is None:
             if self.load_cases:
@@ -1438,7 +1439,7 @@ class TubaModel:
             f"Available: {available}"
         )
 
-    def resolve_operation_field_elements(self, field_record: OperationField) -> List[Element]:
+    def resolve_operation_field_elements(self, field_record: OperationField) -> list[Element]:
         load_quantities = {"wind", "line_load"}
         whole_elements = load_quantities | {"fluid_density"}
         allowed_types = (
@@ -1506,7 +1507,7 @@ class TubaModel:
                 )
         return selected
 
-    def resolve_operation_field_regions(self, field_record: OperationField) -> List[AnalysisRegion]:
+    def resolve_operation_field_regions(self, field_record: OperationField) -> list[AnalysisRegion]:
         """Resolve uniform region temperatures using the existing field scope."""
         if field_record.quantity != "temperature" or field_record.profile != "uniform" or field_record.scope not in {"all", "group"}:
             return []
@@ -1529,12 +1530,12 @@ class TubaModel:
         self,
         id: str,
         type: str,
-        min_point: Optional[List[float]] = None,
-        max_point: Optional[List[float]] = None,
-        file_path: Optional[str] = None,
-        position: Optional[List[float]] = None,
-        orientation: Optional[List[float]] = None
-    ) -> Dict[str, Any]:
+        min_point: list[float] | None = None,
+        max_point: list[float] | None = None,
+        file_path: str | None = None,
+        position: list[float] | None = None,
+        orientation: list[float] | None = None
+    ) -> dict[str, Any]:
         """Add an obstacle (cuboid, cylinder, or mesh) to the model."""
         obs = {
             "id": id,
@@ -1555,7 +1556,7 @@ class TubaModel:
     # -- Builder context manager ---------------------------------------------
 
     @contextmanager
-    def pipe(self, section: str, material: str, route: Optional[str] = None):
+    def pipe(self, section: str, material: str, route: str | None = None):
         """Context manager that yields a :class:`PipingBuilder`.
 
         When the block ends, the run it built is remembered on :attr:`pipe_runs`.
@@ -1612,13 +1613,13 @@ class TubaModel:
 
     def solve(
         self,
-        load_case: Optional[str] = None,
-        operation: Optional[str] = None,
+        load_case: str | None = None,
+        operation: str | None = None,
         pipe_modelization: PipeModelization | str | None = None,
-        load_path: Optional[Sequence[str]] = None,
+        load_path: Sequence[str] | None = None,
         load_step: float = 0.1,
-        volume_element_ids: Optional[Sequence[str]] = None,
-        max_element_size: Optional[float] = None,
+        volume_element_ids: Sequence[str] | None = None,
+        max_element_size: float | None = None,
         force: bool = False,
         **kwargs,
     ) -> AnalysisRun:
@@ -1679,7 +1680,7 @@ class TubaModel:
 
         return verify_model(self, **options)
 
-    def replace_with(self, other: "TubaModel") -> None:
+    def replace_with(self, other: TubaModel) -> None:
         """Adopt *other*'s state in place, replacing this model's own.
 
         The single adopt path for a ``__dict__`` swap: a transaction publishes its
@@ -1692,7 +1693,7 @@ class TubaModel:
 
     # -- Serialisation -------------------------------------------------------
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         """Serialise to a plain dict matching the Tuba JSON schema."""
         from tuba.model_io import serialize_model
 
@@ -1702,7 +1703,7 @@ class TubaModel:
             resolve_buckling=resolve_buckling_options,
         )
 
-    def to_json(self, path: Optional[str] = None, indent: int = 2) -> str:
+    def to_json(self, path: str | None = None, indent: int = 2) -> str:
         """Serialise to JSON string.  Optionally write to *path*."""
         text = json.dumps(self.to_dict(), indent=indent)
         if path:
@@ -1710,7 +1711,7 @@ class TubaModel:
         return text
 
     @classmethod
-    def from_dict(cls, data: Dict[str, Any]) -> "TubaModel":
+    def from_dict(cls, data: dict[str, Any]) -> TubaModel:
         """Reconstruct a TubaModel from a dict (inverse of :meth:`to_dict`)."""
         from tuba.model_io import deserialize_model
 
@@ -1724,7 +1725,7 @@ class TubaModel:
         )
 
     @classmethod
-    def from_json(cls, path: str) -> "TubaModel":
+    def from_json(cls, path: str) -> TubaModel:
         """Load from a JSON file."""
         data = json.loads(Path(path).read_text(encoding="utf-8"))
         return cls.from_dict(data)
@@ -1748,7 +1749,7 @@ _GROUP_MEMBER_KEYS = {
 }
 
 
-def _serialize_specs(specs: Dict[str, Dict[str, Any]]) -> Dict[str, Dict[str, Any]]:
+def _serialize_specs(specs: dict[str, dict[str, Any]]) -> dict[str, dict[str, Any]]:
     from tuba.model_io import serialize_specs
 
     return serialize_specs(specs)
@@ -1861,12 +1862,12 @@ def _unit_vector(values: Any, label: str) -> np.ndarray:
     return arr / norm
 
 
-def _deserialize_specs(data: Dict[str, Dict[str, Any]]) -> Dict[str, Dict[str, Any]]:
+def _deserialize_specs(data: dict[str, dict[str, Any]]) -> dict[str, dict[str, Any]]:
     from tuba.model_io import deserialize_specs
 
     return deserialize_specs(data)
 
 
-def _point_index_key(coords, tol: float = 1e-6) -> Tuple[int, int, int]:
+def _point_index_key(coords, tol: float = 1e-6) -> tuple[int, int, int]:
     arr = np.asarray(coords, dtype=float)
     return tuple(int(round(float(value) / tol)) for value in arr)

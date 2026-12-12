@@ -33,7 +33,7 @@ def discrete_support_group(node: str) -> str:
     return f"DIS_{node}"
 
 
-def needs_discrete_element(support: "Support") -> bool:
+def needs_discrete_element(support: Support) -> bool:
     """True when a support is realised as a POI1 discrete element."""
     is_discrete_spring = support.type == "spring" and support.attached_to is None and (
         support.stiffness_matrix is not None or support.stiffness is not None
@@ -45,12 +45,12 @@ def needs_discrete_element(support: "Support") -> bool:
 class SpringLink:
     """An attached spring: a SEG2 from a helper node to the support node, the helper tied to the attached node."""
 
-    support: "Support"
+    support: Support
     group: str
     helper: str
 
 
-def spring_links(model: "TubaModel") -> list[SpringLink]:
+def spring_links(model: TubaModel) -> list[SpringLink]:
     links = [
         SpringLink(support, f"SPRING_{index}", f"SPRHLP_{index}")
         for index, support in enumerate(model.supports)
@@ -66,7 +66,7 @@ def spring_links(model: "TubaModel") -> list[SpringLink]:
 
 
 def modelisation_assignments(
-    model: "TubaModel",
+    model: TubaModel,
     pipe_modelization: PipeModelization | str = PipeModelization.TUYAU_3M,
     *,
     volume_element_ids: Sequence[str] | None = None,

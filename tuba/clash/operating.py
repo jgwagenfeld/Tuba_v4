@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import Iterable
+from collections.abc import Iterable
 
 import numpy as np
 
@@ -11,8 +11,8 @@ from tuba.analysis.projection import centerline_node_ids
 from tuba.analysis.results import ResultState
 from tuba.analysis.states import GeometryState
 from tuba.clash.engine import _segment_aabb_distance
-from tuba.clash.types import ClashResult
 from tuba.clash.reference import reference_polyline_distance, stl_reference_surfaces
+from tuba.clash.types import ClashResult
 from tuba.geometry.deformed import DeformedEnvelope, build_deformed_envelopes
 from tuba.geometry.spatial import Bounds, SpatialIndex, union_bounds
 from tuba.model import Element, TubaModel

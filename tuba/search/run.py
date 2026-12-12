@@ -2,27 +2,37 @@
 
 from __future__ import annotations
 
-from contextlib import contextmanager
 import hashlib
-from itertools import product
 import json
 import math
-from pathlib import Path
 import shutil
 import uuid
+from contextlib import contextmanager
+from itertools import product
+from pathlib import Path
 
 from tuba.analysis.code_aster_artifacts import import_code_aster_artifacts
 from tuba.model import TubaModel
 from tuba.physical import element_length
 from tuba.project import Project, load_project
+from tuba.project.evidence import evidence_verdict
 from tuba.project.execution import execute_project_script, project_namespace
 from tuba.project.freshness import expected_identity
-from tuba.project.evidence import evidence_verdict
 from tuba.project.script import is_generated
 from tuba.project.study import study_settings
 
 from .artifacts import ArtifactStore, atomic_json, digest_file, no_links
-from .contracts import Candidate, CheckSpec, Decision, Evaluation, LoadedSearch, SearchDefinition, decide, finite, json_copy
+from .contracts import (
+    Candidate,
+    CheckSpec,
+    Decision,
+    Evaluation,
+    LoadedSearch,
+    SearchDefinition,
+    decide,
+    finite,
+    json_copy,
+)
 from .evaluate import evaluate_candidate
 from .history import History, encode
 

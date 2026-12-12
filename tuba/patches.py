@@ -3,8 +3,9 @@
 from __future__ import annotations
 
 import copy
+from collections.abc import Sequence
 from dataclasses import asdict, dataclass, field
-from typing import Any, Sequence
+from typing import Any
 
 import numpy as np
 
@@ -141,7 +142,7 @@ class ModelPatch:
         }
 
     @classmethod
-    def from_dict(cls, data: dict[str, Any]) -> "ModelPatch":
+    def from_dict(cls, data: dict[str, Any]) -> ModelPatch:
         """Reconstruct a patch from an agent/GUI payload."""
         from tuba.schema import validate_patch_dict
 

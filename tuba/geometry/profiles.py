@@ -5,7 +5,13 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Any
 
-from tuba.model import BarSection, CableSection, IBeamSection, PipeSection, RectangularSection
+from tuba.model import (
+    BarSection,
+    CableSection,
+    IBeamSection,
+    PipeSection,
+    RectangularSection,
+)
 
 
 @dataclass(frozen=True)

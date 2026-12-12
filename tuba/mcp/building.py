@@ -2,7 +2,8 @@
 
 from __future__ import annotations
 
-from typing import Any, Callable, Dict, List, Optional
+from collections.abc import Callable
+from typing import Any
 
 from tuba.assemblies import RackCorner, RackRow
 from tuba.builder import BuildStep, PipeRunRecipe
@@ -11,9 +12,9 @@ from tuba.model import TubaModel
 from tuba.patches import ModelPatch, ModelTransaction
 
 
-def parse_shoe_specs(shoes: Optional[List[Dict[str, Any]]], bays: int) -> List[tuple]:
+def parse_shoe_specs(shoes: list[dict[str, Any]] | None, bays: int) -> list[tuple]:
     """Shoe entries to ``(pipe node id, station)`` pairs, or a usage error."""
-    shoe_specs: List[tuple] = []
+    shoe_specs: list[tuple] = []
     for entry in shoes or []:
         try:
             shoe_specs.append((entry["node"], int(entry["station"])))
@@ -24,7 +25,7 @@ def parse_shoe_specs(shoes: Optional[List[Dict[str, Any]]], bays: int) -> List[t
     return shoe_specs
 
 
-def check_shoes_centred(model: TubaModel, row: Any, shoe_specs: List[tuple]) -> None:
+def check_shoes_centred(model: TubaModel, row: Any, shoe_specs: list[tuple]) -> None:
     """Refuse pipe nodes that do not ride the row's hanger midpoints."""
     for pipe_node, station in shoe_specs:
         if pipe_node not in model.nodes:
@@ -46,21 +47,21 @@ def build_rack_action(
     material: str,
     section: str,
     name_prefix: str = "rack",
-    origin: Optional[List[float]] = None,
+    origin: list[float] | None = None,
     direction: str = "X",
     bays: int = 1,
     bay_length: float = 2.0,
     width: float = 2.0,
     height: float = 3.0,
     level: float = 2.75,
-    column_section: Optional[str] = None,
-    longitudinal_section: Optional[str] = None,
-    transverse_section: Optional[str] = None,
-    shoes: Optional[List[Dict[str, Any]]] = None,
+    column_section: str | None = None,
+    longitudinal_section: str | None = None,
+    transverse_section: str | None = None,
+    shoes: list[dict[str, Any]] | None = None,
     friction_coefficient: float = 0.3,
     anchor_feet: bool = True,
-    zone: Optional[str] = None,
-) -> Dict[str, Any]:
+    zone: str | None = None,
+) -> dict[str, Any]:
     base = tuple(origin) if origin is not None else (0.0, 0.0, 0.0)
     if len(base) != 3:
         raise ValueError(f"Rack origin must be [x, y, z], got {list(base)!r}.")
@@ -115,7 +116,7 @@ def build_rack_corner_action(
     material: str,
     section: str,
     name_prefix: str = "rack_B",
-    first_origin: Optional[List[float]] = None,
+    first_origin: list[float] | None = None,
     first_direction: str = "X",
     first_bays: int = 1,
     first_bay_length: float = 2.0,
@@ -124,15 +125,15 @@ def build_rack_corner_action(
     first_level: float = 2.75,
     turn: str = "left",
     bays: int = 1,
-    bay_length: Optional[float] = None,
-    column_section: Optional[str] = None,
-    longitudinal_section: Optional[str] = None,
-    transverse_section: Optional[str] = None,
-    shoes: Optional[List[Dict[str, Any]]] = None,
+    bay_length: float | None = None,
+    column_section: str | None = None,
+    longitudinal_section: str | None = None,
+    transverse_section: str | None = None,
+    shoes: list[dict[str, Any]] | None = None,
     friction_coefficient: float = 0.3,
     anchor_feet: bool = True,
-    zone: Optional[str] = None,
-) -> Dict[str, Any]:
+    zone: str | None = None,
+) -> dict[str, Any]:
     first_base = tuple(first_origin) if first_origin is not None else (0.0, 0.0, 0.0)
     if len(first_base) != 3:
         raise ValueError(f"First-row origin must be [x, y, z], got {list(first_base)!r}.")
@@ -202,9 +203,9 @@ def build_pipe_run_action(
     get_model_fn: Callable[[], TubaModel],
     section: str,
     material: str,
-    steps: List[Dict[str, Any]],
-    route_id: Optional[str] = None,
-) -> Dict[str, Any]:
+    steps: list[dict[str, Any]],
+    route_id: str | None = None,
+) -> dict[str, Any]:
     parsed_steps = []
     for step in steps:
         op = step["op"]
@@ -236,14 +237,14 @@ def configure_load_case_action(
     *,
     edit_fn: Callable[[Callable[[TubaModel], Any]], Any],
     get_model_fn: Callable[[], TubaModel],
-    ensure_study_fn: Callable[[TubaModel], Dict[str, Any]],
+    ensure_study_fn: Callable[[TubaModel], dict[str, Any]],
     name: str,
     internal_pressure_mpa: float,
     temperature_celsius: float,
     gravity: bool = True,
     ref_temperature_celsius: float = 20.0,
-    nodal_forces: Optional[List[Dict[str, Any]]] = None,
-) -> Dict[str, Any]:
+    nodal_forces: list[dict[str, Any]] | None = None,
+) -> dict[str, Any]:
     def configure(model: TubaModel) -> None:
         case = model.define_load_case(
             name=name,
@@ -280,9 +281,9 @@ def configure_load_case_action(
 def apply_model_patch_action(
     *,
     edit_fn: Callable[[Callable[[TubaModel], Any]], Any],
-    operations: List[Dict[str, Any]],
-    provenance: Optional[Dict[str, Any]] = None,
-) -> Dict[str, Any]:
+    operations: list[dict[str, Any]],
+    provenance: dict[str, Any] | None = None,
+) -> dict[str, Any]:
     patch = ModelPatch.from_dict(
         {
             "operations": operations,

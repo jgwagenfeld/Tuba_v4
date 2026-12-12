@@ -9,11 +9,18 @@ solver receives, so fingerprints, saved models and reports stay exact.
 from __future__ import annotations
 
 import math
-from typing import Callable, List, NamedTuple, Optional, Sequence
+from collections.abc import Callable, Sequence
+from typing import NamedTuple
 
 import numpy as np
 
-from tuba.model import Element, Operation, OperationField, TubaModel, sample_bend_geometry
+from tuba.model import (
+    Element,
+    Operation,
+    OperationField,
+    TubaModel,
+    sample_bend_geometry,
+)
 from tuba.physical import physical_properties_for_element
 
 _QUANTITIES = ("temperature", "pressure", "wind", "line_load")
@@ -26,7 +33,7 @@ _STATION_NOISE = 1e-9
 class _Target(NamedTuple):
     name: str  # node id for temperature, element id otherwise
     position: np.ndarray
-    station: Optional[float]
+    station: float | None
     elements: tuple[Element, ...]  # the selected elements at this target
 
 
@@ -37,14 +44,14 @@ def field_from_cloud(
     points,
     values,
     *,
-    capture_radius: Optional[float] = None,
-    direction: Optional[Sequence[float]] = None,
-    group: Optional[str] = None,
-    route_id: Optional[str] = None,
-    station_start: Optional[float] = None,
-    station_end: Optional[float] = None,
-    element_ids: Optional[List[str]] = None,
-) -> List[OperationField]:
+    capture_radius: float | None = None,
+    direction: Sequence[float] | None = None,
+    group: str | None = None,
+    route_id: str | None = None,
+    station_start: float | None = None,
+    station_end: float | None = None,
+    element_ids: list[str] | None = None,
+) -> list[OperationField]:
     """Average a point cloud onto nodes (temperature) or elements (pressure, wind, line_load).
 
     A target takes the mean of the values within ``capture_radius`` metres of it, by
@@ -98,13 +105,13 @@ def field_from_function(
     quantity: str,
     function: Callable[[float, float, float], float],
     *,
-    direction: Optional[Sequence[float]] = None,
-    group: Optional[str] = None,
-    route_id: Optional[str] = None,
-    station_start: Optional[float] = None,
-    station_end: Optional[float] = None,
-    element_ids: Optional[List[str]] = None,
-) -> List[OperationField]:
+    direction: Sequence[float] | None = None,
+    group: str | None = None,
+    route_id: str | None = None,
+    station_start: float | None = None,
+    station_end: float | None = None,
+    element_ids: list[str] | None = None,
+) -> list[OperationField]:
     """Evaluate ``function(x, y, z)`` at each node, or at each element's midpoint (arc midpoint on bends)."""
     if not callable(function):
         raise TypeError("function must be a Python callable taking x, y, z; formula strings are not evaluated.")
@@ -128,10 +135,10 @@ def field_from_route_table(
     route_id: str,
     table: Sequence[Sequence[float]],
     *,
-    direction: Optional[Sequence[float]] = None,
-    station_start: Optional[float] = None,
-    station_end: Optional[float] = None,
-) -> List[OperationField]:
+    direction: Sequence[float] | None = None,
+    station_start: float | None = None,
+    station_end: float | None = None,
+) -> list[OperationField]:
     """Interpolate a ``(station, value)`` table linearly along one route.
 
     Targets outside the table's stations are refused rather than extrapolated;
@@ -169,13 +176,13 @@ def field_from_route_table(
 def _targets(
     model: TubaModel,
     quantity: str,
-    direction: Optional[Sequence[float]],
+    direction: Sequence[float] | None,
     *,
-    group: Optional[str] = None,
-    route_id: Optional[str] = None,
-    station_start: Optional[float] = None,
-    station_end: Optional[float] = None,
-    element_ids: Optional[List[str]] = None,
+    group: str | None = None,
+    route_id: str | None = None,
+    station_start: float | None = None,
+    station_end: float | None = None,
+    element_ids: list[str] | None = None,
 ) -> list[_Target]:
     if quantity not in _QUANTITIES:
         raise ValueError(f"quantity must be one of {', '.join(_QUANTITIES)}; got {quantity!r}.")
@@ -241,9 +248,9 @@ def _midpoint(model: TubaModel, elem: Element) -> np.ndarray:
 def _write(
     operation: Operation,
     quantity: str,
-    direction: Optional[Sequence[float]],
+    direction: Sequence[float] | None,
     sampled: list[tuple[_Target, float]],
-) -> List[OperationField]:
+) -> list[OperationField]:
     if quantity == "temperature":
         return [operation.add_field("temperature", value, node_ids=[target.name]) for target, value in sampled]
     return [

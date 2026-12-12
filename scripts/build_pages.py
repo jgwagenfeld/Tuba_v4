@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import argparse
-from collections.abc import Mapping
 import hashlib
 import json
 import os
@@ -12,7 +11,7 @@ import re
 import shutil
 import subprocess
 import sys
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from pathlib import Path
 from tempfile import TemporaryDirectory, mkdtemp
 from typing import Any
@@ -25,7 +24,6 @@ from scripts import prepare_release
 from scripts.official_gallery import OFFICIAL_GALLERIES
 from tuba.project.package import export_project_package
 from tuba.solver.code_aster_runtime import load_code_aster_execution_attestation
-
 
 _WINDOWS_ABSOLUTE = re.compile(r"^[A-Za-z]:[\\/]")
 _UNC = re.compile(r"^\\\\")

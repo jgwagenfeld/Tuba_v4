@@ -4,15 +4,15 @@ from __future__ import annotations
 
 import argparse
 import gzip
-from importlib.resources import files
 import json
 import os
 import socket
+import webbrowser
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+from importlib.resources import files
 from pathlib import Path
 from urllib.parse import unquote, urlsplit
-import webbrowser
 
 BUNDLE_CONTENT_SECURITY_POLICY = (
     "sandbox allow-downloads; default-src 'none'; style-src 'unsafe-inline'; "

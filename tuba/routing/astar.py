@@ -10,7 +10,11 @@ import numpy as np
 from tuba.model import TubaModel
 from tuba.routing.cost import score_candidate, transition_cost
 from tuba.routing.grid import RoutingGrid
-from tuba.routing.postprocess import build_segments, simplify_grid_path, validate_bend_geometry
+from tuba.routing.postprocess import (
+    build_segments,
+    simplify_grid_path,
+    validate_bend_geometry,
+)
 from tuba.routing.types import (
     GridIndex,
     PipeRouteCandidate,

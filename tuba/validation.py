@@ -2,19 +2,25 @@
 
 from __future__ import annotations
 
+import math
 from collections import Counter
 from collections.abc import Sequence
-import math
 from numbers import Real
 from typing import Any
 
 import numpy as np
 
 from tuba.attributes import coerce_entity_ref
-from tuba.model import BarSection, CableSection, IBeamSection, PipeSection, RectangularSection, TubaModel
+from tuba.model import (
+    BarSection,
+    CableSection,
+    IBeamSection,
+    PipeSection,
+    RectangularSection,
+    TubaModel,
+)
 from tuba.placements import placement_frame_id, resolve_placement_frame
 from tuba.refs import resolve_entity_ref
-
 
 _PIPE_TO_PORT_OPTIONS = {"3D_TUYAU", "3D_POU", "COQ_TUYAU", "COQ_POU"}
 

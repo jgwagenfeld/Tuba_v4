@@ -2,11 +2,12 @@
 
 from __future__ import annotations
 
-from dataclasses import asdict, dataclass, field
 import json
 import math
 import re
-from typing import Any, Callable, TypeAlias
+from collections.abc import Callable
+from dataclasses import asdict, dataclass, field
+from typing import Any, TypeAlias
 
 JsonValue: TypeAlias = None | bool | int | float | str | list["JsonValue"] | dict[str, "JsonValue"]
 CHECK_KINDS = {"cold_model", "cold_clearance", "design_requirement", "evidence_verified", "operating_clearance",

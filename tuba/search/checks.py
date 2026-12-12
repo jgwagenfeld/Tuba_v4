@@ -2,12 +2,15 @@
 
 from __future__ import annotations
 
-from dataclasses import replace
 import math
+from dataclasses import replace
 from pathlib import Path
 from types import SimpleNamespace
 
-from tuba.analysis.states import create_cold_geometry_state, create_operating_geometry_state
+from tuba.analysis.states import (
+    create_cold_geometry_state,
+    create_operating_geometry_state,
+)
 from tuba.clash import ClashEngine
 from tuba.physical import physical_properties_for_element
 from tuba.project.evidence import evidence_verdict

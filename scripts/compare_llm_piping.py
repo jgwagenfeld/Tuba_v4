@@ -7,21 +7,21 @@ provider usage is caller supplied. Reference runs contain no model API calls.
 from __future__ import annotations
 
 import argparse
-from collections import Counter
-from datetime import datetime, timezone
 import hashlib
 import json
 import math
-from pathlib import Path
 import sqlite3
 import uuid
+from collections import Counter
+from datetime import UTC, datetime
+from pathlib import Path
 
 from scripts import iterate_llm_piping as iteration
 from scripts.piping_comparison_cases import CASE_IDS, get_case
 from tuba.search.artifacts import ArtifactStore, atomic_json, no_links
 from tuba.search.contracts import CheckSpec, Evaluation, decide, safe_id
 from tuba.search.export import inspect_history
-from tuba.search.history import History, SCHEMA
+from tuba.search.history import SCHEMA, History
 from tuba.search.run import coordinator, digest
 
 REPO = Path(__file__).resolve().parents[1]
@@ -35,7 +35,7 @@ REFERENCE = {'id': 'ascending-loop-v1', 'kind': 'reference', 'representation': '
 
 
 def _now():
-    return datetime.now(timezone.utc).isoformat()
+    return datetime.now(UTC).isoformat()
 
 
 def _elapsed(start, end=None):

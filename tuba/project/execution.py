@@ -3,17 +3,16 @@
 from __future__ import annotations
 
 import builtins
-from contextlib import contextmanager
-from contextvars import ContextVar
 import hashlib
 import importlib
 import importlib.util
-from pathlib import Path
 import sys
+import weakref
+from contextlib import contextmanager
+from contextvars import ContextVar
+from pathlib import Path
 from types import ModuleType
 from uuid import uuid4
-import weakref
-
 
 _ACTIVE_LOADER = ContextVar("tuba_project_loader", default=None)
 

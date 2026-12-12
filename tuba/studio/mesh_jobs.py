@@ -5,12 +5,12 @@ The monitor never calls scene publication while holding the solve lock.
 """
 from __future__ import annotations
 
-from copy import deepcopy
 import hashlib
 import json
-from pathlib import Path
 import threading
 import time
+from copy import deepcopy
+from pathlib import Path
 from uuid import uuid4
 
 from tuba.analysis.mesh import read_native_line_mail
@@ -269,7 +269,7 @@ class MeshJobManager:
             return job
 
     def start(self, *, force=False, expected_source_revision=None, mode="mesh"):
-        from tuba.project.claim import claim_solve, solve_claimed, SolveBusy
+        from tuba.project.claim import SolveBusy, claim_solve, solve_claimed
         host = self.studio
         with host._script_lock:
             with host._solve_lock:
@@ -289,7 +289,9 @@ class MeshJobManager:
                         raise ValueError("Define MESH_CONVERGENCE and exactly one LOAD_CASES operation in study.py before running convergence.")
                     if mode == "convergence":
                         host._analysis_namespace()  # process projects require current passing hydraulics
-                        from tuba.solver.code_aster_process import convergence_capability
+                        from tuba.solver.code_aster_process import (
+                            convergence_capability,
+                        )
                         capability = convergence_capability()
                         if not capability["supported"]:
                             raise ValueError(capability["reason"])

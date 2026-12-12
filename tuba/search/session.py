@@ -13,13 +13,14 @@ from __future__ import annotations
 import difflib
 import json
 import math
-from pathlib import Path
 import re
 import shutil
 import sqlite3
 import tempfile
-from typing import Any, Mapping, Sequence
 import uuid
+from collections.abc import Mapping, Sequence
+from pathlib import Path
+from typing import Any
 
 from tuba.analysis.code_aster_artifacts import import_code_aster_artifacts
 from tuba.analysis.provenance import SolverInputIdentity
@@ -30,7 +31,12 @@ from tuba.project.execution import project_namespace
 from tuba.project.freshness import expected_identity
 from tuba.project.source import save_source, source_revision
 from tuba.project.study import StudySettings, study_settings
-from tuba.visualization import SceneBuildOptions, SceneRequest, build_visualization_scene, write_scene_bundle
+from tuba.visualization import (
+    SceneBuildOptions,
+    SceneRequest,
+    build_visualization_scene,
+    write_scene_bundle,
+)
 
 from .artifacts import ArtifactStore, atomic_json, digest_file, no_links
 from .checks import compare_scalar
@@ -48,7 +54,7 @@ from .contracts import (
 from .diagnosis import diagnose_recorded_candidate
 from .evaluate import evaluate_candidate
 from .export import inspect_history, write_candidate_review
-from .history import History, SCHEMA
+from .history import SCHEMA, History
 from .process import evaluate_process_candidate
 from .run import EvidenceCache, SearchSolverPort, coordinator, digest, objective_values
 

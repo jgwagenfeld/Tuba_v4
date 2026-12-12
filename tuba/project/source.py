@@ -2,13 +2,13 @@
 
 from __future__ import annotations
 
-from contextlib import contextmanager
 import errno
 import hashlib
 import os
-from pathlib import Path
 import tempfile
 import time
+from contextlib import contextmanager
+from pathlib import Path
 
 
 class SourceConflict(RuntimeError):

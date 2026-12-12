@@ -8,16 +8,22 @@ attestation covering that run's folder, and refuses the bundle when one of them 
 
 from __future__ import annotations
 
-from collections.abc import Mapping, Sequence
-from dataclasses import dataclass, replace
 import hashlib
 import json
-from pathlib import Path, PureWindowsPath
 import shutil
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass, replace
+from pathlib import Path, PureWindowsPath
 from typing import Any, Literal
 
-from tuba.analysis.attestation import execution_trust, load_code_aster_execution_attestation
-from tuba.analysis.provenance import SolverInputIdentity, require_matching_solver_input_identities
+from tuba.analysis.attestation import (
+    execution_trust,
+    load_code_aster_execution_attestation,
+)
+from tuba.analysis.provenance import (
+    SolverInputIdentity,
+    require_matching_solver_input_identities,
+)
 from tuba.analysis.run import AnalysisRun
 
 ARTIFACTS = "artifacts"

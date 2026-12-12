@@ -3,19 +3,18 @@
 from __future__ import annotations
 
 from collections.abc import Iterable
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from typing import Any
 
 from tuba.analysis.mesh import AnalysisMesh
-from tuba.analysis.results import ResultState
-from tuba.analysis.run import AnalysisRun
-from tuba.analysis.study import AnalysisStudy
 from tuba.analysis.provenance import (
     require_matching_solver_input_identities,
     validate_solver_input_identity,
 )
+from tuba.analysis.results import ResultState
+from tuba.analysis.run import AnalysisRun
+from tuba.analysis.study import AnalysisStudy
 from tuba.model import TubaModel
-from tuba.solver.compiler_contract import compiler_id_for
 from tuba.reporting.model import (
     EngineeringReviewError,
     EngineeringReviewPackage,
@@ -28,6 +27,7 @@ from tuba.reporting.tables import (
     build_result_tables,
     build_studies_table,
 )
+from tuba.solver.compiler_contract import compiler_id_for
 
 
 def build_engineering_review(
@@ -446,4 +446,4 @@ def _default_package_id(model: TubaModel) -> str:
 
 
 def _utc_now() -> str:
-    return datetime.now(timezone.utc).isoformat(timespec="seconds").replace("+00:00", "Z")
+    return datetime.now(UTC).isoformat(timespec="seconds").replace("+00:00", "Z")

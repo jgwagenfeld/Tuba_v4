@@ -9,9 +9,9 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
-from pathlib import Path
 import time
 import traceback
+from pathlib import Path
 from typing import Any
 
 import numpy as np
@@ -23,7 +23,6 @@ from tuba.physical import element_length
 from tuba.project import load_project
 from tuba.project.solve import ProjectVerificationError, verify_project
 from tuba.solver.aster import CodeAsterSolver
-
 
 CASE = {
     'id': 'thermal-nozzle-repair-v1',

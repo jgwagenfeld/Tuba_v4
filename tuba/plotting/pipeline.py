@@ -13,12 +13,19 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from types import SimpleNamespace
-from typing import TYPE_CHECKING, Optional
+from typing import TYPE_CHECKING
 
 import numpy as np
 
-from tuba.geometry.section_mesh import beam_local_frame, section_loops, straight_section_surface_mesh
-from tuba.solver.aster_loads import node_temperature_entries, resolve_operation_field_groups
+from tuba.geometry.section_mesh import (
+    beam_local_frame,
+    section_loops,
+    straight_section_surface_mesh,
+)
+from tuba.solver.aster_loads import (
+    node_temperature_entries,
+    resolve_operation_field_groups,
+)
 
 if TYPE_CHECKING:
     from tuba.model import Element, TubaModel
@@ -52,7 +59,7 @@ def _require_pyvista():
 # ---------------------------------------------------------------------------
 
 
-def load_rmed(path: str) -> "pv.UnstructuredGrid":
+def load_rmed(path: str) -> pv.UnstructuredGrid:
     """Read a Code_Aster ``.rmed`` result file and return a PyVista mesh.
 
     Uses *meshio* to parse the MED format, then converts to a PyVista
@@ -246,7 +253,7 @@ def _latest_result_array(data: dict, field: str):
 # ---------------------------------------------------------------------------
 
 
-def _get_bend_points(model: "TubaModel", elem: "Element", n_segments: int = 16) -> np.ndarray:
+def _get_bend_points(model: TubaModel, elem: Element, n_segments: int = 16) -> np.ndarray:
     """Calculate intermediate coordinates along the 3D circular bend arc."""
     p1 = model.nodes[elem.n1].coords
     if elem.bend_geometry is None:
@@ -328,9 +335,9 @@ def _require_result_field(mesh, field, *, complete=False):
 
 
 def build_mesh_from_model(
-    model: "TubaModel",
-    results: Optional["FEAResults"] = None,
-) -> "pv.PolyData":
+    model: TubaModel,
+    results: FEAResults | None = None,
+) -> pv.PolyData:
     """Construct a PyVista **line** mesh (centreline) from a :class:`TubaModel`.
 
     This is the "mesh mode" view: the raw centreline with curved bends and no
@@ -344,15 +351,15 @@ def build_mesh_from_model(
     # Pre-populate points list with basic nodes
     node_ids = list(model.nodes.keys())
     points_list = [model.nodes[nid].coords for nid in node_ids]
-    
+
     # Store indices for basic nodes
     node_idx = {nid: i for i, nid in enumerate(node_ids)}
-    
+
     # Results data lists
     disp_list = []
     vmis_list = []
     forc_list = []
-    
+
     if results is not None:
         stress_by_node = _nodal_von_mises(model, results)
         for nid in node_ids:
@@ -361,18 +368,18 @@ def build_mesh_from_model(
             forc_list.append(_node_result_vector(results, nid, "reaction_force"))
 
     all_edges = []
-    
+
     for elem in model.elements:
         if elem.type == "pipe_bend" and elem.bend_radius:
             # Generate curved points
             n_segs = 16
             arc_pts = _get_bend_points(model, elem, n_segments=n_segs)
-            
+
             pts_idxs = [node_idx[elem.n1]]
             for i in range(1, n_segs):
                 pts_idxs.append(len(points_list))
                 points_list.append(arc_pts[i])
-                
+
                 # Interpolate results for intermediate points
                 if results is not None:
                     t = i / n_segs
@@ -384,9 +391,9 @@ def build_mesh_from_model(
                     vmis_list.append(_interpolate_endpoints(_element_von_mises(results, elem), [t])[0])
                     # Reactions exist at solver nodes, not invented bend stations.
                     forc_list.append(np.full(3, np.nan))
-                    
+
             pts_idxs.append(node_idx[elem.n2])
-            
+
             for idx in range(n_segs):
                 all_edges.append((pts_idxs[idx], pts_idxs[idx+1]))
         else:
@@ -664,12 +671,12 @@ def _parallel_transport_frames(path: np.ndarray) -> list[tuple[np.ndarray, np.nd
 
 
 def _get_element_3d_mesh(
-    model: "TubaModel",
-    elem: "Element",
-    results: Optional["FEAResults"] = None,
+    model: TubaModel,
+    elem: Element,
+    results: FEAResults | None = None,
     *,
-    temperature: Optional[_AppliedTemperature] = None,
-) -> "pv.PolyData":
+    temperature: _AppliedTemperature | None = None,
+) -> pv.PolyData:
     """Construct a 3-D extruded solid mesh for a single element with result mapping."""
     _require_pyvista()
 
@@ -690,18 +697,18 @@ def _get_element_3d_mesh(
             [0.0] * points_per_end + [1.0] * points_per_end,
             temperature,
         )
-    
+
     # 1. Determine centerline path points
     path = _get_bend_points(model, elem, n_segments=16)
     N = len(path)
-        
+
     # 2. Get 2D profile loops
     sec = model.sections[elem.section]
     profile_loops = _get_profile_2d_loops(sec)
     loop_sizes = [len(loop) for loop in profile_loops]
     loop_offsets = np.cumsum([0] + loop_sizes[:-1]).tolist()
     M = sum(loop_sizes)
-    
+
     # 3. Frames along the path. The starting frame comes from the shared beam
     # frame, so this surface and the review bundle's element meshes agree about
     # which way a section's web or generatrice points instead of each carrying
@@ -718,7 +725,7 @@ def _get_element_3d_mesh(
                 pt_3d = pj + y_i * ly + z_i * lz
                 points_3d.append(pt_3d)
     points_3d = np.array(points_3d)
-    
+
     # 5. Build quad cells and end caps
     cells = []
     # Quads
@@ -762,22 +769,22 @@ def _get_element_3d_mesh(
                 end_offset + inner_offset + i_next,
                 end_offset + inner_offset + i,
             ])
-    
+
     cells_arr = []
     for c in cells:
         cells_arr.extend(c)
     cells_arr = np.array(cells_arr, dtype=np.int32)
-    
+
     mesh = pv.PolyData(points_3d, faces=cells_arr)
-    
+
     station_fractions = np.repeat(np.linspace(0.0, 1.0, N), M)
     return _map_element_surface_data(mesh, elem, results, station_fractions, temperature)
 
 
 def build_3d_mesh_from_model(
-    model: "TubaModel",
-    results: Optional["FEAResults"] = None,
-) -> "pv.PolyData":
+    model: TubaModel,
+    results: FEAResults | None = None,
+) -> pv.PolyData:
     """Construct a full 3-D cross-sectional geometry mesh from a TubaModel.
 
     ``TEMP`` is the selected operation's resolved applied input, not a nodal
@@ -795,10 +802,10 @@ def build_3d_mesh_from_model(
         m = _get_element_3d_mesh(model, elem, results, temperature=temperature)
         if m.n_points > 0:
             meshes.append(m)
-            
+
     if not meshes:
         return pv.PolyData()
-        
+
     merged = meshes[0]
     if len(meshes) > 1:
         # Preserve both element-local solver fields and discontinuous applied
@@ -809,5 +816,5 @@ def build_3d_mesh_from_model(
     if temperature is not None:
         merged.field_data["TEMP_source"] = ["applied_input"]
         merged.field_data["TEMP_operation"] = [temperature.operation]
-        
+
     return merged

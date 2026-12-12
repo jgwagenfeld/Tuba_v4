@@ -11,8 +11,9 @@ from __future__ import annotations
 
 import json
 import math
+from collections.abc import Mapping, Sequence
 from pathlib import Path
-from typing import Any, Mapping, Sequence
+from typing import Any
 
 from tuba.analysis.code_aster_artifacts import import_code_aster_artifacts
 from tuba.analysis.provenance import SolverInputIdentity

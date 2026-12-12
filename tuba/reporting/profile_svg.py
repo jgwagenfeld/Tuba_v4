@@ -1,10 +1,16 @@
 """Dimensioned section plates using Tuba's existing section geometry."""
 
-from html import escape
 import math
+from html import escape
 
 from tuba.geometry.section_mesh import section_loops
-from tuba.model import BarSection, CableSection, IBeamSection, PipeSection, RectangularSection
+from tuba.model import (
+    BarSection,
+    CableSection,
+    IBeamSection,
+    PipeSection,
+    RectangularSection,
+)
 from tuba.sections.properties import _outline_loops
 
 

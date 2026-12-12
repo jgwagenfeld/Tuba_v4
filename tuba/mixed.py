@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
 import math
+from dataclasses import dataclass, field
 from numbers import Real
 from typing import Any
 
@@ -51,7 +51,7 @@ class CadAsset:
         return data
 
     @classmethod
-    def from_dict(cls, data: dict[str, Any]) -> "CadAsset":
+    def from_dict(cls, data: dict[str, Any]) -> CadAsset:
         return cls(
             id=data["id"],
             source_path=data["source_path"],
@@ -91,7 +91,7 @@ class ImportedComponent:
         }
 
     @classmethod
-    def from_dict(cls, data: dict[str, Any]) -> "ImportedComponent":
+    def from_dict(cls, data: dict[str, Any]) -> ImportedComponent:
         return cls(
             id=data["id"],
             asset=data["asset"],
@@ -137,7 +137,7 @@ class AnalysisRegion:
         }
 
     @classmethod
-    def from_dict(cls, data: dict[str, Any]) -> "AnalysisRegion":
+    def from_dict(cls, data: dict[str, Any]) -> AnalysisRegion:
         return cls(
             id=data["id"],
             owner=data["owner"],
@@ -197,7 +197,7 @@ class Port:
         return data
 
     @classmethod
-    def from_dict(cls, data: dict[str, Any]) -> "Port":
+    def from_dict(cls, data: dict[str, Any]) -> Port:
         return cls(
             id=data["id"],
             owner=data["owner"],
@@ -247,7 +247,7 @@ class MeshGroup:
         }
 
     @classmethod
-    def from_dict(cls, data: dict[str, Any]) -> "MeshGroup":
+    def from_dict(cls, data: dict[str, Any]) -> MeshGroup:
         return cls(
             id=data["id"],
             owner=data["owner"],
@@ -293,7 +293,7 @@ class CouplingSpec:
         }
 
     @classmethod
-    def from_dict(cls, data: dict[str, Any]) -> "CouplingSpec":
+    def from_dict(cls, data: dict[str, Any]) -> CouplingSpec:
         return cls(
             id=data["id"],
             kind=data["kind"],

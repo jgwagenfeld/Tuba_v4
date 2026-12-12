@@ -9,9 +9,16 @@ inspectable record per load case.
 from __future__ import annotations
 
 import math
+
 import numpy as np
 
-from tuba.model import LoadCase, NodalForce, OperationField, TubaModel, sample_bend_geometry
+from tuba.model import (
+    LoadCase,
+    NodalForce,
+    OperationField,
+    TubaModel,
+    sample_bend_geometry,
+)
 from tuba.refs import EntityRef
 from tuba.solver.aster_loads import resolve_operation_field_groups
 from tuba.visualization.builders._contract import SceneContribution

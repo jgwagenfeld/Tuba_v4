@@ -11,8 +11,19 @@ import zipfile
 from pathlib import Path
 
 import numpy as np
-from tuba._worker import (MAX_ENTITIES, MAX_PRODUCTS, MAX_VERTICES, MAX_FACES,
-    MAX_PROPERTY_VALUES, MAX_PROPERTY_DEPTH, NativeImportError, check_source, read_source, run_native)
+
+from tuba._worker import (
+    MAX_ENTITIES,
+    MAX_FACES,
+    MAX_PRODUCTS,
+    MAX_PROPERTY_DEPTH,
+    MAX_PROPERTY_VALUES,
+    MAX_VERTICES,
+    NativeImportError,
+    check_source,
+    read_source,
+    run_native,
+)
 
 
 def require_ifc():

@@ -8,18 +8,18 @@ metadata flags itself.
 
 from __future__ import annotations
 
+import math
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
-import math
 from typing import Any, Literal
 
 from tuba.analysis.provenance import (
-    attached_support_coupling,
     CODE_ASTER_COMPILER_ID,
-    compiler_id_for as compiler_id_for,
     MIXED_CODE_ASTER_COMPILER_ID,
     VOLUME_CODE_ASTER_COMPILER_ID,
+    attached_support_coupling,
 )
+from tuba.analysis.provenance import compiler_id_for as compiler_id_for
 from tuba.model import Element, LoadCase, TubaModel, resolve_buckling_options
 from tuba.solver.modelisation import PipeModelization, needs_discrete_element
 
@@ -100,8 +100,12 @@ def beam_contract(
     load_step: float,
 ) -> CompilerContract:
     """The pipe/beam compilation: modelization, subdivision, discrete supports and contact."""
+    from tuba.physical import (
+        _element_quantities,
+        _fluid_density_by_element,
+        _physical_properties_for_element,
+    )
     from tuba.solver.aster_contact import shoes, validate_path
-    from tuba.physical import _fluid_density_by_element, _physical_properties_for_element, _element_quantities
 
     if any(support.imposed_displacement is not None for support in model.supports):
         raise ValueError("Prescribed support displacement is unsupported by the native Code_Aster compiler; refusing to substitute zero restraints.")
@@ -188,7 +192,7 @@ def beam_contract(
             inputs or {},
             buckling=resolve_buckling_options(load_case.buckling).to_dict(),
         )
-    from tuba.meshing.policy import has_mesh_policy, resolve_mesh_policy, line_stations
+    from tuba.meshing.policy import has_mesh_policy, line_stations, resolve_mesh_policy
     if has_mesh_policy(model):
         policy = resolve_mesh_policy(model)
         stations = line_stations(model,policy,minimum_segments={

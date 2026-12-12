@@ -2,8 +2,9 @@
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from dataclasses import dataclass, field
-from typing import Any, Mapping
+from typing import Any
 
 import numpy as np
 
@@ -50,7 +51,7 @@ class PlacementFrame:
         frame_type: str = "generic",
         source: str | None = None,
         metadata: dict[str, Any] | None = None,
-    ) -> "PlacementFrame":
+    ) -> PlacementFrame:
         return cls(
             id=id,
             origin=_tuple3(coordinate_system.origin),
@@ -78,7 +79,7 @@ class PlacementFrame:
         return data
 
     @classmethod
-    def from_dict(cls, data: Mapping[str, Any]) -> "PlacementFrame":
+    def from_dict(cls, data: Mapping[str, Any]) -> PlacementFrame:
         return cls(
             id=str(data["id"]),
             origin=_tuple3(data["origin"]),
@@ -113,7 +114,7 @@ class PlacementAssignment:
         return data
 
     @classmethod
-    def from_dict(cls, data: Mapping[str, Any]) -> "PlacementAssignment":
+    def from_dict(cls, data: Mapping[str, Any]) -> PlacementAssignment:
         return cls(
             target=str(data["target"]),
             frame=str(data["frame"]),

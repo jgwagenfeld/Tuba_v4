@@ -25,14 +25,13 @@ from tuba.model import (
     RectangularSection,
     TubaModel,
 )
+from tuba.reporting.equilibrium import build_equilibrium_table
 from tuba.reporting.model import (
     EngineeringReviewError,
     ReportColumn,
     ReportTable,
     ReviewDiagnostic,
 )
-from tuba.reporting.equilibrium import build_equilibrium_table
-
 
 SOLVER_COLUMNS = (
     ReportColumn("solver_name", "Solver"),

@@ -2,11 +2,10 @@
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import dataclass
-from typing import Sequence
 
 import numpy as np
-
 
 VectorLike = Sequence[float] | np.ndarray
 
@@ -44,7 +43,7 @@ class CoordinateSystem:
         object.__setattr__(self, "z_axis", z_axis)
 
     @classmethod
-    def identity(cls) -> "CoordinateSystem":
+    def identity(cls) -> CoordinateSystem:
         return cls(origin=(0.0, 0.0, 0.0))
 
     @property
@@ -72,7 +71,7 @@ class CoordinateSystem:
         }
 
     @classmethod
-    def from_dict(cls, data: dict) -> "CoordinateSystem":
+    def from_dict(cls, data: dict) -> CoordinateSystem:
         return cls(
             origin=data["origin"],
             x_axis=data.get("x_axis", (1.0, 0.0, 0.0)),

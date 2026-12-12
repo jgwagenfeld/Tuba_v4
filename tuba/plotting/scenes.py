@@ -2,15 +2,13 @@
 
 from __future__ import annotations
 
-from typing import Optional
-
 from tuba.model import TubaModel
 from tuba.solver.base import FEAResults
 
 
 def build_model_scene(
     model: TubaModel,
-    results: Optional[FEAResults] = None,
+    results: FEAResults | None = None,
     *,
     off_screen: bool = False,
     title: str = "Tuba v4",
@@ -19,7 +17,7 @@ def build_model_scene(
     """Return a PyVista plotter without showing it."""
     import pyvista as pv
 
-    from tuba.plotting.pipeline import build_3d_mesh_from_model, _require_result_field
+    from tuba.plotting.pipeline import _require_result_field, build_3d_mesh_from_model
 
     mesh = build_3d_mesh_from_model(model, results)
     if results is not None and deform_scale is not None:

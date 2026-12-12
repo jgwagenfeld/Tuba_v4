@@ -7,7 +7,11 @@ from math import isfinite
 from typing import Any
 
 from tuba.refs import EntityRef
-from tuba.visualization.schema import LAYER_CATEGORIES, SCENE_SCHEMA_VERSION, SceneValidationError
+from tuba.visualization.schema import (
+    LAYER_CATEGORIES,
+    SCENE_SCHEMA_VERSION,
+    SceneValidationError,
+)
 
 
 @dataclass
@@ -20,7 +24,7 @@ class SceneDiagnostic:
     extra: dict[str, Any] = field(default_factory=dict)
 
     @classmethod
-    def from_dict(cls, data: dict[str, Any]) -> "SceneDiagnostic":
+    def from_dict(cls, data: dict[str, Any]) -> SceneDiagnostic:
         known = {"severity", "message", "code", "target", "source"}
         return cls(
             severity=data["severity"],
@@ -53,7 +57,7 @@ class GeometryAsset:
     extra: dict[str, Any] = field(default_factory=dict)
 
     @classmethod
-    def from_dict(cls, data: dict[str, Any]) -> "GeometryAsset":
+    def from_dict(cls, data: dict[str, Any]) -> GeometryAsset:
         known = {"id", "format", "uri", "bounds", "lod", "object_ids", "hash", "generation_config"}
         return cls(
             id=data["id"],
@@ -100,7 +104,7 @@ class SceneObject:
     extra: dict[str, Any] = field(default_factory=dict)
 
     @classmethod
-    def from_dict(cls, data: dict[str, Any]) -> "SceneObject":
+    def from_dict(cls, data: dict[str, Any]) -> SceneObject:
         known = {
             "id",
             "entity_ref",
@@ -161,7 +165,7 @@ class Overlay:
     extra: dict[str, Any] = field(default_factory=dict)
 
     @classmethod
-    def from_dict(cls, data: dict[str, Any]) -> "Overlay":
+    def from_dict(cls, data: dict[str, Any]) -> Overlay:
         known = {"id", "kind", "object_ids", "entity_refs", "data", "visible", "name"}
         return cls(
             id=data["id"],
@@ -200,7 +204,7 @@ class SceneLayer:
     extra: dict[str, Any] = field(default_factory=dict)
 
     @classmethod
-    def from_dict(cls, data: dict[str, Any]) -> "SceneLayer":
+    def from_dict(cls, data: dict[str, Any]) -> SceneLayer:
         known = {"id", "category", "label", "parent_id", "default_visible"}
         return cls(
             id=data["id"],
@@ -245,7 +249,7 @@ class ResultField:
     extra: dict[str, Any] = field(default_factory=dict)
 
     @classmethod
-    def from_dict(cls, data: dict[str, Any]) -> "ResultField":
+    def from_dict(cls, data: dict[str, Any]) -> ResultField:
         known = {
             "id",
             "label",
@@ -308,7 +312,7 @@ class Issue:
     extra: dict[str, Any] = field(default_factory=dict)
 
     @classmethod
-    def from_dict(cls, data: dict[str, Any]) -> "Issue":
+    def from_dict(cls, data: dict[str, Any]) -> Issue:
         known = {
             "id",
             "type",
@@ -371,7 +375,7 @@ class RouteReview:
     extra: dict[str, Any] = field(default_factory=dict)
 
     @classmethod
-    def from_dict(cls, data: dict[str, Any]) -> "RouteReview":
+    def from_dict(cls, data: dict[str, Any]) -> RouteReview:
         known = {
             "request_id",
             "selected_candidate_id",
@@ -413,7 +417,7 @@ class ViewState:
     extra: dict[str, Any] = field(default_factory=dict)
 
     @classmethod
-    def from_dict(cls, data: dict[str, Any]) -> "ViewState":
+    def from_dict(cls, data: dict[str, Any]) -> ViewState:
         known = {
             "id",
             "name",
@@ -475,7 +479,7 @@ class VisualizationScene:
     extra: dict[str, Any] = field(default_factory=dict)
 
     @classmethod
-    def from_dict(cls, data: dict[str, Any]) -> "VisualizationScene":
+    def from_dict(cls, data: dict[str, Any]) -> VisualizationScene:
         known = {
             "schema_version",
             "scene_id",

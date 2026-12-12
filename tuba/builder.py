@@ -10,11 +10,12 @@ from __future__ import annotations
 
 import math
 from dataclasses import dataclass, field
-from typing import Any, List, Optional, Tuple
+from typing import Any
 
 import numpy as np
 
 from tuba.model import DEFAULT_SNAPPING_TOLERANCE
+
 
 def _rotate_about_axis(vector: np.ndarray, axis: np.ndarray, angle: float) -> np.ndarray:
     """Rotate *vector* with Rodrigues' formula."""
@@ -44,7 +45,7 @@ class PipingBuilder:
         model,
         section_name: str,
         material_name: str,
-        route_id: Optional[str] = None,
+        route_id: str | None = None,
         station: float = 0.0,
     ):
         from tuba.model import TubaModel
@@ -59,18 +60,18 @@ class PipingBuilder:
         self.direction: np.ndarray = np.array([1.0, 0.0, 0.0])
         self.up_vector: np.ndarray = np.array([0.0, 0.0, 1.0])
 
-        self.last_node_id: Optional[str] = None
+        self.last_node_id: str | None = None
 
         # Re-evaluable record of every geometry command, for regeneration.
-        self.steps: List["BuildStep"] = []
+        self.steps: list[BuildStep] = []
 
         # What this builder's own steps created, and where the model's node, element and
         # support sequences stood at its first step: the pipe run a generated model script
         # writes back as these steps (see remember_run).
-        self.created_node_ids: List[str] = []
-        self.created_element_ids: List[str] = []
-        self.created_support_ids: List[str] = []
-        self.offsets: Optional[Tuple[int, int, int]] = None
+        self.created_node_ids: list[str] = []
+        self.created_element_ids: list[str] = []
+        self.created_support_ids: list[str] = []
+        self.offsets: tuple[int, int, int] | None = None
 
     def _record(self, op: str, **params: Any) -> None:
         """Record one command so the run can be re-emitted from :attr:`recipe`."""
@@ -79,7 +80,7 @@ class PipingBuilder:
         self.steps.append(BuildStep(op=op, params=params))
 
     @property
-    def recipe(self) -> "PipeRunRecipe":
+    def recipe(self) -> PipeRunRecipe:
         """Retained, re-evaluable description of everything built so far.
 
         Replay it with :meth:`PipeRunRecipe.build` on a fresh model, optionally
@@ -94,7 +95,7 @@ class PipingBuilder:
             route_id=self.route_id,
         )
 
-    def remember_run(self) -> "BuiltRun":
+    def remember_run(self) -> BuiltRun:
         """What these steps built, remembered on the model's ``pipe_runs`` when they created records.
 
         Runtime only, like source lines: ``tuba.project.script`` writes a remembered run back
@@ -126,13 +127,13 @@ class PipingBuilder:
 
     def start(
         self,
-        point: List[float],
-        support: Optional[str] = None,
-    ) -> "PipingBuilder":
+        point: list[float],
+        support: str | None = None,
+    ) -> PipingBuilder:
         """Set the initial cursor position and create the starting node."""
         self._record("start", point=[float(x) for x in point], support=support)
         self.cursor = np.asarray(point, dtype=float)
-        
+
         # Reuse an existing node at this coordinate to enable branching.
         existing_nid = self.model.find_node_by_point(self.cursor, tol=DEFAULT_SNAPPING_TOLERANCE)
         if existing_nid is not None:
@@ -144,7 +145,7 @@ class PipingBuilder:
             self._add_support(self.last_node_id, support)
         return self
 
-    def run(self, length: float) -> "PipingBuilder":
+    def run(self, length: float) -> PipingBuilder:
         """Extend a straight pipe segment of *length* [m] in the current direction."""
         self._record("run", length=length)
         target = self.cursor + self.direction * length
@@ -174,8 +175,8 @@ class PipingBuilder:
         radius: float,
         angle: float,
         plane: str = "XY",
-        axis: Optional[List[float]] = None,
-    ) -> "PipingBuilder":
+        axis: list[float] | None = None,
+    ) -> PipingBuilder:
         """Insert an elbow/bend and rotate the forward direction.
 
         Parameters
@@ -208,8 +209,8 @@ class PipingBuilder:
         self,
         radius: float,
         angle: float,
-        normal: List[float],
-    ) -> "PipingBuilder":
+        normal: list[float],
+    ) -> PipingBuilder:
         """Insert a bend whose plane is defined by its normal vector."""
         normal_values = [float(value) for value in normal]
         self._record("bend_in_plane", radius=radius, angle=angle, normal=normal_values)
@@ -224,8 +225,8 @@ class PipingBuilder:
         self,
         radius: float,
         angle: float,
-        axis: List[float],
-    ) -> "PipingBuilder":
+        axis: list[float],
+    ) -> PipingBuilder:
         """Insert a bend by rotating the current direction around *axis*."""
         axis_values = [float(value) for value in axis]
         self._record("bend_by_orientation", radius=radius, angle=angle, axis=axis_values)
@@ -238,10 +239,10 @@ class PipingBuilder:
 
     def bend_to(
         self,
-        point: List[float],
+        point: list[float],
         radius: float,
-        plane_normal: Optional[List[float]] = None,
-    ) -> "PipingBuilder":
+        plane_normal: list[float] | None = None,
+    ) -> PipingBuilder:
         """Insert a circular bend ending at *point* with explicit geometry."""
         point_values = [float(value) for value in point]
         normal_values = None if plane_normal is None else [float(value) for value in plane_normal]
@@ -313,7 +314,7 @@ class PipingBuilder:
         angle: float,
         axis: np.ndarray,
         mode: str,
-    ) -> "PipingBuilder":
+    ) -> PipingBuilder:
         if np.linalg.norm(axis) <= 1e-12:
             raise ValueError("Bend axis must be non-zero.")
         axis = axis / np.linalg.norm(axis)
@@ -375,18 +376,18 @@ class PipingBuilder:
     def add_support(
         self,
         type: str,
-        direction: Optional[List[float]] = None,
-        stiffness: Optional[float] = None,
-        stiffness_matrix: Optional[List[float]] = None,
-        blocked_dof: Optional[List[Any]] = None,
+        direction: list[float] | None = None,
+        stiffness: float | None = None,
+        stiffness_matrix: list[float] | None = None,
+        blocked_dof: list[Any] | None = None,
         mass: float = 0.0,
         friction_coefficient: float = 0.0,
         gap: float = 0.0,
-        normal_stiffness: Optional[float] = None,
-        tangential_stiffness: Optional[float] = None,
-        attached_to: Optional[str] = None,
+        normal_stiffness: float | None = None,
+        tangential_stiffness: float | None = None,
+        attached_to: str | None = None,
         attachment_mode: str = "rigid_offset",
-    ) -> "PipingBuilder":
+    ) -> PipingBuilder:
         """Attach a support to the last created node."""
         if type == "spring" and stiffness is not None and stiffness_matrix is None and direction is None:
             raise ValueError(
@@ -436,7 +437,7 @@ class PipingBuilder:
         ry: float = 0.0,
         rz: float = 0.0,
         reference: str = "global",
-    ) -> "PipingBuilder":
+    ) -> PipingBuilder:
         """Attach a v2-style six-DOF spring to the last created node."""
         if reference != "global":
             raise ValueError("Spring reference must be 'global'; local spring references are not implemented in v4.")
@@ -445,7 +446,7 @@ class PipingBuilder:
             stiffness_matrix=[x, y, z, rx, ry, rz],
         )
 
-    def run_element(self, length: float, element_type: str = "pipe_straight", twist_angle: float = 0.0) -> "PipingBuilder":
+    def run_element(self, length: float, element_type: str = "pipe_straight", twist_angle: float = 0.0) -> PipingBuilder:
         """Extend a segment of *length* [m] in the current direction with a specific element type."""
         self._record("run_element", length=length, element_type=element_type, twist_angle=twist_angle)
         target = self.cursor + self.direction * length
@@ -480,24 +481,24 @@ class PipingBuilder:
         self.last_node_id = node_id
         return self
 
-    def beam(self, length: float, twist_angle: float = 0.0) -> "PipingBuilder":
+    def beam(self, length: float, twist_angle: float = 0.0) -> PipingBuilder:
         """Add a beam element of *length* [m] in the current direction."""
         return self.run_element(length, "beam", twist_angle)
 
-    def bar(self, length: float) -> "PipingBuilder":
+    def bar(self, length: float) -> PipingBuilder:
         """Add a bar element of *length* [m] in the current direction."""
         return self.run_element(length, "bar")
 
-    def cable(self, length: float) -> "PipingBuilder":
+    def cable(self, length: float) -> PipingBuilder:
         """Add a cable element of *length* [m] in the current direction."""
         return self.run_element(length, "cable")
 
 
     def end(
         self,
-        point: Optional[List[float]] = None,
-        support: Optional[str] = None,
-    ) -> "PipingBuilder":
+        point: list[float] | None = None,
+        support: str | None = None,
+    ) -> PipingBuilder:
         """Terminate the piping run.
 
         If *point* is given and differs from the current cursor, a final
@@ -530,7 +531,7 @@ class PipingBuilder:
             self._add_support(self.last_node_id, support)
         return self
 
-    def set_direction(self, direction: List[float]) -> "PipingBuilder":
+    def set_direction(self, direction: list[float]) -> PipingBuilder:
         """Override the current forward direction vector."""
         self._record("set_direction", direction=[float(x) for x in direction])
         d = np.asarray(direction, dtype=float)
@@ -553,7 +554,7 @@ class BuildStep:
         return {"op": self.op, "params": dict(self.params)}
 
     @classmethod
-    def from_dict(cls, data: dict) -> "BuildStep":
+    def from_dict(cls, data: dict) -> BuildStep:
         return cls(op=data["op"], params=dict(data.get("params", {})))
 
 
@@ -565,11 +566,11 @@ class BuiltRun:
     element and support counts when its first step executed.
     """
 
-    node_ids: List[str]
-    element_ids: List[str]
-    support_ids: List[str]
-    recipe: "PipeRunRecipe"
-    offsets: Tuple[int, int, int]
+    node_ids: list[str]
+    element_ids: list[str]
+    support_ids: list[str]
+    recipe: PipeRunRecipe
+    offsets: tuple[int, int, int]
 
 
 @dataclass
@@ -594,9 +595,9 @@ class PipeRunRecipe:
 
     section: str
     material: str
-    steps: List[BuildStep] = field(default_factory=list)
+    steps: list[BuildStep] = field(default_factory=list)
     up_vector: tuple = (0.0, 0.0, 1.0)
-    route_id: Optional[str] = None
+    route_id: str | None = None
 
     def build(self, model) -> BuiltRun:
         """Replay the recorded commands onto *model*; return the run they built.
@@ -614,7 +615,7 @@ class PipeRunRecipe:
             getattr(builder, step.op)(**step.params)
         return builder.remember_run()
 
-    def with_step_params(self, index: int, **params: Any) -> "PipeRunRecipe":
+    def with_step_params(self, index: int, **params: Any) -> PipeRunRecipe:
         """Return a copy with *params* merged into the step at *index*.
 
         This is the regeneration hook: tweak one command's parameters (e.g. a
@@ -641,7 +642,7 @@ class PipeRunRecipe:
         }
 
     @classmethod
-    def from_dict(cls, data: dict) -> "PipeRunRecipe":
+    def from_dict(cls, data: dict) -> PipeRunRecipe:
         return cls(
             section=data["section"],
             material=data["material"],

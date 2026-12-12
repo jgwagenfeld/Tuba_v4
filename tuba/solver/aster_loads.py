@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import math
-from typing import Callable, List, Sequence
+from collections.abc import Callable, Sequence
 
 import numpy as np
 
@@ -11,10 +11,10 @@ from tuba.model import Element, LoadCase, TubaModel
 from tuba.physical import physical_properties_for_element
 from tuba.validation import operation_fields_problem
 
-FieldGroups = List[tuple[List[str], float]]
-WindGroups = List[tuple[List[str], float, float, float]]
-LineLoadGroups = List[tuple[List[str], float, float, float]]
-TuyauWindRows = List[tuple[str, str, tuple[str, str, str]]]
+FieldGroups = list[tuple[list[str], float]]
+WindGroups = list[tuple[list[str], float, float, float]]
+LineLoadGroups = list[tuple[list[str], float, float, float]]
+TuyauWindRows = list[tuple[str, str, tuple[str, str, str]]]
 BendFrame = Callable[[Element], tuple[Sequence[float], Sequence[float]]]
 NameMapper = Callable[[str], str]
 LineWriter = Callable[[str], None]
@@ -22,7 +22,7 @@ NodeTemperatureEntries = Sequence[tuple[str, float]]
 SolverNodes = Callable[[Element], Sequence[tuple[str, float]]]
 
 
-def group_ma_value(group_names: List[str], map_name: NameMapper) -> str:
+def group_ma_value(group_names: list[str], map_name: NameMapper) -> str:
     mapped = [map_name(group_name) for group_name in group_names]
     if len(mapped) == 1:
         return f"'{mapped[0]}'"
@@ -265,7 +265,7 @@ def resolve_line_load_groups(model: TubaModel, load_case: LoadCase) -> LineLoadG
         )
         for elem in elements:
             forces[elem.id] = force
-    groups: dict[tuple[float, float, float], List[str]] = {}
+    groups: dict[tuple[float, float, float], list[str]] = {}
     for element_id, force in forces.items():
         groups.setdefault(force, []).append(element_id)
     return [(element_ids, fx, fy, fz) for (fx, fy, fz), element_ids in groups.items()]
@@ -327,7 +327,7 @@ def write_thermal_load(
     load_case: LoadCase,
     temperature_fields: FieldGroups,
     node_temperatures: NodeTemperatureEntries,
-    affe_entries: List[str],
+    affe_entries: list[str],
     is_nonlinear: bool,
     varc_groups: Sequence[str] | None = None,
 ) -> None:

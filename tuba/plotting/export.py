@@ -11,7 +11,7 @@ Supports:
 from __future__ import annotations
 
 from pathlib import Path
-from typing import TYPE_CHECKING, Optional
+from typing import TYPE_CHECKING
 
 import numpy as np
 
@@ -51,7 +51,7 @@ def export_html(results_or_plotter, path: str, **kwargs):
         return
 
     # Assume FEAResults — build the default view offscreen
-    from tuba.plotting.pipeline import build_3d_mesh_from_model, _require_result_field
+    from tuba.plotting.pipeline import _require_result_field, build_3d_mesh_from_model
 
     model = kwargs.get("model") or getattr(results_or_plotter, "_model", None)
     results = results_or_plotter
@@ -84,9 +84,9 @@ def export_html(results_or_plotter, path: str, **kwargs):
 
 
 def export_ply(
-    results: "FEAResults",
+    results: FEAResults,
     path: str,
-    model: Optional["TubaModel"] = None,
+    model: TubaModel | None = None,
     cmap: str = "turbo",
 ):
     """Export inflated tubes with vertex-color stress to PLY for Blender.
@@ -96,7 +96,7 @@ def export_ply(
     with colours visible via the Vertex Color attribute.
     """
     _require_pyvista()
-    from tuba.plotting.pipeline import build_3d_mesh_from_model, _require_result_field
+    from tuba.plotting.pipeline import _require_result_field, build_3d_mesh_from_model
 
     mdl = model or getattr(results, "_model", None)
     if mdl is None:
@@ -126,13 +126,13 @@ def export_ply(
 
 
 def export_gltf(
-    results: "FEAResults",
+    results: FEAResults,
     path: str,
-    model: Optional["TubaModel"] = None,
+    model: TubaModel | None = None,
 ):
     """Export tubes to glTF format for universal 3-D viewing."""
     _require_pyvista()
-    from tuba.plotting.pipeline import build_3d_mesh_from_model, _require_result_field
+    from tuba.plotting.pipeline import _require_result_field, build_3d_mesh_from_model
 
     mdl = model or getattr(results, "_model", None)
     if mdl is None:
@@ -158,9 +158,9 @@ def export_gltf(
 
 
 def export_blender_script(
-    results: "FEAResults",
+    results: FEAResults,
     path: str,
-    model: Optional["TubaModel"] = None,
+    model: TubaModel | None = None,
     stress_cmap: str = "turbo",
 ):
     """Generate a Blender Python script that recreates the pipe geometry

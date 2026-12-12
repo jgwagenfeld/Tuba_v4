@@ -3,14 +3,12 @@
 from __future__ import annotations
 
 import math
-
 from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Any
 
 from tuba.canonical import canonical_digest
 from tuba.model import resolve_buckling_options
-
 
 MODEL_SCHEMA_ID = "tuba.model.v4"
 CODE_ASTER_COMPILER_ID = "tuba.code_aster.v2"
@@ -48,7 +46,7 @@ class SolverInputIdentity:
         }
 
     @classmethod
-    def from_dict(cls, data: dict[str, Any]) -> "SolverInputIdentity":
+    def from_dict(cls, data: dict[str, Any]) -> SolverInputIdentity:
         return cls(
             fingerprint=str(data["fingerprint"]),
             load_case=str(data["load_case"]),

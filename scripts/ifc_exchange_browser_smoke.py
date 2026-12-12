@@ -15,10 +15,9 @@ import numpy as np
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-from tuba.studio.server import ProjectStudioServer
 from tuba.project import run_model_script
 from tuba.studio.launcher import viewer_url
-
+from tuba.studio.server import ProjectStudioServer
 
 VIEWER = ROOT / "viewer"
 MODEL = """from tuba import Model

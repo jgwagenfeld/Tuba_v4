@@ -2,10 +2,10 @@
 
 from __future__ import annotations
 
-from datetime import datetime, timezone
 import json
-from pathlib import Path
 import sqlite3
+from datetime import UTC, datetime
+from pathlib import Path
 
 from .contracts import Candidate, json_copy
 
@@ -87,7 +87,7 @@ class History:
             raise ValueError(f"Unknown candidate: {candidate_id}")
         return self.connection.execute(
             "INSERT INTO events(timestamp,kind,candidate_id,producer,payload) VALUES (?,?,?,?,?)",
-            (datetime.now(timezone.utc).isoformat(), kind, candidate_id, "tuba.search", encode(payload)),
+            (datetime.now(UTC).isoformat(), kind, candidate_id, "tuba.search", encode(payload)),
         ).lastrowid
 
     def record_candidate(self, candidate: Candidate):

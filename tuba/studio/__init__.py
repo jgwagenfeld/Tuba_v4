@@ -3,7 +3,12 @@
 from __future__ import annotations
 
 from tuba.studio.auth import LocalAccess, capability_url, new_access_token
-from tuba.studio.launcher import StudioLauncher, create_project, local_folder, viewer_url
+from tuba.studio.launcher import (
+    StudioLauncher,
+    create_project,
+    local_folder,
+    viewer_url,
+)
 from tuba.studio.mesh_jobs import MeshJobManager
 from tuba.studio.server import ProjectStudioServer
 from tuba.studio.session import (

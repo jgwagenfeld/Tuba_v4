@@ -26,8 +26,8 @@ from __future__ import annotations
 
 import ast
 import math
-from textwrap import dedent
 from dataclasses import dataclass
+from textwrap import dedent
 
 #: Through-thickness layers Tuba requests from Code_Aster.
 CODE_ASTER_TUYAU_NCOU = 3

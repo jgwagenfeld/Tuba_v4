@@ -2,8 +2,9 @@
 
 from __future__ import annotations
 
-from tuba.visualization.scene import Overlay, SceneLayer
 from tuba.visualization.builders._layers import build_result_fields
+from tuba.visualization.scene import Overlay, SceneLayer
+
 from .network import BoundProcessNetwork, FixedLossComponent, PipeComponent
 
 

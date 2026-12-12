@@ -5,11 +5,11 @@ files with that model and recomputes measurements; saved values are not evidence
 """
 from __future__ import annotations
 
+import json
+import math
 from collections import Counter, defaultdict
 from copy import deepcopy
 from itertools import permutations, product
-import json
-import math
 from numbers import Real
 from pathlib import Path
 
@@ -101,7 +101,10 @@ def actual_mesh(directory, attestation):
 
 
 def physics_identity(model, load_case, options, volume):
-    from tuba.analysis.provenance import build_solver_input_identity, VOLUME_CODE_ASTER_COMPILER_ID
+    from tuba.analysis.provenance import (
+        VOLUME_CODE_ASTER_COMPILER_ID,
+        build_solver_input_identity,
+    )
     clone = deepcopy(model)
     clone.mesh_settings = {}
     clone.mesh_refinements = {}
@@ -175,9 +178,9 @@ def run_mesh_convergence(model, load_case_name, *, scales, output_dir, solver_op
     Each scale level executes real Code_Aster in its own directory under *output_dir*
     and is independently re-verified before computing relative field changes.
     """
-    from tuba.solver.aster import CodeAsterSolver
-    from tuba.analysis.code_aster_artifacts import import_code_aster_artifacts
     from tuba._io import atomic_json
+    from tuba.analysis.code_aster_artifacts import import_code_aster_artifacts
+    from tuba.solver.aster import CodeAsterSolver
     settings = validate_convergence_settings({"scales": scales, "relative_tolerance": relative_tolerance})
     options = deepcopy(solver_options or {})
     if "line_segments" in options:
@@ -253,8 +256,8 @@ def run_mesh_convergence(model, load_case_name, *, scales, output_dir, solver_op
 
 def reopen_mesh_convergence(model, directory):
     """Reverify each independent level; never reattest or trust saved measurements."""
-    from tuba.model import TubaModel as Model
     from tuba.analysis.code_aster_artifacts import import_code_aster_artifacts
+    from tuba.model import TubaModel as Model
     root = Path(directory)
     saved = json.loads((root / "comparison.json").read_text(encoding="utf-8"))
     if saved.get("schema") != "tuba.mesh-convergence.v1" or saved.get("status") != "completed":

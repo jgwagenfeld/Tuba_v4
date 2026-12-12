@@ -3,14 +3,19 @@
 from __future__ import annotations
 
 import math
+from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
-from typing import Iterable, Sequence
 
 import numpy as np
 
 from tuba.model import TubaModel
-from tuba.routing.types import GridIndex, PipeRouteRequest, Point3D, RoutingConstraints, RoutingGridSpec
-
+from tuba.routing.types import (
+    GridIndex,
+    PipeRouteRequest,
+    Point3D,
+    RoutingConstraints,
+    RoutingGridSpec,
+)
 
 _ORTHOGONAL_DIRS: tuple[GridIndex, ...] = (
     (1, 0, 0),
@@ -43,7 +48,7 @@ class RoutingGrid:
         model: TubaModel,
         request: PipeRouteRequest,
         grid_spec: RoutingGridSpec,
-    ) -> "RoutingGrid":
+    ) -> RoutingGrid:
         if grid_spec.cell_size <= 0:
             raise ValueError("Routing grid cell_size must be positive.")
 

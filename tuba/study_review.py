@@ -4,13 +4,20 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from tuba.analysis import create_operating_geometry_state, create_visual_deformed_geometry_state
+from tuba.analysis import (
+    create_operating_geometry_state,
+    create_visual_deformed_geometry_state,
+)
 from tuba.analysis.staged_run import stage_runs
 from tuba.project import load_project
 from tuba.project.solve import solve_project, verify_project
 from tuba.project.study import import_study_evidence
 from tuba.reporting import build_engineering_review
-from tuba.visualization import SceneRequest, build_visualization_scene, write_engineering_review_with_scene
+from tuba.visualization import (
+    SceneRequest,
+    build_visualization_scene,
+    write_engineering_review_with_scene,
+)
 
 
 def build_study_review(namespace, output, *, scene_id, title, artifact_dir=None, force=False) -> Path:

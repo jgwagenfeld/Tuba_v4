@@ -5,7 +5,6 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Any
 
-
 GEOMETRY_STATE_TYPES = frozenset({"cold", "operating", "deformed", "construction", "preview"})
 GEOMETRY_STATE_PURPOSES = frozenset({"engineering", "visualization", "preview"})
 
@@ -58,7 +57,7 @@ class GeometryState:
         return data
 
     @classmethod
-    def from_dict(cls, data: dict[str, Any]) -> "GeometryState":
+    def from_dict(cls, data: dict[str, Any]) -> GeometryState:
         return cls(
             id=data["id"],
             model_revision=data["model_revision"],

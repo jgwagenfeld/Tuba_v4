@@ -1,19 +1,23 @@
 """Solver-result and result-state scene/overlay builders."""
 
 from __future__ import annotations
+
+import math
 from dataclasses import replace
 from typing import Any
-import math
+
 import numpy as np
+
+from tuba.analysis.derived import allowable_unavailable_reason as _unavailable_reason
 from tuba.analysis.derived import (
-    allowable_unavailable_reason as _unavailable_reason,
     compact_result_state_payload as _compact_result_state_payload,
-    format_celsius as _format_celsius,
-    interpolate_allowable_stress as _allowable_at,
-    is_temperature_field as _is_temperature_field,
-    volume_terminal_reactions,
 )
+from tuba.analysis.derived import format_celsius as _format_celsius
+from tuba.analysis.derived import interpolate_allowable_stress as _allowable_at
+from tuba.analysis.derived import is_temperature_field as _is_temperature_field
+from tuba.analysis.derived import volume_terminal_reactions
 from tuba.analysis.mesh import AnalysisMesh
+from tuba.analysis.results import ResultState
 from tuba.analysis.tuyau import (
     CODE_ASTER_TUYAU_NCOU,
     CODE_ASTER_TUYAU_NSEC,
@@ -24,15 +28,36 @@ from tuba.analysis.tuyau import (
     subpoint_station,
 )
 from tuba.model import TubaModel
-from tuba.analysis.results import ResultState
 from tuba.refs import EntityRef
-from tuba.visualization.scene import GeometryAsset
-from tuba.visualization.scene import Overlay
-from tuba.visualization.scene import SceneDiagnostic
-from tuba.visualization.scene import SceneObject
 from tuba.visualization.builders._contract import SceneContribution
-from tuba.visualization.builders._layers import SCALAR_COMPONENTS, VECTOR_COMPONENTS, VECTOR_RESULT_TYPES, _field_magnitude, _range_for
-from tuba.visualization.builders._helpers import _as_float, _as_int, _bounds_for_points, _coerce_point, _dedupe, _node_coords, _numeric_triplet, _object_id, _object_ids_for_node, _safe_id, _vector_endpoint, glyph_radial_segments, model_span
+from tuba.visualization.builders._helpers import (
+    _as_float,
+    _as_int,
+    _bounds_for_points,
+    _coerce_point,
+    _dedupe,
+    _node_coords,
+    _numeric_triplet,
+    _object_id,
+    _object_ids_for_node,
+    _safe_id,
+    _vector_endpoint,
+    glyph_radial_segments,
+    model_span,
+)
+from tuba.visualization.builders._layers import (
+    SCALAR_COMPONENTS,
+    VECTOR_COMPONENTS,
+    VECTOR_RESULT_TYPES,
+    _field_magnitude,
+    _range_for,
+)
+from tuba.visualization.scene import (
+    GeometryAsset,
+    Overlay,
+    SceneDiagnostic,
+    SceneObject,
+)
 
 #: The sequential ramp every scalar legend in this contract names.
 #:

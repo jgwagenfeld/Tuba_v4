@@ -17,8 +17,8 @@ import shutil
 import subprocess
 import sys
 import tempfile
+from collections.abc import Callable, Iterable
 from pathlib import Path
-from typing import Callable, Iterable
 
 import numpy as np
 
@@ -28,14 +28,19 @@ from tuba.model import sample_bend_geometry
 from tuba.placements import PlacementFrame
 from tuba.routing import GridRouter
 from tuba.routing.adapter import apply_candidate_to_model
-from tuba.routing.types import PipeRouteRequest, RouteEndpoint, RoutingConstraints, RoutingGridSpec
+from tuba.routing.types import (
+    PipeRouteRequest,
+    RouteEndpoint,
+    RoutingConstraints,
+    RoutingGridSpec,
+)
 from tuba.visualization import (
     GeometryAsset,
     SceneLayer,
     SceneObject,
+    SceneRequest,
     VisualizationScene,
     add_scene_label,
-    SceneRequest,
     build_visualization_scene,
     write_scene_bundle,
 )

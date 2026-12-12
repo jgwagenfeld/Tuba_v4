@@ -2,13 +2,18 @@
 
 from __future__ import annotations
 
-from typing import Iterable
+from collections.abc import Iterable
 
 import numpy as np
 
 from tuba.model import TubaModel, sample_bend_geometry
 from tuba.routing.adapter import candidate_render_points as _candidate_render_points
-from tuba.routing.types import PipeRouteCandidate, PipeRouteRequest, PipeRouteResult, Point3D
+from tuba.routing.types import (
+    PipeRouteCandidate,
+    PipeRouteRequest,
+    PipeRouteResult,
+    Point3D,
+)
 
 try:
     import pyvista as pv
@@ -38,7 +43,7 @@ def build_route_plotter(
     show_endpoints: bool = True,
     show_reserved_envelopes: bool = True,
     off_screen: bool = False,
-) -> "pv.Plotter":
+) -> pv.Plotter:
     """Build a PyVista plotter for interactive route review."""
     _require_pyvista()
     plotter = pv.Plotter(notebook=True, off_screen=off_screen)
@@ -110,7 +115,7 @@ def show_route_scene(
     return plotter.show(jupyter_backend=jupyter_backend)
 
 
-def _add_obstacles(plotter: "pv.Plotter", model: TubaModel) -> None:
+def _add_obstacles(plotter: pv.Plotter, model: TubaModel) -> None:
     for obs in model.obstacles:
         if obs.get("type") not in ("cuboid", "cylinder"):
             continue
@@ -129,7 +134,7 @@ def _add_obstacles(plotter: "pv.Plotter", model: TubaModel) -> None:
         )
 
 
-def _add_model_pipes(plotter: "pv.Plotter", model: TubaModel) -> None:
+def _add_model_pipes(plotter: pv.Plotter, model: TubaModel) -> None:
     if not model.elements:
         return
     for elem in model.elements:
@@ -150,7 +155,7 @@ def _element_render_points(model: TubaModel, elem) -> list[Point3D]:
 
 
 def _add_candidate_bend_geometry(
-    plotter: "pv.Plotter",
+    plotter: pv.Plotter,
     model: TubaModel,
     request: PipeRouteRequest | None,
     candidate: PipeRouteCandidate,
@@ -165,7 +170,7 @@ def _add_candidate_bend_geometry(
 
 
 def _add_tube_path(
-    plotter: "pv.Plotter",
+    plotter: pv.Plotter,
     points: list[Point3D],
     *,
     radius: float,
@@ -187,7 +192,7 @@ def _add_tube_path(
     plotter.add_mesh(line.tube(radius=radius, n_sides=24, capping=True), color=color, opacity=opacity, label=label)
 
 
-def _add_endpoint(plotter: "pv.Plotter", point: Point3D, color: str, label: str) -> None:
+def _add_endpoint(plotter: pv.Plotter, point: Point3D, color: str, label: str) -> None:
     clean_point = (float(point[0]), float(point[1]), float(point[2]))
     plotter.add_mesh(pv.Sphere(radius=0.09, center=clean_point), color=color, label=label)
     plotter.add_point_labels(
@@ -201,7 +206,7 @@ def _add_endpoint(plotter: "pv.Plotter", point: Point3D, color: str, label: str)
 
 
 def _add_reserved_envelope(
-    plotter: "pv.Plotter",
+    plotter: pv.Plotter,
     candidate: PipeRouteCandidate,
     *,
     color: str,

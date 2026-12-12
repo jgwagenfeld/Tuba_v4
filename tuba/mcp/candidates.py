@@ -2,8 +2,9 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable, Sequence
 from pathlib import Path
-from typing import Any, Callable, Dict, List, Optional, Sequence
+from typing import Any
 
 from tuba.analysis.code_aster_artifacts import import_code_aster_artifacts
 from tuba.project import load_project
@@ -43,14 +44,14 @@ def resolve_session_dir(active_path: Path | None, session_dir: str | None) -> Pa
 def start_design_task_action(
     *,
     active_path: Path | None,
-    requirements: Optional[Dict[str, Any]] = None,
-    session_dir: Optional[str] = None,
+    requirements: dict[str, Any] | None = None,
+    session_dir: str | None = None,
     max_solver_calls: int = 20,
-    title: Optional[str] = None,
+    title: str | None = None,
     evaluate_baseline: bool = False,
-    studio_hint_fn: Callable[[], Dict[str, Any]],
+    studio_hint_fn: Callable[[], dict[str, Any]],
     solver: Any = None,
-) -> Dict[str, Any]:
+) -> dict[str, Any]:
     """Initialize a frozen-requirements design session for the active project."""
     project_root = _require_project_root(active_path)
     info = start_design_session(
@@ -78,14 +79,14 @@ def evaluate_candidate_action(
     active_path: Path | None,
     candidate_id: str,
     intent: str,
-    model_code: Optional[str] = None,
-    parent_id: Optional[str] = None,
-    dependencies: Optional[Sequence[str]] = None,
-    session_dir: Optional[str] = None,
+    model_code: str | None = None,
+    parent_id: str | None = None,
+    dependencies: Sequence[str] | None = None,
+    session_dir: str | None = None,
     write_review: bool = True,
-    studio_hint_fn: Callable[[], Dict[str, Any]],
+    studio_hint_fn: Callable[[], dict[str, Any]],
     solver: Any = None,
-) -> Dict[str, Any]:
+) -> dict[str, Any]:
     """Evaluate a candidate in an isolated attempt with real Code_Aster + physics diagnosis."""
     resolved = resolve_session_dir(active_path, session_dir)
     result = evaluate_design_candidate(
@@ -106,11 +107,11 @@ def evaluate_candidate_action(
 def diagnose_candidate_action(
     *,
     active_path: Path | None,
-    fresh_namespace_fn: Callable[[], Dict[str, Any]],
-    candidate_id: Optional[str] = None,
-    evaluation_id: Optional[str] = None,
-    session_dir: Optional[str] = None,
-) -> Dict[str, Any]:
+    fresh_namespace_fn: Callable[[], dict[str, Any]],
+    candidate_id: str | None = None,
+    evaluation_id: str | None = None,
+    session_dir: str | None = None,
+) -> dict[str, Any]:
     """Return deterministic physics diagnosis for a session candidate or current project evidence."""
     resolved: Path | None = None
     if session_dir:
@@ -138,7 +139,7 @@ def diagnose_candidate_action(
     model = namespace["model"]
     project = load_project(project_root)
     settings = project.load_settings()
-    runs: Dict[str, Any] = {}
+    runs: dict[str, Any] = {}
     artifact_root = settings.artifact_dir or study_artifact_dir(project.root, settings.operations)
     for op in settings.operations:
         op_dir = artifact_root / op if (artifact_root / op).is_dir() else artifact_root
@@ -166,8 +167,8 @@ def compare_candidates_action(
     active_path: Path | None,
     candidate_a: str,
     candidate_b: str,
-    session_dir: Optional[str] = None,
-) -> Dict[str, Any]:
+    session_dir: str | None = None,
+) -> dict[str, Any]:
     """Compare two recorded candidates across checks, objectives, metrics, and model.py diff."""
     resolved = resolve_session_dir(active_path, session_dir)
     result = compare_design_candidates(resolved, candidate_a, candidate_b, include_geometry=False)
@@ -178,13 +179,13 @@ def compare_candidates_action(
 def list_candidates_action(
     *,
     active_path: Path | None,
-    session_dir: Optional[str] = None,
-    studio_hint_fn: Callable[[], Dict[str, Any]],
-) -> Dict[str, Any]:
+    session_dir: str | None = None,
+    studio_hint_fn: Callable[[], dict[str, Any]],
+) -> dict[str, Any]:
     """Return the compact candidate matrix, budget, and active engineer steering notes."""
     resolved = resolve_session_dir(active_path, session_dir)
     session = inspect_design_session(resolved)
-    compact_rows: List[Dict[str, Any]] = []
+    compact_rows: list[dict[str, Any]] = []
     for row in session["candidates"]:
         diag = row.get("diagnosis") or {}
         compact_rows.append(
@@ -225,11 +226,11 @@ def add_steering_note_action(
     active_path: Path | None,
     message: str,
     author: str = "engineer",
-    entity_ref: Optional[str] = None,
-    constraint_id: Optional[str] = None,
-    candidate_id: Optional[str] = None,
-    session_dir: Optional[str] = None,
-) -> Dict[str, Any]:
+    entity_ref: str | None = None,
+    constraint_id: str | None = None,
+    candidate_id: str | None = None,
+    session_dir: str | None = None,
+) -> dict[str, Any]:
     """Record a persistent steering note in the active design session."""
     resolved = resolve_session_dir(active_path, session_dir)
     result = add_steering_note(
@@ -249,9 +250,9 @@ def promote_candidate_action(
     active_path: Path | None,
     candidate_id: str,
     force: bool = False,
-    session_dir: Optional[str] = None,
-    reload_session_fn: Callable[[Path], Dict[str, Any]],
-) -> Dict[str, Any]:
+    session_dir: str | None = None,
+    reload_session_fn: Callable[[Path], dict[str, Any]],
+) -> dict[str, Any]:
     """Promote a verified candidate's model.py to the project folder and rebind the MCP session."""
     resolved = resolve_session_dir(active_path, session_dir)
     target = active_path.resolve() if active_path is not None else None

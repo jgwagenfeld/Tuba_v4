@@ -1,16 +1,16 @@
 """Package the real Python geometry code for the static gallery's browser worker."""
 
-from io import BytesIO
 import argparse
 import hashlib
 import json
 import os
-from pathlib import Path
 import re
 import subprocess
 import sys
 import tarfile
 import tomllib
+from io import BytesIO
+from pathlib import Path
 from urllib.request import urlopen
 from uuid import uuid4
 from zipfile import ZIP_STORED, ZipFile, ZipInfo

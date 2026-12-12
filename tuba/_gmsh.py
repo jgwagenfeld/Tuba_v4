@@ -2,9 +2,10 @@
 
 from __future__ import annotations
 
+from collections.abc import Iterator
 from contextlib import contextmanager
 from threading import RLock
-from typing import Any, Iterator
+from typing import Any
 from uuid import uuid4
 
 # ponytail: Gmsh is process-global; use subprocess isolation if parallel meshing becomes necessary.

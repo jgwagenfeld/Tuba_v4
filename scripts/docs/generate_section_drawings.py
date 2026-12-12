@@ -9,11 +9,12 @@ from __future__ import annotations
 
 from pathlib import Path
 
-import numpy as np
 import matplotlib
+import numpy as np
+
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
-from matplotlib.patches import Circle, Annulus, PathPatch, Rectangle, FancyBboxPatch
+from matplotlib.patches import Annulus, Circle, FancyBboxPatch, PathPatch, Rectangle
 from matplotlib.path import Path as MplPath
 
 from tuba import Model

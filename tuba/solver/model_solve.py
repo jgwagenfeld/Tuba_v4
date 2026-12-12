@@ -7,7 +7,8 @@ keeps the documented interface and delegates here in one line.
 
 from __future__ import annotations
 
-from typing import Any, Optional, Sequence
+from collections.abc import Sequence
+from typing import Any
 
 from tuba.solver.compiler_contract import has_mixed_regions
 from tuba.solver.modelisation import PipeModelization
@@ -15,13 +16,13 @@ from tuba.solver.modelisation import PipeModelization
 
 def solve_model(
     model,
-    load_case: Optional[str] = None,
-    operation: Optional[str] = None,
+    load_case: str | None = None,
+    operation: str | None = None,
     pipe_modelization: PipeModelization | str | None = None,
-    load_path: Optional[Sequence[str]] = None,
+    load_path: Sequence[str] | None = None,
     load_step: float = 0.1,
-    volume_element_ids: Optional[Sequence[str]] = None,
-    max_element_size: Optional[float] = None,
+    volume_element_ids: Sequence[str] | None = None,
+    max_element_size: float | None = None,
     force: bool = False,
     **kwargs: Any,
 ):

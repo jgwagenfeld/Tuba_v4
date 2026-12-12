@@ -3,17 +3,21 @@
 from __future__ import annotations
 
 import os
+from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Callable
+from typing import Any
 
 from tuba.analysis.code_aster_artifacts import import_code_aster_artifacts
+from tuba.analysis.fea_results import FEAResults
 from tuba.analysis.run import AnalysisRun
 from tuba.analysis.study import AnalysisStudy
 from tuba.solver.aster import CodeAsterSolver
-from tuba.analysis.fea_results import FEAResults
-from tuba.solver.code_aster_runtime import CodeAsterRuntimeCheck, CodeAsterRuntimeConfig, preflight_code_aster_runtimes
-
+from tuba.solver.code_aster_runtime import (
+    CodeAsterRuntimeCheck,
+    CodeAsterRuntimeConfig,
+    preflight_code_aster_runtimes,
+)
 
 BASE_CODE_ASTER_TABLES = (
     "study_depl.csv",

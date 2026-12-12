@@ -2,10 +2,10 @@
 
 from tuba.routing.agent import AutoroutingAgent, AutoroutingRun
 from tuba.routing.astar import GridRouter
+from tuba.routing.cost_model import CostTerm, RouteCostBreakdown, RouteCostModel
 from tuba.routing.expansion import ExpansionLoopGenerator
 from tuba.routing.hybrid import ExpansionAwareRouter
 from tuba.routing.plan import RoutePlan
-from tuba.routing.cost_model import CostTerm, RouteCostBreakdown, RouteCostModel
 from tuba.routing.thermal import (
     ExpansionLoopSpec,
     SolverAcceptanceCriteria,

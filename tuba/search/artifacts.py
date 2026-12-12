@@ -5,11 +5,12 @@ from __future__ import annotations
 import hashlib
 import json
 import os
-from pathlib import Path, PurePosixPath
 import shutil
 import uuid
+from pathlib import Path, PurePosixPath
 
 from tuba._io import atomic_write_bytes, no_links
+
 from .contracts import safe_id
 from .history import encode
 

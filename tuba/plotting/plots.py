@@ -10,7 +10,7 @@ HTML export.
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Optional
+from typing import TYPE_CHECKING
 
 import numpy as np
 
@@ -44,7 +44,7 @@ def _require_pyvista():
         )
 
 
-def _get_pipe_radius(results: "FEAResults", model: Optional["TubaModel"] = None) -> float:
+def _get_pipe_radius(results: FEAResults, model: TubaModel | None = None) -> float:
     """Determine the pipe outer radius from the model."""
     from tuba.geometry.profiles import collision_radius_for_section
     mdl = model or getattr(results, "_model", None)
@@ -55,9 +55,9 @@ def _get_pipe_radius(results: "FEAResults", model: Optional["TubaModel"] = None)
 
 
 def _get_mesh(
-    results: "FEAResults",
-    model: Optional["TubaModel"] = None,
-) -> "pv.PolyData":
+    results: FEAResults,
+    model: TubaModel | None = None,
+) -> pv.PolyData:
     """Build (or retrieve) the 3D mesh from results."""
     from tuba.plotting.pipeline import build_3d_mesh_from_model, load_rmed
 
@@ -74,7 +74,7 @@ def _get_mesh(
     )
 
 
-def _make_plotter(title: str = "Tuba v4") -> "pv.Plotter":
+def _make_plotter(title: str = "Tuba v4") -> pv.Plotter:
     """Create a consistently styled plotter."""
     p = pv.Plotter()
     p.set_background(_BG_COLOR)
@@ -83,7 +83,7 @@ def _make_plotter(title: str = "Tuba v4") -> "pv.Plotter":
     return p
 
 
-def _get_element_local_frame(model: "TubaModel", elem: "Element") -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+def _get_element_local_frame(model: TubaModel, elem: Element) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     """Compute the local coordinate frame (lx, ly, lz) matching Code_Aster logic."""
     p1 = model.nodes[elem.n1].coords
     p2 = model.nodes[elem.n2].coords
@@ -93,7 +93,7 @@ def _get_element_local_frame(model: "TubaModel", elem: "Element") -> tuple[np.nd
         lx = np.array([1.0, 0.0, 0.0])
     else:
         lx = v / L
-        
+
     # Determine local frame depending on element type
     if elem.type in ("pipe_straight", "pipe_bend"):
         # Code_Aster uses GENE_TUYAU = (0, 0, 1) by default in our solver
@@ -129,11 +129,11 @@ def _get_element_local_frame(model: "TubaModel", elem: "Element") -> tuple[np.nd
         lz_new = lz * cos_t - ly * sin_t
         ly = ly_new
         lz = lz_new
-        
+
     return lx, ly, lz
 
 
-def _get_node_frame(model: "TubaModel", node_id: str) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+def _get_node_frame(model: TubaModel, node_id: str) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     """Find the local coordinate frame (lx, ly, lz) at a node based on connected elements."""
     for elem in model.elements:
         if elem.n1 == node_id or elem.n2 == node_id:
@@ -141,15 +141,15 @@ def _get_node_frame(model: "TubaModel", node_id: str) -> tuple[np.ndarray, np.nd
     return np.array([1.0, 0.0, 0.0]), np.array([0.0, 1.0, 0.0]), np.array([0.0, 0.0, 1.0])
 
 
-def _add_supports_to_plotter(plotter: "pv.Plotter", model: "TubaModel", scale: float = 0.15):
+def _add_supports_to_plotter(plotter: pv.Plotter, model: TubaModel, scale: float = 0.15):
     """Draw realistic 3D support shapes at support nodes aligned with local axes."""
 
-    def _transform_mesh(mesh: "pv.PolyData", R: np.ndarray, coords: np.ndarray) -> "pv.PolyData":
+    def _transform_mesh(mesh: pv.PolyData, R: np.ndarray, coords: np.ndarray) -> pv.PolyData:
         transformed = mesh.copy(deep=True)
         transformed.points = (transformed.points @ R.T) + coords
         return transformed
 
-    def _make_torus(ring_radius: float, cross_section_radius: float) -> "pv.PolyData":
+    def _make_torus(ring_radius: float, cross_section_radius: float) -> pv.PolyData:
         try:
             return pv.ParametricTorus(ringradius=ring_radius, crosssectionradius=cross_section_radius)
         except TypeError:
@@ -160,62 +160,62 @@ def _add_supports_to_plotter(plotter: "pv.Plotter", model: "TubaModel", scale: f
             continue
         coords = model.nodes[sup.node].coords
         existing_labels = plotter.legend_labels if hasattr(plotter, "legend_labels") else []
-        
+
         # Determine equivalent pipe radius from scale
         r = scale / 1.5
-        
+
         # Get local coordinate frame for alignment
         lx, ly, lz = _get_node_frame(model, sup.node)
         R = np.column_stack([lx, ly, lz])
-        
+
         if sup.type == "anchor":
             # Square anchor flange block
             block = pv.Cube(center=(0.0, 0.0, 0.0), x_length=scale*0.6, y_length=scale*2.4, z_length=scale*2.4)
             block = _transform_mesh(block, R, coords)
             label = "Anchor" if "Anchor" not in existing_labels else None
             plotter.add_mesh(block, color="red", label=label, metallic=0.6, roughness=0.3)
-            
+
         elif sup.type == "guide":
             # Pipe collar cylinder
             collar = pv.Cylinder(center=(0.0, 0.0, 0.0), direction=(1.0, 0.0, 0.0), radius=r*1.12, height=scale*0.6)
-            
+
             # Left/Right guide bumper blocks
             t_bump = scale * 0.15
             h_bump = scale * 1.2
             w_bump = scale * 0.6
-            
+
             left_bump = pv.Cube(center=(0.0, 0.0, r + t_bump/2.0), x_length=w_bump, y_length=h_bump, z_length=t_bump)
             right_bump = pv.Cube(center=(0.0, 0.0, -(r + t_bump/2.0)), x_length=w_bump, y_length=h_bump, z_length=t_bump)
-            
+
             # Combine guide elements
             guide_mesh = collar.merge([left_bump, right_bump])
             guide_mesh = _transform_mesh(guide_mesh, R, coords)
-            
+
             label = "Guide" if "Guide" not in existing_labels else None
             plotter.add_mesh(guide_mesh, color="green", label=label, metallic=0.7, roughness=0.4)
-            
+
         elif sup.type == "rest":
             # A rest hangs below the pipe, and below is -lz: _get_element_local_frame
             # builds ly as cross((0,0,1), lx), so ly is always horizontal and lz is
             # the up-ish axis. Authored on -ly this rib stuck out sideways.
             h_rib = scale * 0.8
             rib = pv.Cube(center=(0.0, 0.0, -(r + h_rib/2.0)), x_length=scale*1.6, y_length=scale*0.08, z_length=h_rib)
-            
+
             # Horizontal base sliding plate
             t_plate = scale * 0.06
             plate = pv.Cube(center=(0.0, 0.0, -(r + h_rib + t_plate/2.0)), x_length=scale*1.6, y_length=scale*1.4, z_length=t_plate)
-            
+
             rest_mesh = rib.merge(plate)
             rest_mesh = _transform_mesh(rest_mesh, R, coords)
-            
+
             label = "Rest" if "Rest" not in existing_labels else None
             plotter.add_mesh(rest_mesh, color="blue", label=label, metallic=0.8, roughness=0.3)
-            
+
         elif sup.type == "spring":
             # Spring hanger assembly
             h_rod = scale * 1.5
             h_can = scale * 1.0
-            
+
             # Canister cylinder
             canister = pv.Cylinder(center=(0.0, r + h_rod + h_can/2.0, 0.0), direction=(0.0, 1.0, 0.0), radius=scale*0.35, height=h_can)
             # Connecting rod
@@ -224,13 +224,13 @@ def _add_supports_to_plotter(plotter: "pv.Plotter", model: "TubaModel", scale: f
             clamp = _make_torus(ring_radius=r*1.05, cross_section_radius=scale*0.05)
             # Rotate clamp to face axial direction lx (default torus normal is along Z)
             clamp.rotate_y(90, inplace=True)
-            
+
             spring_mesh = canister.merge([rod, clamp])
             spring_mesh = _transform_mesh(spring_mesh, R, coords)
-            
+
             label = "Spring" if "Spring" not in existing_labels else None
             plotter.add_mesh(spring_mesh, color="yellow", label=label, metallic=0.5, roughness=0.5)
-            
+
         else:
             # Custom support fallback
             sphere = pv.Sphere(center=coords, radius=scale*0.3)
@@ -250,10 +250,10 @@ def _add_supports_to_plotter(plotter: "pv.Plotter", model: "TubaModel", scale: f
 
 
 def plot_deformed(
-    results: "FEAResults",
+    results: FEAResults,
     scale: float = 50.0,
     show_undeformed: bool = True,
-    model: Optional["TubaModel"] = None,
+    model: TubaModel | None = None,
     **kwargs,
 ):
     """Render the deformed pipe shape (replaces ParaVis Warp-By-Vector)."""
@@ -302,9 +302,9 @@ def plot_deformed(
 
 
 def plot_stress(
-    results: "FEAResults",
+    results: FEAResults,
     cmap: str = "jet",
-    model: Optional["TubaModel"] = None,
+    model: TubaModel | None = None,
     **kwargs,
 ):
     """Color-map Von Mises stress on the pipe surface (replaces ParaVis SIEQ_ELNO)."""
@@ -335,9 +335,9 @@ def plot_stress(
 
 
 def plot_displacement_vectors(
-    results: "FEAResults",
+    results: FEAResults,
     scale: float = 50.0,
-    model: Optional["TubaModel"] = None,
+    model: TubaModel | None = None,
     **kwargs,
 ):
     """Arrow glyphs showing displacement at each node."""
@@ -370,7 +370,7 @@ def plot_displacement_vectors(
     return p.show(**kwargs)
 
 
-def _reaction_vector_points(results: "FEAResults", model: Optional["TubaModel"]):
+def _reaction_vector_points(results: FEAResults, model: TubaModel | None):
     if model is None:
         return np.empty((0, 3)), np.empty((0, 3)), np.empty((0,))
 
@@ -403,9 +403,9 @@ def _reaction_glyph_factor(scale, bounds, magnitudes: np.ndarray) -> float:
 
 
 def plot_reactions(
-    results: "FEAResults",
+    results: FEAResults,
     scale: float | str = "auto",
-    model: Optional["TubaModel"] = None,
+    model: TubaModel | None = None,
     show_geometry: bool = True,
     show_supports: bool = True,
     geometry_opacity: float = 0.25,
@@ -461,9 +461,9 @@ def plot_reactions(
 
 
 def plot_temperature(
-    results: "FEAResults",
+    results: FEAResults,
     cmap: str = "coolwarm",
-    model: Optional["TubaModel"] = None,
+    model: TubaModel | None = None,
     **kwargs,
 ):
     """Temperature scalar color map."""
@@ -492,11 +492,11 @@ def plot_temperature(
 
 
 def plot_deformed_stress(
-    results: "FEAResults",
+    results: FEAResults,
     deform_scale: float = 50.0,
     cmap: str = "turbo",
-    export_html: Optional[str] = None,
-    model: Optional["TubaModel"] = None,
+    export_html: str | None = None,
+    model: TubaModel | None = None,
     **kwargs,
 ):
     """Combined deformed shape colored by stress — the primary view.

@@ -10,7 +10,12 @@ import numpy as np
 
 from tuba.model import BendGeometry, TubaModel, make_bend_geometry, sample_bend_geometry
 from tuba.patches import AddElement, AddNode, AddSupport, ModelPatch, ModelTransaction
-from tuba.routing.types import PipeRouteCandidate, PipeRouteRequest, Point3D, RouteSegment
+from tuba.routing.types import (
+    PipeRouteCandidate,
+    PipeRouteRequest,
+    Point3D,
+    RouteSegment,
+)
 
 
 @dataclass(frozen=True)

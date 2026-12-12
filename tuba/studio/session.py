@@ -7,11 +7,11 @@ import json
 import os
 import stat
 import tempfile
-from pathlib import Path
 import urllib.error
 import urllib.parse
 import urllib.request
 import uuid
+from pathlib import Path
 
 from tuba.project.source import replace_source, source_lock, source_revision
 from tuba.studio.auth import LocalAccess, capability_url, new_access_token

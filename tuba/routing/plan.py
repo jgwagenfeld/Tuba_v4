@@ -34,7 +34,7 @@ class RoutePlan:
     provenance: dict[str, Any] = field(default_factory=dict)
 
     @classmethod
-    def from_candidate(cls, candidate: PipeRouteCandidate, request: PipeRouteRequest) -> "RoutePlan":
+    def from_candidate(cls, candidate: PipeRouteCandidate, request: PipeRouteRequest) -> RoutePlan:
         return cls(
             request_id=request.id,
             start=request.start.point,
@@ -101,7 +101,7 @@ class RoutePlan:
         }
 
     @classmethod
-    def from_dict(cls, data: dict[str, Any]) -> "RoutePlan":
+    def from_dict(cls, data: dict[str, Any]) -> RoutePlan:
         return cls(
             request_id=data["request_id"],
             start=_point(data["start"]),

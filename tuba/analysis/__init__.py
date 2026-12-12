@@ -1,12 +1,12 @@
 """Analysis study, mesh, result, and geometry-state records."""
 
 from tuba.analysis.mesh import AnalysisMesh, MeshElementSource, MeshNodeSource
+from tuba.analysis.projection import DeformedCenterline, project_deformed_centerline
 from tuba.analysis.provenance import (
     SolverInputIdentity,
     build_solver_input_identity,
     validate_solver_input_identity,
 )
-from tuba.analysis.projection import DeformedCenterline, project_deformed_centerline
 from tuba.analysis.results import ResultState
 from tuba.analysis.run import AnalysisRun
 from tuba.analysis.states import (

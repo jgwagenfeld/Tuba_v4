@@ -7,17 +7,20 @@ physical geometry, operating conditions or solver results.
 
 from __future__ import annotations
 
-from dataclasses import dataclass
 import hashlib
 import json
-from pathlib import Path
 import re
+from dataclasses import dataclass
+from pathlib import Path
 from xml.etree import ElementTree as ET
 
 from tuba.process.network import (
-    Connection, MassFlowSource, PipeComponent, PressureSink, ProcessNetwork,
+    Connection,
+    MassFlowSource,
+    PipeComponent,
+    PressureSink,
+    ProcessNetwork,
 )
-
 
 IMPORT_SCHEMA = "tuba.dexpi-segment-import.v1"
 PROFILE = "dexpi-2.0.1-single-pipe-nozzle-boundaries.v1"

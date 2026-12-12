@@ -7,7 +7,6 @@ from typing import Any, Literal
 
 from tuba.refs import EntityRef
 
-
 ClashSeverity = Literal[
     "hard",
     "clearance",

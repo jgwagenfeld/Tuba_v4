@@ -1,5 +1,7 @@
 """Public engineering review contract."""
 
+from .builder import build_engineering_review
+from .export import EngineeringReviewOutput, write_engineering_review
 from .model import (
     EngineeringReviewError,
     EngineeringReviewPackage,
@@ -8,8 +10,6 @@ from .model import (
     ReviewDiagnostic,
     ReviewProvenance,
 )
-from .builder import build_engineering_review
-from .export import EngineeringReviewOutput, write_engineering_review
 from .reference_figure import (
     FigureSeries,
     ReferenceFigureError,

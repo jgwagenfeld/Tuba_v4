@@ -4,13 +4,12 @@ from __future__ import annotations
 
 import hashlib
 import math
-from pathlib import Path
 import struct
+from pathlib import Path
 
 import numpy as np
 
 from tuba.mixed import normalize_placement, transform_point
-
 
 MAX_STL_BYTES = 16 * 1024 * 1024
 MAX_STL_TRIANGLES = 200_000

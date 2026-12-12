@@ -9,15 +9,20 @@ from typing import Any
 import numpy as np
 
 from tuba.analysis.buckling import BucklingResult
-from tuba.analysis.fea_results import ContactResult, ElementResult, FEAResults, NodeResult
+from tuba.analysis.fea_results import (
+    ContactResult,
+    ElementResult,
+    FEAResults,
+    NodeResult,
+)
 from tuba.analysis.mesh import AnalysisMesh
-from tuba.analysis.study import AnalysisStudy
 from tuba.analysis.provenance import (
     SolverInputIdentity,
     compiler_id_for,
     require_matching_solver_input_identities,
     validate_solver_input_identity,
 )
+from tuba.analysis.study import AnalysisStudy
 
 
 @dataclass(frozen=True)
@@ -40,7 +45,7 @@ class ResultState:
     contact_results: dict[str, ContactResult] = field(default_factory=dict)
     #: Linear buckling eigenproblem solved on this load case's own prestress. None
     #: when the case did not ask for one, which is not the same as "did not buckle".
-    buckling: "BucklingResult | None" = None
+    buckling: BucklingResult | None = None
 
     def __post_init__(self) -> None:
         _require_nonempty(self.id, "ResultState id")
@@ -101,7 +106,7 @@ class ResultState:
         return data
 
     @classmethod
-    def from_dict(cls, data: dict[str, Any]) -> "ResultState":
+    def from_dict(cls, data: dict[str, Any]) -> ResultState:
         return cls(
             id=data["id"],
             study_id=data["study_id"],

@@ -6,7 +6,6 @@ import os
 from collections.abc import Mapping
 from typing import Any
 
-
 INTERACTIVE_NOTEBOOK_BACKEND = "html"
 STATIC_NOTEBOOK_BACKEND = "static"
 NOTEBOOK_BACKEND_ENV = "TUBA_NOTEBOOK_BACKEND"

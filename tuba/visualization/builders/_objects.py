@@ -1,24 +1,38 @@
 """Model-object builders: elements, supports, obstacles, envelopes."""
 
 from __future__ import annotations
+
 from dataclasses import asdict, replace
 from typing import Any
+
 import numpy as np
-from tuba.model import Element
-from tuba.model import TubaModel
+
 from tuba.geometry.profiles import profile_for_section
 from tuba.geometry.section_mesh import straight_section_surface_mesh
-from tuba.physical import element_quantities
-from tuba.physical import physical_properties_for_element
+from tuba.model import Element, TubaModel
+from tuba.physical import element_quantities, physical_properties_for_element
 from tuba.refs import EntityRef
 from tuba.sections import properties_for_section
-from tuba.visualization.scene import GeometryAsset
-from tuba.visualization.scene import Overlay
-from tuba.visualization.scene import SceneDiagnostic
-from tuba.visualization.scene import SceneObject
 from tuba.visualization.builders._contract import SceneBuildOptions, SceneContribution
-from tuba.visualization.builders._helpers import _asset_id, _bounds_for_points, _element_kind, _element_points, _groups_for_element, _ifc_source_for_ref, _node_coords, _object_id, _obstacle_bounds, _script_line_fields, sweep_radial_segments
-
+from tuba.visualization.builders._helpers import (
+    _asset_id,
+    _bounds_for_points,
+    _element_kind,
+    _element_points,
+    _groups_for_element,
+    _ifc_source_for_ref,
+    _node_coords,
+    _object_id,
+    _obstacle_bounds,
+    _script_line_fields,
+    sweep_radial_segments,
+)
+from tuba.visualization.scene import (
+    GeometryAsset,
+    Overlay,
+    SceneDiagnostic,
+    SceneObject,
+)
 
 #: Supports that prescribe a movement. The viewer gives this layer its own
 #: Display row (viewer/src/bodies.js OVERLAY_SPECS).

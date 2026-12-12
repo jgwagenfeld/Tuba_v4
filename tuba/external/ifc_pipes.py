@@ -8,7 +8,11 @@ import ifcopenshell.guid
 import numpy as np
 
 from tuba.external.ifc_mapping import IfcGuidRegistry, add_property_set, ifc_property
-from tuba.external.ifc_placements import create_local_placement, placement_for_target, product_local_points
+from tuba.external.ifc_placements import (
+    create_local_placement,
+    placement_for_target,
+    product_local_points,
+)
 
 # Second body representation carrying the solved operating shape. "Body" stays
 # the as-built geometry so a viewer that knows only the standard identifier is

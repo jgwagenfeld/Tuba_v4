@@ -1,36 +1,70 @@
 """Scene orchestrator: build_visualization_scene."""
 
 from __future__ import annotations
-from datetime import datetime
-from datetime import timezone
+
+from datetime import UTC, datetime
 from typing import Any
-from tuba.analysis.mesh import AnalysisMesh
+
 from tuba.analysis.contact_findings import build_contact_findings
-from tuba.analysis.results import ResultState
+from tuba.analysis.mesh import AnalysisMesh
 from tuba.analysis.provenance import (
     require_matching_solver_input_identities,
     validate_solver_input_identity,
 )
+from tuba.analysis.results import ResultState
 from tuba.solver.compiler_contract import compiler_id_for
-from tuba.visualization.scene import GeometryAsset
-from tuba.visualization.scene import Issue
-from tuba.visualization.scene import Overlay
-from tuba.visualization.scene import RouteReview
-from tuba.visualization.scene import SceneDiagnostic
-from tuba.visualization.scene import SceneObject
-from tuba.visualization.scene import ViewState
-from tuba.visualization.scene import VisualizationScene
-from tuba.visualization.profile_catalog import model_sections
-from tuba.visualization.builders._contract import SceneBuildOptions, SceneRequest, SceneContribution
-from tuba.visualization.builders._helpers import _default_scene_id, _normalize_ifc_guid_map
-from tuba.visualization.builders._objects import _build_element_object, _build_obstacle_object, _build_support_link_object, _build_support_object
+from tuba.visualization.builders._contract import (
+    SceneBuildOptions,
+    SceneContribution,
+    SceneRequest,
+)
+from tuba.visualization.builders._helpers import (
+    _default_scene_id,
+    _normalize_ifc_guid_map,
+)
 from tuba.visualization.builders._imported import _build_imported_component_scene
-from tuba.visualization.builders._mappings import build_interface_mapping_scene
-from tuba.visualization.builders._layers import build_layer_registry, build_result_fields
+from tuba.visualization.builders._layers import (
+    build_layer_registry,
+    build_result_fields,
+)
 from tuba.visualization.builders._loads import build_load_scene
-from tuba.visualization.builders._states import _build_analysis_mesh_scene, _build_deformed_state_scene, _build_geometry_state_record, _build_shell_scene
-from tuba.visualization.builders._results import _build_result_state_record, _build_result_state_result_scene, merge_quantity_overlays
-from tuba.visualization.builders._review import _build_clash_issue_scene, _build_cost_quantity_overlays, _build_field_context_scene, _build_load_path_scene, _build_route_result_scene, _build_rule_issue_scene
+from tuba.visualization.builders._mappings import build_interface_mapping_scene
+from tuba.visualization.builders._objects import (
+    _build_element_object,
+    _build_obstacle_object,
+    _build_support_link_object,
+    _build_support_object,
+)
+from tuba.visualization.builders._results import (
+    _build_result_state_record,
+    _build_result_state_result_scene,
+    merge_quantity_overlays,
+)
+from tuba.visualization.builders._review import (
+    _build_clash_issue_scene,
+    _build_cost_quantity_overlays,
+    _build_field_context_scene,
+    _build_load_path_scene,
+    _build_route_result_scene,
+    _build_rule_issue_scene,
+)
+from tuba.visualization.builders._states import (
+    _build_analysis_mesh_scene,
+    _build_deformed_state_scene,
+    _build_geometry_state_record,
+    _build_shell_scene,
+)
+from tuba.visualization.profile_catalog import model_sections
+from tuba.visualization.scene import (
+    GeometryAsset,
+    Issue,
+    Overlay,
+    RouteReview,
+    SceneDiagnostic,
+    SceneObject,
+    ViewState,
+    VisualizationScene,
+)
 
 
 def build_visualization_scene(request: SceneRequest) -> VisualizationScene:
@@ -308,7 +342,7 @@ def build_visualization_scene(request: SceneRequest) -> VisualizationScene:
     scene = VisualizationScene(
         scene_id=resolved_scene_id,
         model_id=model_id or getattr(model, "project_name", "tuba_model"),
-        created_at=created_at or datetime.now(timezone.utc).isoformat().replace("+00:00", "Z"),
+        created_at=created_at or datetime.now(UTC).isoformat().replace("+00:00", "Z"),
         units={"length": "m", "mass": "kg"},
         coordinate_system={"up_axis": "Z"},
         objects=objects,

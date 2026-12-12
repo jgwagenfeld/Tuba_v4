@@ -21,15 +21,16 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import copy
-from functools import wraps
 import json
 import os
 import shlex
 import subprocess
 import sys
 import threading
+from collections.abc import Callable
+from functools import wraps
 from pathlib import Path
-from typing import Any, Callable, Dict, List, Optional, TypeVar
+from typing import Any, TypeVar
 
 try:
     from mcp.server import MCPServer
@@ -54,7 +55,10 @@ except ImportError as _error:
     mcp = _MissingMCP()
 
 
-from tuba.mcp import building as _building, candidates as _candidates, inspection as _inspection, units as _units
+from tuba.mcp import building as _building
+from tuba.mcp import candidates as _candidates
+from tuba.mcp import inspection as _inspection
+from tuba.mcp import units as _units
 from tuba.model import TubaModel
 from tuba.project import load_project, run_model_script
 from tuba.project.script import (
@@ -63,8 +67,8 @@ from tuba.project.script import (
     is_generated,
     write_model_script,
 )
-from tuba.project.study import ensure_study_file
 from tuba.project.source import source_revision
+from tuba.project.study import ensure_study_file
 
 # Retain module-level helper bindings for internal callers and unit tests.
 _parse_shoe_specs = _building.parse_shoe_specs
@@ -79,11 +83,11 @@ _unit_ref = _units.unit_ref
 
 # Global session state (serialized across worker threads via _SESSION_LOCK)
 _SESSION_LOCK = threading.RLock()
-_ACTIVE_MODEL: Optional[TubaModel] = None
-_ACTIVE_PATH: Optional[Path] = None
+_ACTIVE_MODEL: TubaModel | None = None
+_ACTIVE_PATH: Path | None = None
 #: The text a session last wrote to, or read from, its model.py. A save refuses to
 #: overwrite anything else: that is an edit made in the studio or an editor.
-_SCRIPT_TEXT: Optional[str] = None
+_SCRIPT_TEXT: str | None = None
 # Reads may refresh the model, but do not acknowledge edits for subsequent writes.
 _EDIT_FINGERPRINTS: dict[Path, str | None] = {}
 
@@ -204,7 +208,7 @@ def _edit(change: Callable[[TubaModel], T]) -> T:
     return result
 
 
-def _ensure_study_file(model: TubaModel) -> Dict[str, Any]:
+def _ensure_study_file(model: TubaModel) -> dict[str, Any]:
     """Create the managed study.py beside the session's model.py, or sync its LOAD_CASES."""
     if _ACTIVE_PATH is None:  # pragma: no cover - callers hold a session
         raise RuntimeError("No model session: call init_session with the path of a model.py first.")
@@ -215,7 +219,7 @@ def _ensure_study_file(model: TubaModel) -> Dict[str, Any]:
     )
 
 
-def _studio_hint() -> Dict[str, Any]:
+def _studio_hint() -> dict[str, Any]:
     """How to see this session: the studio command and viewer URL for its project folder."""
     from tuba.studio.session import project_id, studio_session
 
@@ -242,7 +246,7 @@ def init_session(
     standard: str = "ASME B31.3",
     file_path: str = "model.py",
     load_existing: bool = True,
-) -> Dict[str, Any]:
+) -> dict[str, Any]:
     """Initialize or load a piping analysis model session.
 
     Parameters:
@@ -312,7 +316,7 @@ def init_session(
 
 
 @_tool()
-def export_project(output_path: str, include_results: bool = False) -> Dict[str, Any]:
+def export_project(output_path: str, include_results: bool = False) -> dict[str, Any]:
     """Export saved project files: .tubaproject/.zip uses ZIP; .tgz/.tar.gz uses gzip/tar.
 
     Includes project-local Python helpers, CAD and data; excludes caches, runtime
@@ -327,7 +331,7 @@ def export_project(output_path: str, include_results: bool = False) -> Dict[str,
 
 
 @_tool()
-def inspect_project_package(file_path: str) -> Dict[str, Any]:
+def inspect_project_package(file_path: str) -> dict[str, Any]:
     """Validate a ZIP/TGZ package and return its manifest without extracting or executing Python.
 
     Does not require or change the active project session. Checks every path,
@@ -338,7 +342,7 @@ def inspect_project_package(file_path: str) -> Dict[str, Any]:
 
 
 @_tool()
-def open_project_package(file_path: str, destination: str) -> Dict[str, Any]:
+def open_project_package(file_path: str, destination: str) -> dict[str, Any]:
     """Validate a ZIP/TGZ project package, extract to a NEW folder, and bind its model.py.
 
     Archive validation/extraction never executes code. Binding runs the project's
@@ -359,8 +363,8 @@ def add_material(
     nu: float,
     rho: float = 7850.0,
     alpha: float = 1.2e-5,
-    allowable_stress: Optional[Dict[float, float]] = None,
-) -> Dict[str, Any]:
+    allowable_stress: dict[float, float] | None = None,
+) -> dict[str, Any]:
     """Define a material specification.
 
     Parameters:
@@ -385,7 +389,7 @@ def add_pipe_section(
     OD: float,
     WT: float,
     corrosion_allowance: float = 0.0,
-) -> Dict[str, Any]:
+) -> dict[str, Any]:
     """Define a standard pipe cross-section.
 
     Parameters:
@@ -404,7 +408,7 @@ def add_pipe_section(
 def add_ibeam_section(
     name: str,
     profile_name: str,
-) -> Dict[str, Any]:
+) -> dict[str, Any]:
     """Define a steel I-beam cross-section from the profile catalog.
 
     Parameters:
@@ -420,21 +424,21 @@ def build_rack(
     material: str,
     section: str,
     name_prefix: str = "rack",
-    origin: Optional[List[float]] = None,
+    origin: list[float] | None = None,
     direction: str = "X",
     bays: int = 1,
     bay_length: float = 2.0,
     width: float = 2.0,
     height: float = 3.0,
     level: float = 2.75,
-    column_section: Optional[str] = None,
-    longitudinal_section: Optional[str] = None,
-    transverse_section: Optional[str] = None,
-    shoes: Optional[List[Dict[str, Any]]] = None,
+    column_section: str | None = None,
+    longitudinal_section: str | None = None,
+    transverse_section: str | None = None,
+    shoes: list[dict[str, Any]] | None = None,
     friction_coefficient: float = 0.3,
     anchor_feet: bool = True,
-    zone: Optional[str] = None,
-) -> Dict[str, Any]:
+    zone: str | None = None,
+) -> dict[str, Any]:
     """Erect a row of steel pipe-rack bays, hanging pipe nodes from centred hangers.
 
     The row marches along *direction* ("X" or "Y") from *origin* (the feet of the
@@ -484,7 +488,7 @@ def build_rack_corner(
     material: str,
     section: str,
     name_prefix: str = "rack_B",
-    first_origin: Optional[List[float]] = None,
+    first_origin: list[float] | None = None,
     first_direction: str = "X",
     first_bays: int = 1,
     first_bay_length: float = 2.0,
@@ -493,15 +497,15 @@ def build_rack_corner(
     first_level: float = 2.75,
     turn: str = "left",
     bays: int = 1,
-    bay_length: Optional[float] = None,
-    column_section: Optional[str] = None,
-    longitudinal_section: Optional[str] = None,
-    transverse_section: Optional[str] = None,
-    shoes: Optional[List[Dict[str, Any]]] = None,
+    bay_length: float | None = None,
+    column_section: str | None = None,
+    longitudinal_section: str | None = None,
+    transverse_section: str | None = None,
+    shoes: list[dict[str, Any]] | None = None,
     friction_coefficient: float = 0.3,
     anchor_feet: bool = True,
-    zone: Optional[str] = None,
-) -> Dict[str, Any]:
+    zone: str | None = None,
+) -> dict[str, Any]:
     """Continue an already-built rack row around an L-corner without overlaps.
 
     Rows march toward +X/+Y only, so two corners are expressible: a first row
@@ -551,9 +555,9 @@ def build_rack_corner(
 def build_pipe_run(
     section: str,
     material: str,
-    steps: List[Dict[str, Any]],
-    route_id: Optional[str] = None,
-) -> Dict[str, Any]:
+    steps: list[dict[str, Any]],
+    route_id: str | None = None,
+) -> dict[str, Any]:
     """Procedurally construct a continuous pipe run by advancing a cursor.
 
     Steps is an array of operations:
@@ -589,8 +593,8 @@ def configure_load_case(
     temperature_celsius: float,
     gravity: bool = True,
     ref_temperature_celsius: float = 20.0,
-    nodal_forces: Optional[List[Dict[str, Any]]] = None,
-) -> Dict[str, Any]:
+    nodal_forces: list[dict[str, Any]] | None = None,
+) -> dict[str, Any]:
     """Define or update an operational piping load case.
 
     Parameters:
@@ -617,9 +621,9 @@ def configure_load_case(
 
 @_tool()
 def apply_model_patch(
-    operations: List[Dict[str, Any]],
-    provenance: Optional[Dict[str, Any]] = None,
-) -> Dict[str, Any]:
+    operations: list[dict[str, Any]],
+    provenance: dict[str, Any] | None = None,
+) -> dict[str, Any]:
     """Apply atomic, transactional mutations directly to the piping model.
 
     Operation types:
@@ -641,8 +645,8 @@ def save_unit(
     code: str,
     func: str = "build",
     where: str = "units",
-    params: Optional[Dict[str, Any]] = None,
-) -> Dict[str, Any]:
+    params: dict[str, Any] | None = None,
+) -> dict[str, Any]:
     """Save a reusable construction unit: a function taking ``(model, **params)``.
 
     *where* is ``"units"`` (importable ``units/<name>.py``, usable from any snippet as
@@ -672,7 +676,7 @@ def save_unit(
 
 
 @_tool()
-def apply_unit(ref: str, params: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+def apply_unit(ref: str, params: dict[str, Any] | None = None) -> dict[str, Any]:
     """Apply a saved construction unit to the session model, transactionally.
 
     *ref* is a bare function name for a def in model.py itself, or
@@ -694,7 +698,7 @@ def apply_unit(ref: str, params: Optional[Dict[str, Any]] = None) -> Dict[str, A
 
 
 @_tool()
-def run_model_code(code: str) -> Dict[str, Any]:
+def run_model_code(code: str) -> dict[str, Any]:
     """Run Python code against the session model; the script stays the basis.
 
     ``model.py`` remains the single source of truth: *code* runs against a copy of
@@ -724,7 +728,7 @@ def run_model_code(code: str) -> Dict[str, Any]:
 
 
 @_tool()
-def inspect_model() -> Dict[str, Any]:
+def inspect_model() -> dict[str, Any]:
     """Inspect the model in the vocabulary it was authored in, so you can select by name.
 
     ``routes`` maps each route id to its elements, section, material and station
@@ -751,7 +755,7 @@ def check_clashes(
     clearance_m: float = 0.0,
     include_self: bool = True,
     include_duplicate_nodes: bool = True,
-) -> Dict[str, Any]:
+) -> dict[str, Any]:
     """Check the session model for unintended clashes with join-aware reasoning.
 
     Reports element-vs-obstacle clashes plus element-vs-element overlaps that
@@ -771,7 +775,7 @@ def check_clashes(
 
 
 @_tool()
-def verify_model(clearance_m: float = 0.0) -> Dict[str, Any]:
+def verify_model(clearance_m: float = 0.0) -> dict[str, Any]:
     """Run the one cold-model verification gate before solving.
 
     Returns every blocking error (structural validation, hard clashes, error rules)
@@ -787,7 +791,7 @@ def verify_model(clearance_m: float = 0.0) -> Dict[str, Any]:
 
 
 @_tool()
-def generate_mesh(output_dir: str) -> Dict[str, Any]:
+def generate_mesh(output_dir: str) -> dict[str, Any]:
     """Generate and validate unsolved native diagnostic cells for the bound project.
 
     Uses model.py sizing and study.py formulations, like Studio Generate mesh.
@@ -800,7 +804,7 @@ def generate_mesh(output_dir: str) -> Dict[str, Any]:
 
 
 @_tool()
-def run_mesh_convergence(output_dir: str) -> Dict[str, Any]:
+def run_mesh_convergence(output_dir: str) -> dict[str, Any]:
     """Run verified Code_Aster levels using the bound study's MESH_CONVERGENCE.
 
     Requires exactly one LOAD_CASES operation and a supported runtime. Holds the
@@ -816,9 +820,9 @@ def run_mesh_convergence(output_dir: str) -> Dict[str, Any]:
 
 @_tool()
 def solve_model(
-    load_case: Optional[str] = None,
+    load_case: str | None = None,
     force: bool = False,
-) -> Dict[str, Any]:
+) -> dict[str, Any]:
     """Evaluate the active piping model with the Code_Aster FEA solver.
 
     Adheres strictly to the Tuba v4 contract: runs actual Code_Aster FEA and returns
@@ -902,7 +906,7 @@ def solve_model(
 
 
 @_tool()
-def export_python_script(output_path: str = "generated_pipeline.py") -> Dict[str, Any]:
+def export_python_script(output_path: str = "generated_pipeline.py") -> dict[str, Any]:
     """Write a Python script reproducing the current model, plus its Code_Aster input files.
 
     An existing file at output_path is only overwritten if this server generated it.
@@ -921,7 +925,7 @@ def export_python_script(output_path: str = "generated_pipeline.py") -> Dict[str
         write_model_script(target, model, last_text=current)  # never overwrites an authored script
     from tuba.solver.aster import CodeAsterSolver
 
-    decks: Dict[str, Any] = {}
+    decks: dict[str, Any] = {}
     for lc_name in [*model.load_cases, *model.operations]:
         # ponytail: punctuation becomes "_", so names differing only in punctuation share a folder
         folder = target.parent / "code_aster" / "".join(ch if ch.isalnum() or ch in "_-" else "_" for ch in lc_name)
@@ -934,12 +938,12 @@ def export_python_script(output_path: str = "generated_pipeline.py") -> Dict[str
 
 @_tool()
 def start_design_task(
-    requirements: Optional[Dict[str, Any]] = None,
-    session_dir: Optional[str] = None,
+    requirements: dict[str, Any] | None = None,
+    session_dir: str | None = None,
     max_solver_calls: int = 20,
-    title: Optional[str] = None,
+    title: str | None = None,
     evaluate_baseline: bool = False,
-) -> Dict[str, Any]:
+) -> dict[str, Any]:
     """Initialize a frozen-requirements agentic design session for the bound project.
 
     Freezes engineering limits (nozzle reaction force/moment limits, displacement,
@@ -962,12 +966,12 @@ def start_design_task(
 def evaluate_candidate(
     candidate_id: str,
     intent: str,
-    model_code: Optional[str] = None,
-    parent_id: Optional[str] = None,
-    dependencies: Optional[List[str]] = None,
-    session_dir: Optional[str] = None,
+    model_code: str | None = None,
+    parent_id: str | None = None,
+    dependencies: list[str] | None = None,
+    session_dir: str | None = None,
     write_review: bool = True,
-) -> Dict[str, Any]:
+) -> dict[str, Any]:
     """Evaluate a candidate model.py in an isolated attempt with real Code_Aster and diagnosis.
 
     Never overwrites the workspace model.py. Snapshots *model_code* (or the current
@@ -991,10 +995,10 @@ def evaluate_candidate(
 
 @_tool()
 def diagnose_candidate(
-    candidate_id: Optional[str] = None,
-    evaluation_id: Optional[str] = None,
-    session_dir: Optional[str] = None,
-) -> Dict[str, Any]:
+    candidate_id: str | None = None,
+    evaluation_id: str | None = None,
+    session_dir: str | None = None,
+) -> dict[str, Any]:
     """Return a deterministic physics diagnosis packet from verified solver results.
 
     Attributes failing reactions to dominant axes, thermal growth alignment, and
@@ -1015,8 +1019,8 @@ def diagnose_candidate(
 def compare_candidates(
     candidate_a: str,
     candidate_b: str,
-    session_dir: Optional[str] = None,
-) -> Dict[str, Any]:
+    session_dir: str | None = None,
+) -> dict[str, Any]:
     """Compare two evaluated candidates across checks, objectives, peak metrics, and model.py diff."""
     return _candidates.compare_candidates_action(
         active_path=_ACTIVE_PATH,
@@ -1027,7 +1031,7 @@ def compare_candidates(
 
 
 @_tool()
-def list_candidates(session_dir: Optional[str] = None) -> Dict[str, Any]:
+def list_candidates(session_dir: str | None = None) -> dict[str, Any]:
     """Inspect the active design session's candidate matrix, budget, and engineer steering notes."""
     return _candidates.list_candidates_action(
         active_path=_ACTIVE_PATH,
@@ -1040,11 +1044,11 @@ def list_candidates(session_dir: Optional[str] = None) -> Dict[str, Any]:
 def add_steering_note(
     message: str,
     author: str = "engineer",
-    entity_ref: Optional[str] = None,
-    constraint_id: Optional[str] = None,
-    candidate_id: Optional[str] = None,
-    session_dir: Optional[str] = None,
-) -> Dict[str, Any]:
+    entity_ref: str | None = None,
+    constraint_id: str | None = None,
+    candidate_id: str | None = None,
+    session_dir: str | None = None,
+) -> dict[str, Any]:
     """Record a persistent human-in-the-loop steering note in the active design session."""
     return _candidates.add_steering_note_action(
         active_path=_ACTIVE_PATH,
@@ -1061,8 +1065,8 @@ def add_steering_note(
 def promote_candidate(
     candidate_id: str,
     force: bool = False,
-    session_dir: Optional[str] = None,
-) -> Dict[str, Any]:
+    session_dir: str | None = None,
+) -> dict[str, Any]:
     """Promote a feasible candidate's archived model.py into the active project folder.
 
     Refuses non-feasible candidates unless force=True. Reloads the MCP session so

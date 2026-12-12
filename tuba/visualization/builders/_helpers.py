@@ -1,21 +1,22 @@
 """Shared leaf helpers and options for scene builders."""
 
 from __future__ import annotations
+
+import math
+from collections.abc import Iterable
 from dataclasses import asdict
 from typing import Any
-from typing import Iterable
-import math
+
 import numpy as np
-from tuba.model import Element
-from tuba.model import TubaModel
-from tuba.model import sample_bend_geometry
-from tuba.refs import EntityRef
+
 from tuba.clash.types import ClashResult
-from tuba.load_path import LoadPathReport
-from tuba.load_path import SupportRackAssociation
-from tuba.routing.types import PipeRouteCandidate
-from tuba.routing.types import RouteSegment
+from tuba.load_path import LoadPathReport, SupportRackAssociation
+from tuba.model import Element, TubaModel, sample_bend_geometry
+from tuba.refs import EntityRef
+from tuba.routing.types import PipeRouteCandidate, RouteSegment
 from tuba.rules import RuleResult
+
+
 def _normalised_vector(values: Any) -> list[float] | None:
     vector = _numeric_triplet(values)
     if vector is None:

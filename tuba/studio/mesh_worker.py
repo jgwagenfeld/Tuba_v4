@@ -2,8 +2,8 @@
 from __future__ import annotations
 
 import json
-from pathlib import Path
 import sys
+from pathlib import Path
 
 from tuba.analysis.mesh import read_native_line_mail
 from tuba.project.mesh_artifacts import atomic_json, digest, mesh_inputs
@@ -18,6 +18,7 @@ def run(project_root, directory):
     request = json.loads((directory / "request.json").read_text(encoding="utf-8"))
     if request.get("mode") == "convergence":
         import os
+
         from tuba.solver.code_aster_process import worker_process_identity
         worker = worker_process_identity(os.getpid())
         atomic_json(directory / "worker.json", {"schema": "tuba.mesh-worker.v1", "job_id": directory.name,
@@ -80,9 +81,10 @@ def run(project_root, directory):
         mesh_payload = build_step_component_mesh_payload(model, output)["analysis_mesh"]
     else:
         from dataclasses import replace
-        from tuba.solver.aster_mesh import generate_analysis_mesh
+
         from tuba.meshing.policy import resolve_mesh_policy
         from tuba.meshing.quality import mesh_review
+        from tuba.solver.aster_mesh import generate_analysis_mesh
 
         output = directory / "mesh.mail"
         solver = settings.solver() if settings else None

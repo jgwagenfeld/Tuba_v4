@@ -96,7 +96,10 @@ def merge_ifc_references(host: Any, scene: Any, *, max_scene_bytes: int) -> None
         merge_reference(scene, identity, manifest)
         merged = True
     if merged:
-        from tuba.visualization.web_export import _manifest_generation_config, _relative_geometry_uri
+        from tuba.visualization.web_export import (
+            _manifest_generation_config,
+            _relative_geometry_uri,
+        )
 
         if len(scene.objects) > 10000 or len(scene.geometry_assets) > 10000:
             raise ValueError("IFC merged scene object/asset budget exceeds 10000.")
@@ -114,7 +117,11 @@ def merge_ifc_references(host: Any, scene: Any, *, max_scene_bytes: int) -> None
 
 
 def rewrite_review_references(host: Any, root: Path, *, process_payload=None, bound=None) -> None:
-    from tuba.visualization.buffers import hydrate_config_buffers, hydrate_scene_buffers, load_buffer_views
+    from tuba.visualization.buffers import (
+        hydrate_config_buffers,
+        hydrate_scene_buffers,
+        load_buffer_views,
+    )
     from tuba.visualization.scene import VisualizationScene
 
     path = root / "scene.json"
@@ -158,7 +165,12 @@ def republish_ifc(host: Any) -> tuple[str, str]:
 
 
 def handle_ifc_request_locked(host: Any, route: str, body: bytes | None, name: str):
-    from tuba.external.ifc_reference import conversion_zip, extract, require_ifc, validate_assignment
+    from tuba.external.ifc_reference import (
+        conversion_zip,
+        extract,
+        require_ifc,
+        validate_assignment,
+    )
 
     try:
         require_ifc()
