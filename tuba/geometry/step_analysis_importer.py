@@ -5,11 +5,18 @@ from __future__ import annotations
 import hashlib
 import math
 from pathlib import Path
-from numbers import Real
 from typing import Any
 
 from tuba._gmsh import gmsh_model
-from tuba.mixed import CadAsset, ImportedComponent, Port, normalize_placement, transform_axis, transform_point
+from tuba.mixed import (
+    CadAsset,
+    ImportedComponent,
+    Port,
+    normalize_placement,
+    transform_axis,
+    transform_point,
+    validate_face_selector,
+)
 from tuba._worker import MAX_CAD_ENTITIES, MAX_FACES, MAX_VERTICES, NativeImportError, read_source, run_native
 
 try:
@@ -273,38 +280,10 @@ class StepAnalysisImporter:
     @staticmethod
     def validate_face_selector(selector: dict[str, Any]) -> dict[str, Any]:
         """Validate a stable source-local geometric selector without importing CAD."""
-        if not isinstance(selector, dict) or "position" not in selector:
-            raise StepImportError("Face selector requires a source-local position.")
-        unknown = set(selector) - {"position", "axis", "area", "radius", "inner_radius", "type", "shape", "tolerance"}
-        if unknown:
-            raise StepImportError(f"Unsupported face selector fields: {sorted(unknown, key=str)!r}.")
-        position = selector["position"]
-        def numeric(value):
-            return isinstance(value, Real) and not isinstance(value, bool) and math.isfinite(value)
-        if not isinstance(position, (list, tuple)) or len(position) != 3 or not all(numeric(value) for value in position):
-            raise StepImportError("Face selector position requires three finite values.")
-        tolerance = selector.get("tolerance", 1e-7)
-        if not numeric(tolerance) or tolerance <= 0:
-            raise StepImportError("Face selector tolerance must be finite and positive.")
-        for key in ("area", "radius", "inner_radius"):
-            if key in selector and (not numeric(selector[key]) or selector[key] < 0):
-                raise StepImportError(f"Face selector {key} must be finite and non-negative.")
-        for key in ("type", "shape"):
-            if key in selector and (not isinstance(selector[key],str) or not selector[key].strip()):
-                raise StepImportError(f"Face selector {key} must be a nonempty string.")
-        axis = selector.get("axis")
-        if axis is not None:
-            if not isinstance(axis,(list,tuple)) or len(axis) != 3 or not all(numeric(value) for value in axis) or math.dist(axis, [0, 0, 0]) <= 1e-12:
-                raise StepImportError("Face selector axis requires three finite non-zero values.")
-            norm = math.sqrt(sum(value*value for value in axis))
-            axis = [value/norm for value in axis]
-        result = {**selector,"position":[float(v) for v in position]}
-        for key in ("area","radius","inner_radius","tolerance"):
-            if key in result:
-                result[key] = float(result[key])
-        if axis is not None:
-            result["axis"] = axis
-        return result
+        try:
+            return validate_face_selector(selector)
+        except ValueError as exc:
+            raise StepImportError(str(exc)) from exc
 
     @classmethod
     def _select_face(cls, faces, selector: dict[str, Any]) -> dict[str, Any]:

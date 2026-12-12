@@ -25,9 +25,7 @@ KNOWN_BIDIRECTIONAL_CYCLES: frozenset[tuple[str, str]] = frozenset(
     {
         ("analysis", "solver"),
         ("analysis", "tuba.model"),
-        ("geometry", "tuba.mixed"),
         ("geometry", "tuba.model"),
-        ("geometry", "tuba.physical"),
         ("meshing", "tuba.model"),
         ("solver", "tuba.model"),
         ("tuba.builder", "tuba.model"),
@@ -104,7 +102,9 @@ def test_leaf_utility_modules_have_zero_internal_dependencies():
 
 def test_geometry_meshing_solver_and_verify_respect_downward_boundaries():
     adj = _subpackage_import_graph()
-    assert not ({"external", "meshing", "solver"} & adj.get("geometry", set()))
+    assert not ({"external", "meshing", "solver", "tuba.physical"} & adj.get("geometry", set()))
+    assert "geometry" not in adj.get("tuba.mixed", set())
+    assert "tuba.model" not in adj.get("tuba.model_io", set())
     assert "solver" not in adj.get("meshing", set())
     assert "project" not in adj.get("solver", set())
     assert "project" not in adj.get("tuba.verify", set())

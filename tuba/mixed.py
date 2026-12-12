@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 import math
+from numbers import Real
 from typing import Any
 
 import numpy as np
@@ -416,9 +417,51 @@ def _typed_ref(value, kind):
     return ref
 
 
+def validate_face_selector(selector: dict[str, Any]) -> dict[str, Any]:
+    """Validate a stable source-local geometric selector without importing CAD."""
+    if not isinstance(selector, dict) or "position" not in selector:
+        raise ValueError("Face selector requires a source-local position.")
+    unknown = set(selector) - {"position", "axis", "area", "radius", "inner_radius", "type", "shape", "tolerance"}
+    if unknown:
+        raise ValueError(f"Unsupported face selector fields: {sorted(unknown, key=str)!r}.")
+    position = selector["position"]
+
+    def numeric(value):
+        return isinstance(value, Real) and not isinstance(value, bool) and math.isfinite(value)
+
+    if not isinstance(position, (list, tuple)) or len(position) != 3 or not all(numeric(value) for value in position):
+        raise ValueError("Face selector position requires three finite values.")
+    tolerance = selector.get("tolerance", 1e-7)
+    if not numeric(tolerance) or tolerance <= 0:
+        raise ValueError("Face selector tolerance must be finite and positive.")
+    for key in ("area", "radius", "inner_radius"):
+        if key in selector and (not numeric(selector[key]) or selector[key] < 0):
+            raise ValueError(f"Face selector {key} must be finite and non-negative.")
+    for key in ("type", "shape"):
+        if key in selector and (not isinstance(selector[key], str) or not selector[key].strip()):
+            raise ValueError(f"Face selector {key} must be a nonempty string.")
+    axis = selector.get("axis")
+    if axis is not None:
+        if (
+            not isinstance(axis, (list, tuple))
+            or len(axis) != 3
+            or not all(numeric(value) for value in axis)
+            or math.dist(axis, [0, 0, 0]) <= 1e-12
+        ):
+            raise ValueError("Face selector axis requires three finite non-zero values.")
+        norm = math.sqrt(sum(value * value for value in axis))
+        axis = [value / norm for value in axis]
+    result = {**selector, "position": [float(v) for v in position]}
+    for key in ("area", "radius", "inner_radius", "tolerance"):
+        if key in result:
+            result[key] = float(result[key])
+    if axis is not None:
+        result["axis"] = axis
+    return result
+
+
 def validate_rigid_patch(model, coupling):
     """Validate stable patch selections; CAD tags are resolved only when meshing."""
-    from tuba.geometry.step_analysis_importer import StepAnalysisImporter, StepImportError
     if coupling.code_aster_keyword != "LIAISON_SOLIDE" or coupling.code_aster_option != "RIGID_PATCH":
         raise ValueError("Rigid patch must use LIAISON_SOLIDE and RIGID_PATCH.")
     reference = coupling.source_node
@@ -444,8 +487,8 @@ def validate_rigid_patch(model, coupling):
             raise ValueError("Rigid patch requires nonempty face selectors.")
         for selector in faces:
             try:
-                StepAnalysisImporter.validate_face_selector(selector)
-            except StepImportError as exc:
+                validate_face_selector(selector)
+            except ValueError as exc:
                 raise ValueError(f"Rigid patch has an invalid face selector: {exc}") from exc
     elif selection in {"shell_vertices", "shell_edges"}:
         region = next((r for r in model.analysis_regions.values() if r.role == "shell_2d" and r.owner == coupling.target), None)
@@ -501,11 +544,10 @@ def add_rigid_patch(model, *, id, reference, component=None, faces=None, node_fi
     if component is not None:
         if vertices is not None or edges is not None or nodes is not None:
             raise ValueError("Component face patches do not take shell vertices or native nodes.")
-        from tuba.geometry.step_analysis_importer import StepAnalysisImporter, StepImportError
         target = _typed_ref(component, "component")
         try:
-            selectors = [StepAnalysisImporter.validate_face_selector(s) for s in (faces or [])]
-        except StepImportError as exc:
+            selectors = [validate_face_selector(s) for s in (faces or [])]
+        except ValueError as exc:
             raise ValueError(f"Rigid patch has an invalid face selector: {exc}") from exc
         metadata.update(selection="component_faces", face_selectors=selectors)
     elif shell is not None:

@@ -11,8 +11,8 @@ from tuba.analysis.mesh import AnalysisMesh
 from tuba.analysis.projection import project_deformed_centerline
 from tuba.analysis.results import ResultState
 from tuba.analysis.states import GeometryState
+from tuba.geometry.profiles import profile_for_section
 from tuba.model import TubaModel
-from tuba.physical import physical_properties_for_element
 from tuba.refs import EntityRef
 
 
@@ -106,17 +106,15 @@ def _build_element_envelope(
 
 
 def _radius_for_envelope(model: TubaModel, element: Any, envelope_type: str, clearance_m: float) -> float:
-    props = physical_properties_for_element(model, element)
+    bare_radius = profile_for_section(model.sections[element.section]).collision_radius_m
+    insulation = model.get_insulation(EntityRef("element", element.id))
+    effective_radius = bare_radius + (insulation.thickness_m if insulation is not None else 0.0)
     if envelope_type == "bare":
-        return props.bare_radius_m
-    if envelope_type == "insulation":
-        return props.effective_radius_m
-    if envelope_type == "clearance":
-        return props.effective_radius_m + float(clearance_m)
-    if envelope_type == "maintenance":
-        return props.effective_radius_m + float(clearance_m)
-    if envelope_type == "wind":
-        return props.wind_diameter_m / 2.0
+        return bare_radius
+    if envelope_type in ("insulation", "wind"):
+        return effective_radius
+    if envelope_type in ("clearance", "maintenance"):
+        return effective_radius + float(clearance_m)
     raise ValueError(f"Unknown deformed envelope type {envelope_type!r}.")
 
 
