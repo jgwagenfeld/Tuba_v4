@@ -176,11 +176,11 @@ Point your MCP client at the Python executable of your Tuba environment:
 ### Authoring rules for MCP sessions
 
 - Bind explicitly with `init_session(file_path="/path/to/project/model.py", load_existing=True)` before inspecting or solving.
-- For complex models, author clean procedural Python directly in `model.py` (or `units/*.py`) and use MCP for `inspect_model`, `verify_model`, `check_clashes`, `save_unit`, `apply_unit`, `generate_mesh`, and `solve_model` rather than unrolling geometry through low-level RPC calls.
+- For complex models, author clean procedural Python directly in `model.py` (or `units/*.py`) and use MCP for `inspect_model`, `verify_model`, `check_clashes`, `save_unit`, `apply_unit`, `generate_mesh`, `solve_model`, and the candidate design loop (`start_design_task`, `evaluate_candidate`, `diagnose_candidate`, `compare_candidates`, `promote_candidate`) rather than unrolling geometry through low-level RPC calls.
 - Authored scripts (without the generated MCP header) are executed as-is and never overwritten by generated-script tools.
 - Inspection reloads externally modified source/CAD, but mutating after an external edit requires rebinding first.
 
-### Registered MCP tools (22)
+### Registered MCP tools (30)
 
 #### Session and project packages
 
@@ -218,3 +218,16 @@ Point your MCP client at the Python executable of your Tuba environment:
 | `build_rack_corner` | `(material, section, name_prefix='rack_B', first_origin=None, ..., turn='left', bays=1, ...)` | Continue an existing rack row around an L-corner without overlaps |
 | `build_pipe_run` | `(section, material, steps, route_id=None)` | Build a continuous pipe run from cursor steps |
 | `configure_load_case` | `(name, internal_pressure_mpa, temperature_celsius, gravity=True, ref_temperature_celsius=20.0, nodal_forces=None)` | Define or update an operational load case (pressure in MPa) |
+
+#### Agentic candidate design sessions
+
+| Tool | Signature | Purpose |
+| --- | --- | --- |
+| `start_design_task` | `(requirements=None, session_dir=None, max_solver_calls=20, title=None, evaluate_baseline=False)` | Freeze engineering requirements in an isolated append-only session archive and write `.tuba/active_design_session.json` for live Studio streaming |
+| `evaluate_candidate` | `(candidate_id, intent, model_code=None, parent_id=None, dependencies=None, session_dir=None, write_review=True)` | Evaluate a candidate `model.py` in isolation with cold checks, optional `pandapipes` hydraulics, and real Code_Aster solving (with exact-identity evidence reuse), returning physics diagnosis and steering notes |
+| `diagnose_candidate` | `(candidate_id=None, evaluation_id=None, session_dir=None)` | Compute a deterministic physics diagnosis packet (`tuba.search.diagnosis.v1`) attributing failing reactions, thermal growth alignment, stress peaks, hydraulic bottlenecks, and 6-direction corridor headroom |
+| `compare_candidates` | `(candidate_a, candidate_b, session_dir=None)` | Compare two candidates across check transitions, objective/metric deltas, and unified `model.py` diff |
+| `list_candidates` | `(session_dir=None)` | Inspect the session candidate matrix, remaining Code_Aster budget, promoted candidate, and active engineer steering notes |
+| `add_steering_note` | `(message, author='engineer', entity_ref=None, constraint_id=None, candidate_id=None, session_dir=None)` | Record a persistent human-in-the-loop steering note visible to both MCP agents and Studio |
+| `promote_candidate` | `(candidate_id, force=False, session_dir=None)` | Promote a feasible candidate's archived `model.py` into the active project folder and reload the MCP session |
+| `export_decision_report` | `(output_path=None, session_dir=None)` | Export a self-contained offline Decision Film HTML report with 3D orbit, amber ghost A/B overlay, diagnosis, and unified `model.py` diffs |

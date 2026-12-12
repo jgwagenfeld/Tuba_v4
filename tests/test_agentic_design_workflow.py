@@ -18,6 +18,7 @@ from tuba.model import TubaModel
 from tuba.project import load_project
 from tuba.search.benchmarks import BENCHMARK_IDS, get_benchmark, materialize_benchmark
 from tuba.search.contracts import CheckResult
+from tuba.search.decision_report import export_decision_report
 from tuba.search.diagnosis import diagnose_candidate_run
 from tuba.search.session import (
     add_steering_note,
@@ -308,8 +309,117 @@ def test_studio_candidate_http_routes(tmp_path):
         promo = post_json("/api/candidates/promote", {"candidate_id": "c2"})
         assert promo["ok"] is True
         assert "# v2" in (project_root / "model.py").read_text(encoding="utf-8")
+
+        report_req = urllib.request.Request(f"{server.base_url.rstrip('/')}/api/candidates/report", headers=headers)
+        with urllib.request.urlopen(report_req, timeout=10) as resp:
+            assert resp.status == 200
+            assert "text/html" in (resp.headers.get("Content-Type") or "")
+            html_body = resp.read().decode("utf-8")
+            assert "tuba.search.decision_film.v1" in html_body
+            assert "c1" in html_body and "c2" in html_body
     finally:
         server.stop()
+
+
+def test_hydraulic_bottleneck_diagnosis_and_user_stress_ratio(tmp_path):
+    model = TubaModel("HydraulicStressDiag")
+    model.add_material(
+        "Steel",
+        E=2.1e11,
+        nu=0.3,
+        rho=7850.0,
+        alpha=1.2e-5,
+        allowable_stress={20.0: 150e6, 100.0: 140e6},
+    )
+    model.add_pipe_section("DN50", OD=0.0603, WT=0.00391)
+    model.define_operation("HotFlow", gravity=True, pressure=0.0, temperature=60.0, ref_temperature=20.0)
+    with model.pipe(section="DN50", material="Steel") as pipe:
+        pipe.start([0.0, 0.0, 0.0], support="anchor")
+        pipe.run(5.0)
+        pipe.end(support="anchor")
+
+    eid = model.elements[0].id
+    checks = [
+        CheckResult(
+            constraint_id="flow.velocity.0",
+            verdict="fail",
+            required=True,
+            basis="pandapipes",
+            reason_code="flow.velocity_limit_exceeded",
+            message="Velocity exceeded",
+            entity_refs=(f"element:{eid}",),
+            measured_value=4.64,
+            limit=3.0,
+            unit="m/s",
+            comparator="max",
+        )
+    ]
+    process_review = {
+        "basis": "pandapipes",
+        "segments": [
+            {
+                "segment_id": f"L-101.{eid}",
+                "element_id": eid,
+                "velocity_m_s": 4.64,
+                "inlet_pressure_pa": 620000.0,
+                "outlet_pressure_pa": 590000.0,
+                "mass_flow_kg_s": 10.0,
+            }
+        ],
+    }
+    state = ResultState(
+        id="result_state:HotFlow",
+        study_id="study:diag",
+        model_revision=1,
+        solver_name="code_aster",
+        load_case="HotFlow",
+        mesh_id="mesh:diag",
+        node_displacements={},
+        node_reactions={},
+        element_results={eid: {"max_von_mises": 116e6}},
+    )
+    packet = diagnose_candidate_run(
+        model,
+        checks,
+        runs={"HotFlow": SimpleNamespace(result_state=state)},
+        process_review=process_review,
+    )
+    hb = packet["hydraulic_bottlenecks"]
+    assert hb["basis"] == "pandapipes"
+    assert hb["top_segments"][0]["required_min_id_m"] > 0.064
+    assert any("continuity requires ID >=" in h for h in packet["hypotheses_to_test"])
+    top_el = packet["stress_and_flexibility"]["top_stressed_elements"][0]
+    assert top_el["user_allowable_stress_pa"] == pytest.approx(145e6, rel=1e-4)
+    assert top_el["user_stress_ratio"] == pytest.approx(116e6 / 145e6, rel=1e-3)
+
+
+def test_decision_report_export_and_mcp_tool(tmp_path):
+    project_root = _copy_rack_project(tmp_path)
+    session_dir = tmp_path / "film_session"
+    replay_solver = ReplaySolver(RACK_EXAMPLE / "evidence")
+    mcp_server.init_session(file_path=str(project_root / "model.py"), load_existing=True)
+    start_design_session(
+        project_root,
+        session_dir=session_dir,
+        requirements={"operations": ["Operating"], "max_displacement_m": {"*": 1.0}},
+    )
+    starter = (project_root / "model.py").read_text(encoding="utf-8")
+    evaluate_design_candidate(session_dir, candidate_id="c1", intent="Base", model_code=starter, solver=replay_solver)
+    evaluate_design_candidate(session_dir, candidate_id="c2", parent_id="c1", intent="Rev", model_code=starter + "\n# rev\n", solver=replay_solver)
+
+    out_html = tmp_path / "handoff_film.html"
+    exported = export_decision_report(session_dir, out_html)
+    assert exported["status"] == "exported"
+    assert out_html.is_file()
+    content = out_html.read_text(encoding="utf-8")
+    assert "tuba.search.decision_film.v1" in content
+    assert "not constitute piping-code compliance certification" in content
+    assert "https://" not in content and "http://" not in content
+
+    mcp_out = tmp_path / "mcp_film.html"
+    res = mcp_server.export_decision_report(output_path=str(mcp_out), session_dir=str(session_dir))
+    assert res["status"] == "exported"
+    assert mcp_out.is_file()
 
 
 @pytest.mark.parametrize("benchmark_id", BENCHMARK_IDS)

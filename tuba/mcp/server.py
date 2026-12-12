@@ -1081,5 +1081,23 @@ def promote_candidate(
     )
 
 
+@_tool()
+def export_decision_report(
+    output_path: str | None = None,
+    session_dir: str | None = None,
+) -> dict[str, Any]:
+    """Export a self-contained offline Decision Film HTML report for the active design session.
+
+    Bundles every candidate's centerline geometry, verified check verdicts, physics diagnosis,
+    A/B metric deltas, syntax-colored model.py diffs, and engineer steering notes into one
+    interactive HTML file with 3D orbit, amber ghost comparison, and timeline playback.
+    """
+    return _candidates.export_decision_report_action(
+        active_path=_ACTIVE_PATH,
+        output_path=output_path,
+        session_dir=session_dir,
+    )
+
+
 if __name__ == "__main__":
     mcp.run()

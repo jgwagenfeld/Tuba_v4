@@ -83,6 +83,24 @@ body[data-search-film="true"] .review-drawer { display: none !important; }
   flex-shrink: 0;
 }
 
+.cand-film-btn {
+  width: auto;
+  min-height: 1.35rem;
+  padding: 0.06rem 0.4rem;
+  border: 1px solid var(--graphite-line);
+  border-radius: 0.2rem;
+  background: var(--graphite);
+  color: var(--accent);
+  font-family: var(--font-mono);
+  font-size: 0.62rem;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.cand-film-btn:hover {
+  border-color: var(--accent);
+}
+
 .cand-matrix {
   display: grid;
   gap: 0.25rem;

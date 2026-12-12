@@ -16,6 +16,7 @@ from pathlib import Path
 from typing import Any
 
 from tuba.analysis.code_aster_artifacts import import_code_aster_artifacts
+from tuba.analysis.derived import interpolate_allowable_stress
 from tuba.analysis.provenance import SolverInputIdentity
 from tuba.model import TubaModel
 from tuba.physical import element_length
@@ -406,6 +407,35 @@ def _reaction_attributions(
     return attributions
 
 
+def _element_temperature_c(model: TubaModel, op_name: str, elem: Any) -> float | None:
+    """Resolve an element's metal temperature [C] from Operation fields, fluid mapping, or scalar case."""
+    op = model.operations.get(op_name)
+    if op is not None:
+        flm = (getattr(op, "metadata", None) or {}).get("fluid_load_mapping") or {}
+        for row in flm.get("elements") or ():
+            if isinstance(row, Mapping) and row.get("element_id") == elem.id and _is_finite(row.get("wall_temperature_c")):
+                return float(row["wall_temperature_c"])
+        field_temps: list[float] = []
+        for fld in getattr(op, "fields", None) or ():
+            qty = getattr(fld, "quantity", None) if not isinstance(fld, Mapping) else fld.get("quantity")
+            val = getattr(fld, "value", None) if not isinstance(fld, Mapping) else fld.get("value")
+            if qty != "temperature" or not _is_finite(val):
+                continue
+            eids = getattr(fld, "element_ids", None) if not isinstance(fld, Mapping) else fld.get("element_ids")
+            nids = getattr(fld, "node_ids", None) if not isinstance(fld, Mapping) else fld.get("node_ids")
+            if (eids and elem.id in eids) or (nids and (elem.n1 in nids or elem.n2 in nids)):
+                field_temps.append(float(val))
+        if field_temps:
+            return max(field_temps)
+        temp = getattr(op, "temperature", None)
+        return float(temp) if _is_finite(temp) else None
+    lc = model.load_cases.get(op_name)
+    if lc is not None:
+        temp = lc.get("temperature") if isinstance(lc, Mapping) else getattr(lc, "temperature", None)
+        return float(temp) if _is_finite(temp) else None
+    return None
+
+
 def _stress_and_displacement_summary(model: TubaModel, runs: Mapping[str, Any]) -> dict[str, Any]:
     elements_by_id = {e.id: e for e in model.elements}
     stress_rows: list[dict[str, Any]] = []
@@ -449,6 +479,17 @@ def _stress_and_displacement_summary(model: TubaModel, runs: Mapping[str, Any]) 
             if not _is_finite(vmis) and max_bend is None:
                 continue
             elem = elements_by_id.get(elem_id)
+            op_temp = _element_temperature_c(model, op, elem) if elem is not None else None
+            allowable_pa = (
+                interpolate_allowable_stress(model, elem.material, op_temp)
+                if (elem is not None and op_temp is not None)
+                else None
+            )
+            stress_ratio = (
+                round(float(vmis) / allowable_pa, 4)
+                if (_is_finite(vmis) and allowable_pa is not None and allowable_pa > 0)
+                else None
+            )
             stress_rows.append(
                 {
                     "operation": op,
@@ -458,6 +499,8 @@ def _stress_and_displacement_summary(model: TubaModel, runs: Mapping[str, Any]) 
                     "length_m": round(element_length(model, elem), 4) if elem else None,
                     "source_line": _source_line(elem),
                     "max_von_mises_pa": round(float(vmis), 2) if _is_finite(vmis) else None,
+                    "user_allowable_stress_pa": round(float(allowable_pa), 2) if allowable_pa is not None else None,
+                    "user_stress_ratio": stress_ratio,
                     "max_bending_moment_nm": round(max_bend, 3) if max_bend is not None else None,
                     "max_torsion_nm": round(max_torsion, 3) if max_torsion is not None else None,
                 }
@@ -589,6 +632,78 @@ def _clash_and_hydraulic_summaries(checks: Sequence[dict[str, Any]]) -> tuple[li
     return clashes, hydraulics
 
 
+def _hydraulic_bottlenecks(
+    model: TubaModel,
+    hydraulics: Sequence[dict[str, Any]],
+    process_review: Mapping[str, Any] | None,
+) -> dict[str, Any]:
+    """Attribute hydraulic velocity and pressure-drop bottlenecks from verified pandapipes/OpenModelica outputs."""
+    elements_by_id = {e.id: e for e in model.elements}
+    velocity_limits: dict[str, float] = {}
+    for item in hydraulics:
+        cid = str(item.get("constraint_id", ""))
+        if cid.startswith("flow.velocity.") and _is_finite(item.get("limit")):
+            for ref in item.get("entity_refs") or ():
+                if isinstance(ref, str) and ref.startswith("element:"):
+                    velocity_limits[ref.removeprefix("element:")] = float(item["limit"])
+    fallback_v_max = next(
+        (float(h["limit"]) for h in hydraulics if str(h.get("constraint_id", "")).startswith("flow.velocity.") and _is_finite(h.get("limit"))),
+        None,
+    )
+
+    segments_raw = (process_review or {}).get("segments") or ()
+    seg_rows: list[dict[str, Any]] = []
+    total_dp = 0.0
+    for seg in segments_raw:
+        if not isinstance(seg, Mapping):
+            continue
+        eid = seg.get("element_id")
+        vel = seg.get("velocity_m_s")
+        p_in = seg.get("inlet_pressure_pa")
+        p_out = seg.get("outlet_pressure_pa")
+        dp = (float(p_in) - float(p_out)) if (_is_finite(p_in) and _is_finite(p_out)) else None
+        if dp is not None and dp > 0:
+            total_dp += dp
+        elem = elements_by_id.get(str(eid)) if eid else None
+        sec = model.sections.get(elem.section) if elem else None
+        bore_id_m = float(getattr(sec, "ID", 0.0)) if sec is not None else None
+        v_lim = velocity_limits.get(str(eid), fallback_v_max) if eid else fallback_v_max
+        req_id_m = None
+        if bore_id_m and bore_id_m > 0 and _is_finite(vel) and float(vel) > 0 and v_lim and v_lim > 0:
+            req_id_m = bore_id_m * math.sqrt(float(vel) / v_lim)
+        seg_rows.append(
+            {
+                "segment_id": seg.get("segment_id"),
+                "element_id": eid,
+                "section": elem.section if elem else None,
+                "bore_id_m": round(bore_id_m, 5) if bore_id_m else None,
+                "velocity_m_s": round(float(vel), 4) if _is_finite(vel) else None,
+                "velocity_limit_m_s": round(v_lim, 4) if v_lim else None,
+                "required_min_id_m": round(req_id_m, 5) if req_id_m else None,
+                "pressure_drop_pa": round(dp, 2) if dp is not None else None,
+                "mass_flow_kg_s": round(float(seg["mass_flow_kg_s"]), 4) if _is_finite(seg.get("mass_flow_kg_s")) else None,
+                "source_line": _source_line(elem),
+            }
+        )
+
+    for row in seg_rows:
+        dp = row.get("pressure_drop_pa")
+        row["pressure_drop_share"] = round(dp / total_dp, 4) if (dp is not None and total_dp > 1e-6) else None
+
+    seg_rows.sort(
+        key=lambda r: (
+            (r["velocity_m_s"] or 0.0) / (r["velocity_limit_m_s"] or 1.0),
+            r["pressure_drop_pa"] or 0.0,
+        ),
+        reverse=True,
+    )
+    return {
+        "basis": (process_review or {}).get("basis"),
+        "total_pipe_pressure_drop_pa": round(total_dp, 2) if seg_rows else None,
+        "top_segments": seg_rows[:6],
+    }
+
+
 def _build_hypotheses(
     governing: Sequence[dict[str, Any]],
     reactions: Sequence[dict[str, Any]],
@@ -597,6 +712,7 @@ def _build_hypotheses(
     clashes: Sequence[dict[str, Any]],
     hydraulics: Sequence[dict[str, Any]],
     contacts: Mapping[str, dict[str, Any]],
+    hydraulic_bottlenecks: Mapping[str, Any] | None = None,
 ) -> list[str]:
     """Synthesize concrete, measurement-grounded repair hypotheses to test next."""
     notes: list[str] = []
@@ -611,12 +727,36 @@ def _build_hypotheses(
 
     hydraulic_fails = [h for h in hydraulics if h["verdict"] == "fail"]
     if hydraulic_fails:
-        top_h = hydraulic_fails[0]
-        notes.append(
-            f"Hydraulic limit failed ({top_h['constraint_id']}: {top_h['measured_value']} vs "
-            f"{top_h['comparator']} {top_h['limit']} {top_h['unit']}). Avoid shrinking pipe ID or adding "
-            "unnecessary elbows; test a larger nominal bore or shorter route."
-        )
+        top_segs = (hydraulic_bottlenecks or {}).get("top_segments") or []
+        vel_fails = [h for h in hydraulic_fails if str(h["constraint_id"]).startswith("flow.velocity.")]
+        if vel_fails and top_segs and top_segs[0].get("required_min_id_m"):
+            s0 = top_segs[0]
+            notes.append(
+                f"Hydraulic velocity on {s0.get('element_id') or s0.get('segment_id')} is "
+                f"{s0['velocity_m_s']:.2f} m/s vs max {s0['velocity_limit_m_s']:.2f} m/s "
+                f"(current ID={s0['bore_id_m'] * 1000.0:.1f} mm); continuity requires "
+                f"ID >= {s0['required_min_id_m'] * 1000.0:.1f} mm at current flow (step up nominal pipe bore)."
+            )
+        else:
+            top_h = hydraulic_fails[0]
+            notes.append(
+                f"Hydraulic limit failed ({top_h['constraint_id']}: {top_h['measured_value']} vs "
+                f"{top_h['comparator']} {top_h['limit']} {top_h['unit']}). Avoid shrinking pipe ID or adding "
+                "unnecessary elbows; test a larger nominal bore or shorter route."
+            )
+        p_fails = [h for h in hydraulic_fails if h["constraint_id"] in {"flow.source_pressure", "flow.sink_pressure"}]
+        if p_fails:
+            pf = p_fails[0]
+            over_kpa = (
+                abs(float(pf["measured_value"]) - float(pf["limit"])) / 1000.0
+                if _is_finite(pf.get("measured_value")) and _is_finite(pf.get("limit"))
+                else None
+            )
+            over_hint = f" (overrun {over_kpa:.1f} kPa)" if over_kpa is not None else ""
+            notes.append(
+                f"Hydraulic pressure budget failed ({pf['constraint_id']}{over_hint}); "
+                "increasing pipe bore cuts frictional dP ~ 1/D^5, though a larger pipe increases thermal anchor thrust."
+            )
 
     for attr in reactions:
         node = attr["node_id"]
@@ -684,9 +824,14 @@ def _build_hypotheses(
         el = top_stress[0]
         if el.get("max_von_mises_pa") is not None:
             line_hint = f" (model.py:{el['source_line']})" if el.get("source_line") else ""
+            ratio_hint = (
+                f", user reference ratio {el['user_stress_ratio']:.2f}x"
+                if el.get("user_stress_ratio") is not None
+                else ""
+            )
             notes.append(
                 f"Peak FE Von Mises stress concentrates at {el['element_id']} ({el['element_type']}{line_hint}, "
-                f"{el['max_von_mises_pa'] / 1e6:.1f} MPa); larger bend radius or longer flexible legs reduce bending strain."
+                f"{el['max_von_mises_pa'] / 1e6:.1f} MPa{ratio_hint}); larger bend radius or longer flexible legs reduce bending strain."
             )
 
     if not notes and not any(g["verdict"] in {"fail", "unknown"} for g in governing):
@@ -700,6 +845,7 @@ def diagnose_candidate_run(
     *,
     runs: Mapping[str, Any] | None = None,
     centerline_bounds_m: Sequence[Sequence[float]] | None = None,
+    process_review: Mapping[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Produce a compact, deterministic physics diagnosis packet from real model and solver data."""
     solved_runs = dict(runs or {})
@@ -745,10 +891,20 @@ def diagnose_candidate_run(
     stress_disp = _stress_and_displacement_summary(model, solved_runs)
     corridor = _corridor_headroom(model, centerline_bounds_m=centerline_bounds_m)
     clashes, hydraulics = _clash_and_hydraulic_summaries(norm_checks)
-    hypotheses = _build_hypotheses(governing, reactions, stress_disp, corridor, clashes, hydraulics, contacts)
+    hyd_bottlenecks = _hydraulic_bottlenecks(model, hydraulics, process_review)
+    hypotheses = _build_hypotheses(
+        governing,
+        reactions,
+        stress_disp,
+        corridor,
+        clashes,
+        hydraulics,
+        contacts,
+        hyd_bottlenecks,
+    )
 
     if failed > 0:
-        status = "cold_rejected" if not solved_runs else "constraint_violation"
+        status = "cold_rejected" if (not solved_runs and not process_review) else "constraint_violation"
     elif unknown > 0:
         status = "incomplete_evidence"
     else:
@@ -773,6 +929,7 @@ def diagnose_candidate_run(
             "corridor_headroom": corridor,
             "clashes": clashes,
             "hydraulics": hydraulics,
+            "hydraulic_bottlenecks": hyd_bottlenecks,
             "hypotheses_to_test": hypotheses,
         }
     )
@@ -848,9 +1005,24 @@ def diagnose_recorded_candidate(
                 # If sealed artifact import fails, leave operation absent rather than fabricating results.
                 continue
 
+    process_review = None
+    if evaluation:
+        pr_path = archive.path(f"attempts/{evaluation['attempt_id']}/process_review.json")
+        if pr_path.is_file():
+            try:
+                process_review = json.loads(pr_path.read_text(encoding="utf-8"))
+            except (OSError, ValueError):
+                process_review = None
+
     reqs = (snapshot.get("run") or {}).get("requirements") or {}
     bounds = reqs.get("centerline_bounds_m")
-    packet = diagnose_candidate_run(model, checks, runs=runs, centerline_bounds_m=bounds)
+    packet = diagnose_candidate_run(
+        model,
+        checks,
+        runs=runs,
+        centerline_bounds_m=bounds,
+        process_review=process_review,
+    )
     packet["candidate_id"] = candidate_id
     packet["evaluation_id"] = evaluation["id"] if evaluation else None
     packet["outcome"] = row.get("outcome")

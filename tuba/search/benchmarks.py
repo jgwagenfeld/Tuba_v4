@@ -85,7 +85,14 @@ _RACK_STARTER = '''"""Elevated hot pipe with sliding rests starter (stiff Z-offs
 from tuba import Model
 
 model = Model("ElevatedHotOffset")
-model.add_material("A106B", E=2.03e11, nu=0.3, rho=7850.0, alpha=1.25e-5)
+model.add_material(
+    "A106B",
+    E=2.03e11,
+    nu=0.3,
+    rho=7850.0,
+    alpha=1.25e-5,
+    allowable_stress={20.0: 138e6, 200.0: 138e6, 300.0: 129e6},
+)
 model.add_pipe_section("DN150", OD=0.1683, WT=0.00711)
 model.define_operation("Operating", gravity=True, pressure=0.0, temperature=260.0, ref_temperature=20.0)
 
@@ -108,7 +115,14 @@ R = 0.45
 DEPTH = 3.2
 
 model = Model("ElevatedHotOffset")
-model.add_material("A106B", E=2.03e11, nu=0.3, rho=7850.0, alpha=1.25e-5)
+model.add_material(
+    "A106B",
+    E=2.03e11,
+    nu=0.3,
+    rho=7850.0,
+    alpha=1.25e-5,
+    allowable_stress={20.0: 138e6, 200.0: 138e6, 300.0: 129e6},
+)
 model.add_pipe_section("DN150", OD=0.1683, WT=0.00711)
 model.define_operation("Operating", gravity=True, pressure=0.0, temperature=260.0, ref_temperature=20.0)
 
@@ -135,48 +149,194 @@ LOAD_CASES = ("Operating",)
 SOLVER_OPTIONS = {"pipe_modelization": "POU_D_T", "timeout_seconds": 300}
 '''
 
-_COUPLED_STARTER = '''"""Coupled hydraulic-thermal loop starter (tight bore / stiff route)."""
+_COUPLED_STARTER = '''"""Coupled pandapipes + Code_Aster starter (undersized DN50 bore fails velocity & dP)."""
 from tuba import Model
+from tuba.process import BoundProcessNetwork
+from tuba.process.network import (
+    Connection,
+    FixedLossComponent,
+    HydraulicRequirements,
+    MassFlowSource,
+    OperatingScenario,
+    PipeComponent,
+    PressureSink,
+    ProcessNetwork,
+)
+
+OD_M, WT_M = 0.0603, 0.00391  # DN50 starter: fails 3.0 m/s velocity & 600 kPa source pressure
+OFFSET_Y_M = 0.8
+BEND_R_M = 0.25
 
 model = Model("CoupledHydraulicThermal")
-model.add_material("P235GH", E=2.1e11, nu=0.3, rho=7850.0, alpha=1.2e-5)
-model.add_pipe_section("DN80", OD=0.0889, WT=0.00549)
-model.define_operation("HotFlow", gravity=True, pressure=2.0e6, temperature=180.0, ref_temperature=20.0)
+model.add_material(
+    "P235GH",
+    E=2.1e11,
+    nu=0.3,
+    rho=7850.0,
+    alpha=1.2e-5,
+    allowable_stress={20.0: 150e6, 100.0: 142e6, 200.0: 128e6},
+)
+model.add_pipe_section("WaterPipe", OD=OD_M, WT=WT_M)
 
-with model.pipe(section="DN80", material="P235GH") as pipe:
+with model.pipe("WaterPipe", "P235GH", route="L-101") as pipe:
     pipe.start([0.0, 0.0, 0.0], support="anchor")
-    pipe.run(8.0)
+    pipe.run(2.5)
+    pipe.bend(radius=BEND_R_M, angle=90.0, plane="XY")
+    pipe.run(OFFSET_Y_M)
+    pipe.bend(radius=BEND_R_M, angle=-90.0, plane="XY")
+    pipe.run(1.25)
+    pipe.add_support("guide", direction=[0, 0, 1])
+    pipe.run(1.25)
+    pipe.bend(radius=BEND_R_M, angle=-90.0, plane="XY")
+    pipe.run(OFFSET_Y_M)
+    pipe.bend(radius=BEND_R_M, angle=90.0, plane="XY")
+    pipe.run(2.5)
     pipe.end(support="anchor")
+
+network = ProcessNetwork(
+    "CoupledWaterCircuit",
+    components=(
+        MassFlowSource("SRC-101", "SRC-101.out"),
+        PipeComponent(
+            "L-101",
+            "L-101.in",
+            "L-101.out",
+            "L-101",
+            roughness_m=4.6e-5,
+            bend_loss_coefficient=0.2,
+            bend_loss_source="Benchmark assumption: excess zeta per bend",
+        ),
+        FixedLossComponent(
+            "V-101",
+            "V-101.in",
+            "V-101.out",
+            bore_m=model.sections["WaterPipe"].ID,
+            loss_coefficient=5.0,
+            loss_source="Benchmark downstream valve loss",
+            mechanical_domain="external",
+        ),
+        PressureSink("SNK-101", "SNK-101.in"),
+    ),
+    connections=(
+        Connection("SRC-101.out", "L-101.in"),
+        Connection("L-101.out", "V-101.in"),
+        Connection("V-101.out", "SNK-101.in"),
+    ),
+)
+scenario = OperatingScenario(
+    "WaterOperating",
+    mass_flow_kg_s=10.0,
+    source_temperature_k=353.15,  # 80 C hot water
+    sink_pressure_pa=300_000.0,
+    external_pressure_pa=101_325.0,
+    mechanical_reference_temperature_k=293.15,
+)
+requirements = HydraulicRequirements(
+    "WaterRequirements",
+    max_velocity_m_s=3.0,
+    min_delivered_mass_flow_kg_s=10.0,
+    max_source_pressure_pa=600_000.0,
+    min_sink_pressure_pa=300_000.0,
+)
+process: BoundProcessNetwork = network.bind(model, scenario, requirements)
 '''
 
-_COUPLED_REFERENCE = '''"""Coupled hydraulic-thermal feasible revision: L-offset loop preserving bore."""
+_COUPLED_REFERENCE = '''"""Coupled pandapipes + Code_Aster feasible revision: DN80 bore + 2.0 m expansion offset."""
 from tuba import Model
+from tuba.process import BoundProcessNetwork
+from tuba.process.network import (
+    Connection,
+    FixedLossComponent,
+    HydraulicRequirements,
+    MassFlowSource,
+    OperatingScenario,
+    PipeComponent,
+    PressureSink,
+    ProcessNetwork,
+)
 
-R = 0.25
-DEPTH = 2.0
+OD_M, WT_M = 0.0889, 0.00549  # DN80: satisfies continuity ID >= 65 mm (< 3.0 m/s)
+OFFSET_Y_M = 2.2
+BEND_R_M = 0.45
 
 model = Model("CoupledHydraulicThermal")
-model.add_material("P235GH", E=2.1e11, nu=0.3, rho=7850.0, alpha=1.2e-5)
-model.add_pipe_section("DN80", OD=0.0889, WT=0.00549)
-model.define_operation("HotFlow", gravity=True, pressure=2.0e6, temperature=180.0, ref_temperature=20.0)
+model.add_material(
+    "P235GH",
+    E=2.1e11,
+    nu=0.3,
+    rho=7850.0,
+    alpha=1.2e-5,
+    allowable_stress={20.0: 150e6, 100.0: 142e6, 200.0: 128e6},
+)
+model.add_pipe_section("WaterPipe", OD=OD_M, WT=WT_M)
 
-with model.pipe(section="DN80", material="P235GH") as pipe:
+with model.pipe("WaterPipe", "P235GH", route="L-101") as pipe:
     pipe.start([0.0, 0.0, 0.0], support="anchor")
-    pipe.run(2.5 - R)
-    pipe.bend(radius=R, angle=90.0, plane="XY")
-    pipe.run(DEPTH - 2.0 * R)
-    pipe.bend(radius=R, angle=-90.0, plane="XY")
-    pipe.run(3.0 - 2.0 * R)
-    pipe.bend(radius=R, angle=-90.0, plane="XY")
-    pipe.run(DEPTH - 2.0 * R)
-    pipe.bend(radius=R, angle=90.0, plane="XY")
-    pipe.run(2.5 - R)
+    pipe.run(2.5)
+    pipe.bend(radius=BEND_R_M, angle=90.0, plane="XY")
+    pipe.run(OFFSET_Y_M)
+    pipe.bend(radius=BEND_R_M, angle=-90.0, plane="XY")
+    pipe.run(1.25)
+    pipe.add_support("guide", direction=[0, 0, 1])
+    pipe.run(1.25)
+    pipe.bend(radius=BEND_R_M, angle=-90.0, plane="XY")
+    pipe.run(OFFSET_Y_M)
+    pipe.bend(radius=BEND_R_M, angle=90.0, plane="XY")
+    pipe.run(2.5)
     pipe.end(support="anchor")
+
+network = ProcessNetwork(
+    "CoupledWaterCircuit",
+    components=(
+        MassFlowSource("SRC-101", "SRC-101.out"),
+        PipeComponent(
+            "L-101",
+            "L-101.in",
+            "L-101.out",
+            "L-101",
+            roughness_m=4.6e-5,
+            bend_loss_coefficient=0.2,
+            bend_loss_source="Benchmark assumption: excess zeta per bend",
+        ),
+        FixedLossComponent(
+            "V-101",
+            "V-101.in",
+            "V-101.out",
+            bore_m=model.sections["WaterPipe"].ID,
+            loss_coefficient=5.0,
+            loss_source="Benchmark downstream valve loss",
+            mechanical_domain="external",
+        ),
+        PressureSink("SNK-101", "SNK-101.in"),
+    ),
+    connections=(
+        Connection("SRC-101.out", "L-101.in"),
+        Connection("L-101.out", "V-101.in"),
+        Connection("V-101.out", "SNK-101.in"),
+    ),
+)
+scenario = OperatingScenario(
+    "WaterOperating",
+    mass_flow_kg_s=10.0,
+    source_temperature_k=353.15,  # 80 C hot water
+    sink_pressure_pa=300_000.0,
+    external_pressure_pa=101_325.0,
+    mechanical_reference_temperature_k=293.15,
+)
+requirements = HydraulicRequirements(
+    "WaterRequirements",
+    max_velocity_m_s=3.0,
+    min_delivered_mass_flow_kg_s=10.0,
+    max_source_pressure_pa=600_000.0,
+    min_sink_pressure_pa=300_000.0,
+)
+process: BoundProcessNetwork = network.bind(model, scenario, requirements)
 '''
 
-_COUPLED_STUDY = '''"""Frozen Code_Aster study for CoupledHydraulicThermal."""
-LOAD_CASES = ("HotFlow",)
+_COUPLED_STUDY = '''"""Frozen coupled pandapipes + Code_Aster TUYAU_3M study for CoupledHydraulicThermal."""
+LOAD_CASES = ("WaterOperating",)
 SOLVER_OPTIONS = {"pipe_modelization": "TUYAU_3M", "timeout_seconds": 300}
+WALL_TEMPERATURE_MODEL = "bulk-fluid-equals-wall-steady"
 '''
 
 BENCHMARKS: dict[str, AgenticBenchmark] = {
@@ -227,20 +387,23 @@ BENCHMARKS: dict[str, AgenticBenchmark] = {
     ),
     "coupled-hydraulic-thermal-v1": AgenticBenchmark(
         id="coupled-hydraulic-thermal-v1",
-        title="Thermal-Pressure Expansion Loop",
+        title="Coupled Pandapipes + Code_Aster Loop",
         description=(
-            "DN80 pressurized hot line (180 C, 2.0 MPa, gravity) balancing compact pipe length "
-            "against nozzle force/moment limits."
+            "Steady hot-water circuit (10 kg/s, 80 C, 300 kPa sink) coupled through pandapipes hydraulics "
+            "and Code_Aster TUYAU_3M mechanics: balances bore velocity/dP limits against anchor loads and "
+            "user-supplied allowable stress screening."
         ),
         starter_model_py=_COUPLED_STARTER,
         study_py=_COUPLED_STUDY,
         requirements={
-            "operations": ["HotFlow"],
+            "operations": ["WaterOperating"],
+            "wall_temperature_model": "bulk-fluid-equals-wall-steady",
             "cold_clearance_m": 0.0,
-            "reaction_force_limits_n": {"*": 8000.0},
-            "reaction_moment_limits_nm": {"*": 8000.0},
-            "max_displacement_m": {"*": 0.06},
-            "centerline_bounds_m": [[-0.5, -3.0, -0.5], [8.5, 3.0, 0.5]],
+            "reaction_force_limits_n": {"*": 10000.0},
+            "reaction_moment_limits_nm": {"*": 10000.0},
+            "max_displacement_m": {"*": 0.05},
+            "max_user_stress_ratio": 1.0,
+            "centerline_bounds_m": [[-0.5, -0.5, -0.5], [10.0, 3.8, 0.5]],
             "max_pipe_length_m": 16.0,
             "max_elements": 35,
         },

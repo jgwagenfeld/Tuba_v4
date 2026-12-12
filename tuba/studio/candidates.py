@@ -8,6 +8,10 @@ from pathlib import Path, PurePosixPath
 from typing import Any
 
 from tuba.search.contracts import safe_id
+from tuba.search.decision_report import (
+    build_decision_film_payload,
+    render_decision_film_html,
+)
 from tuba.search.diagnosis import diagnose_recorded_candidate
 from tuba.search.session import (
     add_steering_note,
@@ -89,6 +93,11 @@ def handle_candidates_get(server: Any, subpath: str, query: Mapping[str, list[st
                 return 400, {"ok": False, "error": "Diagnose requires query parameter candidate."}
             result = diagnose_recorded_candidate(session_dir, cand_id)
             return 200, {"ok": True, **result}
+
+        if subpath == "report":
+            payload = build_decision_film_payload(session_dir)
+            html_bytes = render_decision_film_html(payload).encode("utf-8")
+            return 200, (html_bytes, "text/html; charset=utf-8")
 
         if subpath.startswith("bundle/"):
             rel_str = subpath.removeprefix("bundle/")

@@ -10,6 +10,7 @@ from tuba.analysis.code_aster_artifacts import import_code_aster_artifacts
 from tuba.project import load_project
 from tuba.project.evidence import evidence_verdict, study_artifact_dir
 from tuba.project.freshness import expected_identity
+from tuba.search.decision_report import export_decision_report
 from tuba.search.diagnosis import diagnose_candidate_run, diagnose_recorded_candidate
 from tuba.search.session import (
     add_steering_note,
@@ -260,4 +261,17 @@ def promote_candidate_action(
     reloaded = reload_session_fn(Path(result["target_path"]))
     result["session_dir"] = str(resolved)
     result["studio"] = reloaded.get("studio")
+    return result
+
+
+def export_decision_report_action(
+    *,
+    active_path: Path | None,
+    output_path: str | None = None,
+    session_dir: str | None = None,
+) -> dict[str, Any]:
+    """Export a self-contained offline Decision Film HTML report for the active design session."""
+    resolved = resolve_session_dir(active_path, session_dir)
+    result = export_decision_report(resolved, output_path=output_path)
+    result["session_dir"] = str(resolved)
     return result

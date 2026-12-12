@@ -8,6 +8,7 @@ from pathlib import Path
 from time import monotonic
 
 from tuba.search.benchmarks import BENCHMARK_IDS, get_benchmark, materialize_benchmark
+from tuba.search.decision_report import export_decision_report
 from tuba.search.session import (
     compare_design_candidates,
     evaluate_design_candidate,
@@ -53,12 +54,14 @@ def run_reference_campaign(benchmark_id: str, work_dir: Path, *, max_solver_call
     if revised["outcome"] in {"feasible_retained", "selected", "feasible_not_selected"}:
         promoted = promote_design_candidate(session_dir, "ref_feasible")
     summary = inspect_design_session(session_dir)
+    report_info = export_decision_report(session_dir, work_dir / "decision_report.html")
     return {
         "benchmark_id": benchmark_id,
         "elapsed_s": round(monotonic() - t0, 3),
         "session_id": session["session_id"],
         "session_dir": str(session_dir),
         "project_dir": str(project_dir),
+        "decision_report_html": report_info["path"],
         "baseline_outcome": baseline["outcome"],
         "baseline_diagnosis_hypotheses": baseline["diagnosis"].get("hypotheses_to_test", []),
         "revised_outcome": revised["outcome"],

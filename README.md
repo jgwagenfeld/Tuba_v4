@@ -40,7 +40,7 @@ Choose **Build**, edit `model.py`, and **Update geometry** to [try a browser pre
 
 Studio, the CLI and MCP use the same project files: `model.py` defines the structure, `study.py` defines the analysis, and optional `units/` holds reusable construction functions.
 
-The CLI runs project studies. MCP provides tools for model inspection, verification, clash checks and solver execution. Both use the project's study settings and require Code_Aster for new results.
+The CLI runs project studies. MCP provides tools for model inspection, verification, clash checks, solver execution, and candidate-based agentic design loops (`start_design_task`, `evaluate_candidate`, `diagnose_candidate`, `compare_candidates`, `promote_candidate`) that stream live to Studio's Candidate Decision Room with 3D A/B ghost overlays and human steering notes. All solving paths use the project's study settings and require Code_Aster for new results.
 
 After [setup](#getting-started):
 

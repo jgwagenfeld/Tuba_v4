@@ -157,6 +157,31 @@ export function createCandidateDecisionController(ctx) {
     }
   }
 
+  async function exportDecisionFilm() {
+    ctx.setStatus?.("Building offline Decision Film report…");
+    try {
+      const response = await fetcher("/api/candidates/report", { cache: "no-store" });
+      if (!response.ok) throw new Error(`Export failed (${response.status})`);
+      const htmlText = await response.text();
+      const doc = ctx.document ?? globalThis.document;
+      const urlCtor = globalThis.URL;
+      if (urlCtor?.createObjectURL && doc?.createElement) {
+        const blob = new Blob([htmlText], { type: "text/html;charset=utf-8" });
+        const href = urlCtor.createObjectURL(blob);
+        const link = doc.createElement("a");
+        link.href = href;
+        link.download = `${sessionData?.session_id || "tuba"}-decision-film.html`;
+        doc.body?.append?.(link);
+        link.click?.();
+        link.remove?.();
+        setTimeout(() => urlCtor.revokeObjectURL?.(href), 1500);
+      }
+      ctx.setStatus?.("Exported self-contained Decision Film HTML");
+    } catch (err) {
+      ctx.setErrorStatus?.(err, "Could not export Decision Film report.");
+    }
+  }
+
   async function submitSteeringNote(message, targetEntity) {
     if (busy || !message.trim()) return;
     busy = true;
@@ -352,7 +377,13 @@ export function createCandidateDecisionController(ctx) {
     const budget = doc.createElement("span");
     budget.className = "cand-budget";
     budget.textContent = `${sessionData.solver_calls_used}/${sessionData.max_solver_calls} solves`;
-    meta.append(tally, budget);
+    const filmBtn = doc.createElement("button");
+    filmBtn.type = "button";
+    filmBtn.className = "cand-film-btn";
+    filmBtn.textContent = "Export film";
+    filmBtn.title = "Download a self-contained offline Decision Film HTML report";
+    filmBtn.addEventListener("click", () => void exportDecisionFilm());
+    meta.append(tally, budget, filmBtn);
     root.append(meta);
 
     // Candidate × Check Matrix.

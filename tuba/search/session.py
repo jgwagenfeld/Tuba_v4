@@ -23,6 +23,10 @@ from pathlib import Path
 from typing import Any
 
 from tuba.analysis.code_aster_artifacts import import_code_aster_artifacts
+from tuba.analysis.derived import (
+    allowable_unavailable_reason,
+    interpolate_allowable_stress,
+)
 from tuba.analysis.provenance import SolverInputIdentity
 from tuba.model import TubaModel
 from tuba.physical import element_length, physical_properties_for_element
@@ -51,7 +55,7 @@ from .contracts import (
     json_copy,
     safe_id,
 )
-from .diagnosis import diagnose_recorded_candidate
+from .diagnosis import _element_temperature_c, diagnose_recorded_candidate
 from .evaluate import evaluate_candidate
 from .export import inspect_history, write_candidate_review
 from .history import SCHEMA, History
@@ -162,6 +166,12 @@ def _normalize_requirements(raw: Mapping[str, Any] | None, operations: Sequence[
         if max_vmis <= 0:
             raise ValueError("max_von_mises_pa must be positive.")
 
+    max_stress_ratio = req.get("max_user_stress_ratio")
+    if max_stress_ratio is not None:
+        max_stress_ratio = finite(max_stress_ratio, "max_user_stress_ratio")
+        if max_stress_ratio <= 0:
+            raise ValueError("max_user_stress_ratio must be positive.")
+
     max_len = req.get("max_pipe_length_m")
     if max_len is not None:
         max_len = finite(max_len, "max_pipe_length_m")
@@ -189,6 +199,7 @@ def _normalize_requirements(raw: Mapping[str, Any] | None, operations: Sequence[
             "reaction_moment_limits_nm": _limit_map(req.get("reaction_moment_limits_nm"), "reaction_moment_limits_nm"),
             "max_displacement_m": _limit_map(req.get("max_displacement_m"), "max_displacement_m"),
             "max_von_mises_pa": max_vmis,
+            "max_user_stress_ratio": max_stress_ratio,
             "centerline_bounds_m": bounds,
             "max_elements": max_el,
             "max_pipe_length_m": max_len,
@@ -241,7 +252,7 @@ def start_design_session(
 
     norm_req = _normalize_requirements(requirements, default_ops)
     if norm_req.get("wall_temperature_model") is None and study is not None:
-        wtm = getattr(study, "WALL_TEMPERATURE_MODEL", None)
+        wtm = study.get("WALL_TEMPERATURE_MODEL") if isinstance(study, Mapping) else getattr(study, "WALL_TEMPERATURE_MODEL", None)
         if wtm is not None:
             norm_req["wall_temperature_model"] = wtm
     settings = _load_study_defaults(project.root, namespace, norm_req)
@@ -500,6 +511,29 @@ def _build_check_specs_and_evaluator(model: TubaModel, requirements: Mapping[str
     if max_vmis is not None:
         specs.append(CheckSpec("stress.max_von_mises", "user_evaluator", True, ops, (), float(max_vmis), "Pa", {}))
 
+    # User-supplied allowable-stress reference screening ratio (ADR 0007: not a standards compliance certification)
+    max_stress_ratio = requirements.get("max_user_stress_ratio")
+    if max_stress_ratio is not None:
+        specs.append(
+            CheckSpec(
+                "stress.user_allowable_ratio",
+                "user_evaluator",
+                True,
+                ops,
+                (),
+                float(max_stress_ratio),
+                "1",
+                {"screening_notice": "User-supplied reference stress ratio; not a piping-code compliance certification."},
+            )
+        )
+
+    # Optional user-owned study.py CHECK_SPECS / CHECK_EVALUATOR hooks
+    study_extra_specs = tuple(requirements.get("_study_check_specs") or ())
+    study_extra_evaluator = requirements.get("_study_check_evaluator")
+    for extra in study_extra_specs:
+        if isinstance(extra, CheckSpec):
+            specs.append(extra)
+
     def user_evaluator(context) -> tuple[CheckResult, ...]:
         results: list[CheckResult] = []
         for op in ops:
@@ -589,9 +623,107 @@ def _build_check_specs_and_evaluator(model: TubaModel, requirements: Mapping[str
                             evidence_refs=(ev_file,),
                         )
                     )
+
+                # User-supplied allowable stress screening ratio (never extrapolates outside schedule)
+                if max_stress_ratio is not None:
+                    elements_by_id = {e.id: e for e in model.elements}
+                    attest_files = (state.metadata.get("solve_attestation") or {}).get("artifacts") or {}
+                    ev_file = next(
+                        (
+                            str(Path(run.study.work_dir) / name)
+                            for name in ("study_vmis.csv", "study_sieq.csv", "study_sief.csv", "study_efge.csv", "study_execution.json")
+                            if name in attest_files or (Path(run.study.work_dir) / name).is_file()
+                        ),
+                        str(Path(run.study.work_dir) / "study_execution.json"),
+                    )
+                    best_ratio = None
+                    best_ratio_elem = None
+                    missing_reason = None
+                    for eid, payload in (state.element_results or {}).items():
+                        val = payload.get("max_von_mises") if isinstance(payload, Mapping) else None
+                        elem = elements_by_id.get(eid)
+                        if elem is None or not (type(val) in (int, float) and math.isfinite(val)):
+                            continue
+                        op_temp = _element_temperature_c(model, op, elem)
+                        if op_temp is None:
+                            missing_reason = f"Operation {op!r} has no finite metal temperature for allowable lookup."
+                            continue
+                        allowable = interpolate_allowable_stress(model, elem.material, op_temp)
+                        if allowable is None or allowable <= 0:
+                            missing_reason = allowable_unavailable_reason(model, elem.material, op_temp)
+                            continue
+                        ratio = float(val) / allowable
+                        if best_ratio is None or ratio > best_ratio:
+                            best_ratio, best_ratio_elem = ratio, eid
+                    if best_ratio is None:
+                        results.append(
+                            CheckResult(
+                                "stress.user_allowable_ratio",
+                                "unknown",
+                                True,
+                                "code_aster",
+                                "allowable_or_stress_unavailable",
+                                missing_reason or "FE Von Mises stress or user allowable stress schedule unavailable.",
+                                operation=op,
+                                result_state_id=state.id,
+                                evidence_refs=(ev_file,),
+                                limit=float(max_stress_ratio),
+                                unit="1",
+                                comparator="max",
+                                details={
+                                    "screening_notice": "User-supplied reference stress ratio; not a piping-code compliance certification."
+                                },
+                            )
+                        )
+                    else:
+                        chk = compare_scalar(
+                            constraint_id="stress.user_allowable_ratio",
+                            value=best_ratio,
+                            limit=float(max_stress_ratio),
+                            unit="1",
+                            comparator="max",
+                            required=True,
+                            basis="code_aster",
+                            operation=op,
+                            result_state_id=state.id,
+                            entity_refs=(f"element:{best_ratio_elem}",) if best_ratio_elem else (),
+                            evidence_refs=(ev_file,),
+                        )
+                        results.append(
+                            CheckResult(
+                                chk.constraint_id,
+                                chk.verdict,
+                                chk.required,
+                                chk.basis,
+                                chk.reason_code,
+                                f"{chk.message} (user-supplied reference screening ratio, not code certification)",
+                                operation=chk.operation,
+                                result_state_id=chk.result_state_id,
+                                entity_refs=chk.entity_refs,
+                                evidence_refs=chk.evidence_refs,
+                                details={
+                                    **dict(chk.details),
+                                    "screening_notice": "User-supplied reference stress ratio; not a piping-code compliance certification.",
+                                },
+                                measured_value=chk.measured_value,
+                                limit=chk.limit,
+                                unit=chk.unit,
+                                comparator=chk.comparator,
+                            )
+                        )
+        if callable(study_extra_evaluator):
+            extra_results = study_extra_evaluator(context)
+            if extra_results:
+                results.extend(extra_results)
         return tuple(results)
 
-    has_user = bool(expanded_moment or global_disp_limit is not None or max_vmis is not None)
+    has_user = bool(
+        expanded_moment
+        or global_disp_limit is not None
+        or max_vmis is not None
+        or max_stress_ratio is not None
+        or callable(study_extra_evaluator)
+    )
     return tuple(specs), (user_evaluator if has_user else None)
 
 
@@ -814,8 +946,17 @@ def evaluate_design_candidate(
                 }
             )
 
+        eval_reqs = dict(requirements)
+        study_ns = load_project(project_root).load_study()
+        if study_ns is not None:
+            extra_specs = study_ns.get("CHECK_SPECS") if isinstance(study_ns, Mapping) else getattr(study_ns, "CHECK_SPECS", None)
+            extra_eval = study_ns.get("CHECK_EVALUATOR") if isinstance(study_ns, Mapping) else getattr(study_ns, "CHECK_EVALUATOR", None)
+            if extra_specs:
+                eval_reqs["_study_check_specs"] = tuple(extra_specs)
+            if callable(extra_eval):
+                eval_reqs["_study_check_evaluator"] = extra_eval
         pre_checks = _design_requirement_checks(model, requirements)
-        specs, user_evaluator = _build_check_specs_and_evaluator(model, requirements, pre_checks)
+        specs, user_evaluator = _build_check_specs_and_evaluator(model, eval_reqs, pre_checks)
         objectives = objective_values(model, ("pipe_length_m", "bend_count", "support_count"))
         objectives["pipe_mass_kg"] = _model_pipe_mass_kg(model)
         design_digest = digest(model.to_dict())
@@ -841,7 +982,7 @@ def evaluate_design_candidate(
         )
         if used_process_path:
             if process_backend is None:
-                from tuba.process.pandapipes_backend import PandapipesBackend
+                from tuba.process.pandapipes import PandapipesBackend
 
                 process_backend = PandapipesBackend()
             evaluation, decision = evaluate_process_candidate(
