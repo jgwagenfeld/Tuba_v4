@@ -1166,6 +1166,7 @@ const scenarios = {
             "autorouted-expansion-loop",
             "braced-rack-thermal-split",
             "code-aster-review",
+            "congested-thermal-corridor",
             "guyed-mast-review",
             "hydrogen-plant-layout",
             "imported_component_mixed_demo",

@@ -1,0 +1,59 @@
+{
+  "artifacts": {
+    "study.comm": {
+      "sha256": "57155d88e4ef86425bb9d6bec99445af7de0b41fc1e1f1c2a779bf0dd0d8f10f",
+      "size_bytes": 5152
+    },
+    "study.export": {
+      "sha256": "49d368425faa339a664f1dacc92642b87adda7ad2162732f326f065f054e3a18",
+      "size_bytes": 377
+    },
+    "study.mail": {
+      "sha256": "3f55f29db670c70b497951ee774270a3c24cf8eeb6b4c48a13822ebcf294a664",
+      "size_bytes": 15787
+    },
+    "study.mess": {
+      "sha256": "a0509cf17dcf868548e6f0acfac802b772f1e7a5a57aea21f26db8c257352d09",
+      "size_bytes": 40974
+    },
+    "study.rmed": {
+      "sha256": "f915775d8171529591f2fe15be029b599ab61a153b7483796780948ad69d49b2",
+      "size_bytes": 4493345
+    },
+    "study_depl.csv": {
+      "sha256": "d07d5adfbe898fffc02b68b83b4d746636e311c984c1f11d5713d120336c9a1f",
+      "size_bytes": 45981
+    },
+    "study_effo.csv": {
+      "sha256": "0e386f9f067a1636fafbaf6292913085b639f5a54d587231155c4bbc3120baa0",
+      "size_bytes": 75614
+    },
+    "study_manifest.json": {
+      "sha256": "0f53aa36e8b02fec48b02442523f86613019df3f49fb29e143ab0661bfd8b0f8",
+      "size_bytes": 154521
+    },
+    "study_reac.csv": {
+      "sha256": "beaabed7b8c0a0c6a843a50c47d217d7eeb857e2b21dd5b2fb0e5845a2373e49",
+      "size_bytes": 45981
+    },
+    "study_sieq.csv": {
+      "sha256": "9938b43389e479a95bb0042ffac1b50daa113b0add520cf7d755baf9c7caa389",
+      "size_bytes": 11189430
+    },
+    "study_tuba_fem.json": {
+      "sha256": "ae768782fc9bce0761f8d8aab200043d7c271753a4af40774162ac58cecea31c",
+      "size_bytes": 10672
+    }
+  },
+  "execution_method": "wsl",
+  "schema_version": "tuba.code_aster_execution.v1",
+  "solved_at": "2026-12-13T11:58:04.686148Z",
+  "solver_input_identity": {
+    "compiler_id": "tuba.code_aster.v2",
+    "fingerprint": "11aef13564467d2f69c7552d987db1c65c4c998e6b31aabd25932085d3c313a1",
+    "load_case": "Operating",
+    "schema_id": "tuba.model.v4"
+  },
+  "solver_name": "Code_Aster",
+  "solver_version": "18.0.12"
+}

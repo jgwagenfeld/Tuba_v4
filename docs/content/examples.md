@@ -90,6 +90,14 @@ A DN250 line on a four-bay braced steel rack, anchored once at mid-run. One pipe
 
 [Open this example](https://jgwagenfeld.github.io/Tuba_v4/viewer/?bundle=braced-rack-thermal-split) - **Code_Aster results, 1 load case(s)**
 
+### Congested thermal corridor
+
+[![Congested thermal corridor in the Tuba viewer](https://jgwagenfeld.github.io/Tuba_v4/viewer/gallery/congested-thermal-corridor.png)](https://jgwagenfeld.github.io/Tuba_v4/viewer/?bundle=congested-thermal-corridor)
+
+A pressurised 220 C DN100 line routed through a +Y expansion U-loop between fixed anchors to clear an equipment skid and an overhead cable tray. The review shows Code_Aster thermal displacement, pipe-wall von Mises stress, anchor reactions, and a 0.10 m operating clearance envelope around both obstacles.
+
+[Open this example](https://jgwagenfeld.github.io/Tuba_v4/viewer/?bundle=congested-thermal-corridor) - **Code_Aster results, 1 load case(s)**
+
 ### Cable
 
 [![Cable in the Tuba viewer](https://jgwagenfeld.github.io/Tuba_v4/viewer/gallery/guyed-mast-review.png)](https://jgwagenfeld.github.io/Tuba_v4/viewer/?bundle=guyed-mast-review)
@@ -168,7 +176,7 @@ No script in this table launches Code_Aster. Rows labelled **STUDY HANDOFF** wri
 
 ## Gallery projects
 
-Each review or developer reference is a folder under `examples/` holding `model.py`, which builds the model at module level, and `study.py`, which says how it is solved and reviewed: `autorouted-expansion-loop`, `code-aster-review`, `elements-supports-review`, `guyed-mast-review`, `imported_component_mixed_demo`, `native-friction-review`, `pipe-tee-volume-review` (whose `mesh_study.py` also produces the unsolved Gmsh mesh review), `profile-orientation-review`, `steel-portal-frame`, `support-rack-review`, `braced-rack-thermal-split`, `hydrogen-plant-layout`, `line-load-studio`, `load-case-preparation` and `rack_bridge_demo`. The gallery build, the solver refresh and the studio all load these same files, so there is no second copy of any model.
+Each review or developer reference is a folder under `examples/` holding `model.py`, which builds the model at module level, and `study.py`, which says how it is solved and reviewed: `autorouted-expansion-loop`, `code-aster-review`, `congested-thermal-corridor`, `elements-supports-review`, `guyed-mast-review`, `imported_component_mixed_demo`, `native-friction-review`, `pipe-tee-volume-review` (whose `mesh_study.py` also produces the unsolved Gmsh mesh review), `profile-orientation-review`, `steel-portal-frame`, `support-rack-review`, `braced-rack-thermal-split`, `hydrogen-plant-layout`, `line-load-studio`, `load-case-preparation`, `multipipe-rack` and `rack_bridge_demo`. The gallery build, the solver refresh and the studio all load these same files, so there is no second copy of any model.
 
 Gallery cards offer a project ZIP when one was built. Extract it and follow its README to open the project folder in Studio. The ZIP includes the files selected by the gallery builder and omits solver evidence. For custom projects, include all referenced helpers, CAD and data files yourself; see [Share and open a project](project-sharing.md). Some cards also offer a geometry-only IFC file when the exporter can represent the whole native model geometry. Imported CAD, volume meshes and unsupported elements have no IFC link. A downloaded IFC contains no stress or operating-state results.
 

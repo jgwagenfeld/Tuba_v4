@@ -281,6 +281,21 @@ OFFICIAL_GALLERIES = (
         ),
     ),
     _project_gallery(
+        "congested-thermal-corridor",
+        frozenset({"dev", "pages"}),
+        "engineering-review",
+        "congested-thermal-corridor",
+        title="Congested thermal corridor",
+        elements=("TUYAU_3M",),
+        question="How does an expansion U-loop clear equipment while relieving anchor thrust?",
+        summary=(
+            "A pressurised 220 C DN100 line routed through a +Y expansion U-loop between fixed "
+            "anchors to clear an equipment skid and an overhead cable tray. The review shows "
+            "Code_Aster thermal displacement, pipe-wall von Mises stress, anchor reactions, and "
+            "a 0.10 m operating clearance envelope around both obstacles."
+        ),
+    ),
+    _project_gallery(
         "elements-supports-review",
         frozenset({"dev"}),
         "engineering-review",

@@ -57,6 +57,7 @@ def test_official_gallery_records_own_refresh_metadata():
         "autorouted-expansion-loop",
         "braced-rack-thermal-split",
         "code-aster-review",
+        "congested-thermal-corridor",
         "elements-supports-review",
         "guyed-mast-review",
         "hydrogen-plant-layout",

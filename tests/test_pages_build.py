@@ -42,6 +42,7 @@ OFFICIAL_BUNDLES = [
     "autorouted-expansion-loop",
     "braced-rack-thermal-split",
     "code-aster-review",
+    "congested-thermal-corridor",
     "elements-supports-review",
     "gmsh-tee-mesh-review",
     "guyed-mast-review",
