@@ -74,6 +74,9 @@ const dom = {
   selectionFact: document.querySelector("[data-selection-fact]"),
   stripUnits: document.querySelector("[data-strip-units]"),
   taskRail: document.querySelector("[data-task-rail]"),
+  railNav: document.querySelector("[data-rail-nav]"),
+  resultsSection: document.querySelector("[data-results-section]"),
+  reviewInputsSection: document.querySelector("[data-review-inputs]"),
   processSection: document.querySelector('[data-process-section]'),
   processSchematic: document.querySelector('[data-process-schematic]'),
   processDialog: document.querySelector('[data-process-dialog]'),
@@ -85,7 +88,10 @@ const dom = {
   processRun: document.querySelector('[data-process-run]'),
   processStatus: document.querySelector('[data-process-status]'),
   inspector: document.querySelector("[data-inspector]"),
+  inspectorHead: document.querySelector("[data-inspector-head]"),
   reviewDrawer: document.querySelector("[data-review-drawer]"),
+  drawerTabs: document.querySelector("[data-drawer-tabs]"),
+  drawerFindings: document.querySelector("[data-drawer-findings]"),
   reviewTally: document.querySelector("[data-review-tally]"),
   contactTable: document.querySelector("[data-contact-table]"),
   contactDisplay: document.querySelector("[data-contact-display]"),
@@ -101,6 +107,11 @@ const dom = {
   railPopover: document.querySelector("[data-rail-popover]"),
   displayStrip: document.querySelector("[data-display-strip]"),
   displayPalette: document.querySelector("[data-display-palette]"),
+  displayLabel: document.querySelector("[data-display-label]"),
+  displayBadge: document.querySelector("[data-display-badge]"),
+  displayResetBar: document.querySelector("[data-display-reset-bar]"),
+  displayState: document.querySelector("[data-display-state]"),
+  displayReset: document.querySelector("[data-display-reset]"),
   buildDisplay: document.querySelector("[data-build-display]"),
   selectionTools: document.querySelector("[data-selection-tools]"),
   selectOther: document.querySelector("[data-select-other]"),
@@ -120,7 +131,9 @@ const dom = {
   layerTally: document.querySelector("[data-layer-tally]"),
   colorBy: document.querySelector("[data-color-by]"),
   colorLegend: document.querySelector("[data-color-legend]"),
+  resultCase: document.querySelector("[data-result-case]"),
   resultControls: document.querySelector("[data-result-controls]"),
+  railHotspots: document.querySelector("[data-rail-hotspots]"),
   fieldDetails: document.querySelector("[data-field-details]"),
   fieldDescription: document.querySelector("[data-field-description]"),
   averagingNote: document.querySelector("[data-averaging-note]"),
@@ -149,6 +162,7 @@ const dom = {
   canvas: document.querySelector("[data-canvas]"),
   viewportProbe: document.querySelector("[data-viewport-probe]"),
   viewportCallouts: document.querySelector("[data-viewport-callouts]"),
+  measureBanner: document.querySelector("[data-measure-banner]"),
   candidatesSection: document.querySelector("[data-candidates-section]"),
   candidatesPanel: document.querySelector("[data-candidates-panel]"),
   candidateCompareStrip: document.querySelector("[data-candidate-compare-strip]"),
@@ -244,6 +258,7 @@ let connectionHighlightObjectId = null;
 let selectedFindingSubject = null;
 let currentSearch = "";
 let lastPickPosition = null;
+let activeDrawerTab = "all";
 const objectsHome = dom.objectsSection.parentElement;
 const colorBlock = dom.colorBy.closest("[data-color-block]");
 const colorHome = colorBlock.parentElement;
@@ -449,7 +464,8 @@ const resultsPanelController = createResultsPanelController({
   reviewTallyLabel: () => objectsAndIssuesController.reviewTallyLabel(),
   stopDeformationAnimation: () => displayPaletteController.stopDeformationAnimation(),
   deformationControl: () => displayPaletteController.deformationControl(),
-  setStationMarker: (point) => viewportRenderer?.setStationMarker?.(point)
+  setStationMarker: (point) => viewportRenderer?.setStationMarker?.(point),
+  openHotspotsDrawer: () => openReviewDrawerTab("hotspots")
 });
 
 const objectsAndIssuesController = createObjectsAndIssuesController({
@@ -563,6 +579,7 @@ const candidateDecisionController = createCandidateDecisionController({
 const inspectorPanel = createInspectorPanel({
   dom,
   studio,
+  sourceView,
   getState: () => currentState,
   getSelectedObjectId: () => selectedObjectId,
   getBundleUrl: () => currentBundleUrl,
@@ -572,6 +589,21 @@ const inspectorPanel = createInspectorPanel({
   scriptLinesMoved: () => studioCodeController.scriptLinesMoved(),
   scriptLineChip: (line) => studioCodeController.scriptLineChip(line),
   renderScriptLink: (obj) => studioCodeController.renderScriptLink(obj),
+  revealObjectInCode: async (line) => {
+    await studioCodeController.setMode("build");
+    studioCodeController.showCodeTab(null);
+    studioCodeController.revealLineInScript(line);
+  },
+  cutAroundSelection: () => {
+    const box = sectionBoxAroundSelection(currentState);
+    if (!box) return;
+    dispatch({ type: "applySectionBox", sectionBox: box });
+    render();
+  },
+  pinSelectionCallout: () => {
+    pinCurrentSelectionCallout();
+    renderViewportCallouts();
+  },
   isBuildMode: () => isBuildMode(),
   setMode: (stage) => studioCodeController.setMode(stage),
   openProfileLibrary: (section) => studioCodeController.openProfileLibrary(section),
@@ -740,6 +772,9 @@ function render() {
   inspectorPanel.renderProperties();
   studioCodeController.renderScriptSelection();
   studioCodeController.renderCaseInputs();
+  renderRailNav();
+  renderDrawerTabs();
+  renderMeasureBanner();
   renderCanvas();
   paneResizing.sync();
   restoreFocus(focus);
@@ -809,6 +844,100 @@ function renderRailChrome() {
   }
 }
 
+function renderRailNav() {
+  if (!dom.railNav) return;
+  if (isBuildMode() || currentState?.embed) {
+    dom.railNav.hidden = true;
+    dom.railNav.replaceChildren();
+    return;
+  }
+  const entries = [
+    { id: "candidates", label: "Candidates", el: dom.candidatesSection },
+    { id: "search", label: "Search", el: document.querySelector("[data-search-section]") },
+    { id: "process", label: "P&ID", el: dom.processSection },
+    { id: "results", label: "Results", el: dom.resultsSection },
+    { id: "inputs", label: "Inputs", el: dom.reviewInputsSection },
+    { id: "objects", label: "Objects", el: dom.objectsSection }
+  ].filter((entry) => entry.el && !entry.el.hidden);
+  dom.railNav.hidden = entries.length < 2;
+  dom.railNav.replaceChildren();
+  for (const entry of entries) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "rail-nav-pill";
+    button.dataset.railJump = entry.id;
+    button.dataset.focusKey = `rail-nav:${entry.id}`;
+    button.textContent = entry.label;
+    button.setAttribute("aria-pressed", String(Boolean(entry.el.open)));
+    button.addEventListener("click", () => {
+      entry.el.open = true;
+      entry.el.scrollIntoView?.({ block: "start", behavior: "smooth" });
+      renderRailNav();
+    });
+    dom.railNav.append(button);
+  }
+}
+
+function openReviewDrawerTab(tabId) {
+  if (!dom.reviewDrawer || dom.reviewDrawer.hidden) return;
+  statusAndHeaderController.closeAnalysisDockIfOpen();
+  activeDrawerTab = tabId;
+  dom.reviewDrawer.open = true;
+  renderDrawerTabs();
+  const target = dom.reviewDrawer.querySelector(`[data-drawer-panel="${tabId}"]`);
+  if (target?.tagName === "DETAILS") target.open = true;
+  target?.scrollIntoView?.({ block: "nearest" });
+}
+
+function renderDrawerTabs() {
+  if (!dom.drawerTabs || !dom.reviewDrawer) return;
+  const currentHotspots = currentState ? getHotspots(currentState).length : 0;
+  const currentIssues = (currentState?.issues ?? []).length;
+  const diagDisclosure = dom.diagnosticList?.closest("details");
+  const reactionDisclosure = dom.reactionTable?.parentElement;
+  const panels = [
+    { id: "hotspots", label: "Hotspots", count: currentHotspots, el: dom.hotspotList, available: currentHotspots > 0 },
+    { id: "issues", label: "Issues", count: currentIssues, el: dom.issueList?.parentElement, available: currentIssues > 0 },
+    { id: "reactions", label: "Reactions", el: reactionDisclosure, available: Boolean(reactionDisclosure && !reactionDisclosure.hidden) },
+    { id: "contact", label: "Contact", el: dom.contactTable, available: Boolean(dom.contactTable && !dom.contactTable.hidden) },
+    { id: "diagram", label: "Run diagram", el: dom.runDiagram, available: Boolean(dom.runDiagram && !dom.runDiagram.hidden) },
+    { id: "diagnostics", label: "Diagnostics", el: diagDisclosure, available: Boolean(diagDisclosure && !diagDisclosure.hidden) }
+  ];
+  const visiblePanels = panels.filter((panel) => panel.available);
+  if (activeDrawerTab !== "all" && !visiblePanels.some((panel) => panel.id === activeDrawerTab)) {
+    activeDrawerTab = "all";
+  }
+  dom.drawerTabs.hidden = visiblePanels.length < 2;
+  dom.drawerTabs.replaceChildren();
+  const tabs = [{ id: "all", label: "All" }, ...visiblePanels];
+  for (const tab of tabs) {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.role = "tab";
+    btn.className = "drawer-tab";
+    btn.dataset.drawerTab = tab.id;
+    btn.dataset.focusKey = `drawer-tab:${tab.id}`;
+    btn.setAttribute("aria-selected", String(activeDrawerTab === tab.id));
+    btn.textContent = Number.isInteger(tab.count) ? `${tab.label} (${tab.count})` : tab.label;
+    btn.addEventListener("click", () => {
+      activeDrawerTab = tab.id;
+      if (tab.el?.tagName === "DETAILS") tab.el.open = true;
+      renderDrawerTabs();
+    });
+    dom.drawerTabs.append(btn);
+  }
+  for (const panel of panels) {
+    if (!panel.el) continue;
+    const filteredOut = activeDrawerTab !== "all" && activeDrawerTab !== panel.id;
+    panel.el.dataset.drawerHidden = filteredOut ? "true" : "false";
+  }
+  if (dom.drawerFindings) {
+    const hideFindings = activeDrawerTab !== "all" && activeDrawerTab !== "hotspots" && activeDrawerTab !== "issues";
+    dom.drawerFindings.dataset.drawerHidden = hideFindings ? "true" : "false";
+    dom.drawerFindings.dataset.drawerSingle = (activeDrawerTab === "hotspots" || activeDrawerTab === "issues") ? "true" : "false";
+  }
+}
+
 function renderSelectionTools() {
   dom.selectionTools.hidden = currentState.embed;
   const selected = currentState.selectedObjectIds?.length > 0;
@@ -857,6 +986,7 @@ dom.selectionTools.addEventListener("focusin", closePickList);
 const CAMERA_VIEWS = [
   { glyph: "ISO", label: "Isometric", view: "iso" },
   { glyph: "+X", label: "Look down +X", view: "positiveX" },
+  { glyph: "+Y", label: "Look down +Y", view: "positiveY" },
   { glyph: "+Z", label: "Look down +Z", view: "positiveZ" }
 ];
 
@@ -913,10 +1043,13 @@ function renderCameraControls() {
     const backdropLabels = { light: "Light", slate: "Slate", dark: "Dark" };
     const themeBtn = document.createElement("button");
     themeBtn.type = "button";
-    themeBtn.className = "camera-tool-wide";
-    themeBtn.textContent = backdropLabels[backdrop] ?? "Light";
-    themeBtn.title = `Viewport backdrop: ${backdropLabels[backdrop] ?? "Light"} — click to switch (Light / Slate / Dark)`;
-    themeBtn.setAttribute("aria-label", `Viewport backdrop ${backdropLabels[backdrop] ?? "Light"}, click to cycle`);
+    themeBtn.className = "camera-tool-wide camera-backdrop-btn";
+    const swatch = document.createElement("span");
+    swatch.className = `backdrop-swatch backdrop-swatch-${backdrop}`;
+    swatch.setAttribute("aria-hidden", "true");
+    themeBtn.append(swatch, backdropLabels[backdrop] ?? "Light");
+    themeBtn.title = `Canvas background: ${backdropLabels[backdrop] ?? "Light"} — click to switch (Light / Slate / Dark)`;
+    themeBtn.setAttribute("aria-label", `Canvas background ${backdropLabels[backdrop] ?? "Light"}, click to cycle`);
     themeBtn.dataset.focusKey = "camera:backdrop";
     themeBtn.addEventListener("click", cycleViewportBackdrop);
     tools.append(themeBtn);
@@ -924,8 +1057,8 @@ function renderCameraControls() {
     const measureBtn = document.createElement("button");
     measureBtn.type = "button";
     measureBtn.className = "camera-tool-wide";
-    measureBtn.textContent = measuring ? "Pick…" : "Dist";
-    measureBtn.title = measuring ? "Click two points on 3D geometry (M to cancel)" : "Measure 3D distance and ΔX/ΔY/ΔZ clearances (M)";
+    measureBtn.textContent = measuring ? "Measuring…" : "Measure";
+    measureBtn.title = measuring ? "Click two points on 3D geometry (Esc or M to cancel)" : "Measure 3D distance and ΔX/ΔY/ΔZ clearances (M)";
     measureBtn.setAttribute("aria-label", measuring ? "Cancel 3D distance measurement" : "Measure 3D distance between two points");
     measureBtn.setAttribute("aria-pressed", String(measuring));
     measureBtn.dataset.focusKey = "camera:measure";
@@ -1111,6 +1244,11 @@ dom.canvas.addEventListener("click", (event) => {
   if (objectId) {
     selectedObjectId = objectId;
     dispatch({ type: "selectObject", objectId, additive: event.shiftKey });
+    render();
+  } else if (!event.shiftKey && ((currentState.selectedObjectIds?.length ?? 0) > 0 || currentState.activeIssueId)) {
+    selectedObjectId = null;
+    selectedFindingSubject = null;
+    dispatch({ type: "selectObjects", objectIds: [] });
     render();
   }
 });
@@ -1601,6 +1739,10 @@ dom.railToggle.addEventListener("click", () => {
   renderRailChrome();
 });
 
+dom.displayStrip?.addEventListener("toggle", () => {
+  renderRailNav();
+}, true);
+
 // What is on screen, derived in one place from the session's facts. Every
 // render site below asks this rather than recombining the mode globals, the
 // rail flag and the embed flag for itself - which is how the opening stage
@@ -1650,6 +1792,33 @@ function toggleMeasurementMode() {
   render();
 }
 
+function renderMeasureBanner() {
+  if (!dom.measureBanner) return;
+  if (!measuring || !currentState || currentState.embed) {
+    dom.measureBanner.hidden = true;
+    dom.measureBanner.replaceChildren();
+    return;
+  }
+  dom.measureBanner.hidden = false;
+  const label = document.createElement("span");
+  label.className = "measure-banner-text";
+  label.textContent = measurementPoints.length === 1
+    ? "Measure · Click second point on geometry"
+    : "Measure · Click first point on geometry";
+  const cancel = document.createElement("button");
+  cancel.type = "button";
+  cancel.className = "measure-banner-cancel";
+  cancel.textContent = "Cancel";
+  cancel.title = "Cancel measurement (Esc)";
+  cancel.addEventListener("click", () => {
+    measuring = false;
+    measurementPoints = [];
+    viewportRenderer?.setMeasurementPoints?.([]);
+    render();
+  });
+  dom.measureBanner.replaceChildren(label, cancel);
+}
+
 function toggleCameraProjection() {
   const next = currentState?.cameraProjection === "perspective" ? "ortho" : "perspective";
   dispatch({ type: "setCameraProjection", projection: next });
@@ -1682,9 +1851,32 @@ window.addEventListener("keydown", (event) => {
     return;
   }
   if (event.key === "Escape") {
-    statusAndHeaderController.closeAnalysisDockIfOpen();
-    if (event.target === dom.canvas) dom.displayPalette.open = false;
-    toggleShortcutOverlay(false);
+    if (measuring) {
+      measuring = false;
+      measurementPoints = [];
+      viewportRenderer?.setMeasurementPoints?.([]);
+      render();
+      return;
+    }
+    if (shortcutOverlay?.open) {
+      toggleShortcutOverlay(false);
+      return;
+    }
+    if (dom.displayPalette?.open) {
+      dom.displayPalette.open = false;
+      return;
+    }
+    if (!dom.analysisDetails?.hidden) {
+      statusAndHeaderController.closeAnalysisDockIfOpen();
+      return;
+    }
+    if ((currentState?.selectedObjectIds?.length ?? 0) > 0 || currentState?.activeIssueId) {
+      selectedObjectId = null;
+      selectedFindingSubject = null;
+      dispatch({ type: "selectObjects", objectIds: [] });
+      render();
+      return;
+    }
     return;
   }
   for (const [key, , run, available] of SHORTCUTS) {

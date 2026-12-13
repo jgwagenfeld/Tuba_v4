@@ -33,8 +33,8 @@
         "url": "https://jgwagenfeld.github.io/Tuba_v4/"
       }
     </script>
-    <script type="module" crossorigin src="./assets/index-CMv035Qu.js"></script>
-    <link rel="stylesheet" crossorigin href="./assets/index-S9IqH28v.css">
+    <script type="module" crossorigin src="./assets/index-kHn_CMQd.js"></script>
+    <link rel="stylesheet" crossorigin href="./assets/index-BUtgZNrH.css">
   </head>
   <body>
     <!-- The landing gallery. Rendered instead of the review shell when no
@@ -176,6 +176,7 @@
         </section>
         <div class="pane-resize" data-code-resize role="separator" tabindex="0" aria-orientation="vertical" aria-label="Resize script pane" aria-controls="model-script" title="Drag or use arrow keys to resize; double-click or Enter resets" hidden></div>
         <aside id="review-controls" class="cockpit-rail" data-task-rail hidden>
+          <nav class="rail-nav" aria-label="Review sections" data-rail-nav hidden></nav>
           <div class="display-strip" data-display-strip>
             <div class="rail-pane" data-bodies-pane>
               <details class="review-section candidate-decision-section" data-candidates-section open hidden>
@@ -190,9 +191,9 @@
                 <summary>Process schematic</summary>
                 <div data-process-schematic></div>
               </details>
-              <details class="review-section" open>
+              <details class="review-section" data-results-section open>
                 <summary>Results</summary>
-                <div class="result-controls" data-result-controls></div>
+                <div class="result-controls" data-result-case></div>
                 <div data-color-block>
                   <!-- The rail's first heading, so it is an h2 under the scene
                        h1. It was left an h3 when the sections became
@@ -202,6 +203,7 @@
                   <div data-color-by></div>
                   <div data-color-legend></div>
                 </div>
+                <div class="result-controls" data-result-controls></div>
                 <details class="field-details" data-field-details hidden>
                   <summary>Field details</summary>
                   <div data-field-description></div>
@@ -212,6 +214,7 @@
                 </details>
                 <div class="result-controls" data-result-shape></div>
                 <section class="section-profile" aria-label="TUYAU section sub-point grid" data-section-profile></section>
+                <section class="rail-hotspots" aria-label="Peak hotspots" data-rail-hotspots hidden></section>
               </details>
               <details class="review-section case-inputs" data-review-inputs>
                 <summary>Input assignments</summary>
@@ -241,8 +244,12 @@
         <div class="pane-resize" data-controls-resize role="separator" tabindex="0" aria-orientation="vertical" aria-label="Resize review controls" aria-controls="review-controls" title="Drag or use arrow keys to resize; double-click or Enter resets" hidden></div>
         <section class="viewport">
           <details class="review-section display-palette" data-display-palette hidden>
-            <summary>Display</summary>
+            <summary><span data-display-label>Display</span><span class="display-summary-badge" data-display-badge hidden></span></summary>
             <div class="display-palette-content" data-layers-block>
+              <div class="display-palette-bar" data-display-reset-bar hidden>
+                <span class="display-palette-state" data-display-state></span>
+                <button type="button" class="display-reset-btn" data-display-reset>Reset display</button>
+              </div>
               <h2>Geometry &amp; mesh</h2>
               <div class="body-list" data-body-list></div>
               <div data-overlays-block hidden>
@@ -289,6 +296,7 @@
           ></canvas>
           <div class="viewport-callouts" data-viewport-callouts></div>
           <div class="candidate-compare-strip" data-candidate-compare-strip hidden></div>
+          <div class="measure-banner" data-measure-banner role="status" aria-live="polite" hidden></div>
           <div class="viewport-probe" data-viewport-probe hidden aria-hidden="true"></div>
           <div class="camera-controls" role="group" aria-label="Standard camera views" data-camera-controls></div>
           <button class="reset-view" type="button" data-reset-view aria-label="Reset 3D view">Reset view</button>
@@ -308,24 +316,26 @@
             aria-controls="viewport-key"
             data-body-legend-toggle
             hidden
-          >i</button>
+          ><svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="8" cy="8" r="6.5" /><line x1="8" y1="7" x2="8" y2="11.5" stroke-linecap="round" /><circle cx="8" cy="4.7" r="0.8" fill="currentColor" stroke="none" /></svg><span>Key</span></button>
           <div id="viewport-key" class="body-legend" aria-label="What each mark in the viewport means" data-body-legend hidden></div>
           <p id="viewport-guidance" class="viewport-guidance" data-viewport-guidance>
             Orbit: drag or arrow keys. Zoom: scroll, or + and -. Select: click; Shift-click adds. Overlapping parts: right-click or Alt-click for Select Other. Axes: X, Y, Z keys. Reset: Home fits the full scene.
           </p>
         </section>
         <aside id="selection-inspector" class="inspector" aria-label="Selection details" data-inspector hidden>
-          <!-- Actions sit after the evidence, not in front of it: the first
-               thing the panel owes a reviewer is what they selected. -->
+          <div class="inspector-sticky" data-inspector-sticky>
+            <div class="inspector-head-slot" data-inspector-head></div>
+            <div class="property-actions" data-property-actions></div>
+          </div>
           <div class="property-sections" data-properties></div>
-          <div class="property-actions" data-property-actions></div>
         </aside>
         <div class="pane-resize" data-inspector-resize role="separator" tabindex="0" aria-orientation="vertical" aria-label="Resize selection pane" aria-controls="selection-inspector" title="Drag or use arrow keys to resize; double-click or Enter resets" hidden></div>
         <details class="review-drawer" data-review-drawer>
           <summary>Tables &amp; issues <span data-review-tally></span></summary>
           <div class="review-drawer-content">
-            <section data-contact-table></section>
-            <details class="reaction-results">
+            <div class="drawer-tabs" role="tablist" aria-label="Table views" data-drawer-tabs hidden></div>
+            <section data-drawer-panel="contact" data-contact-table></section>
+            <details class="reaction-results" data-drawer-panel="reactions">
               <summary>Support reactions</summary>
               <div class="contact-table-scroll" role="region" aria-label="Support reactions" tabindex="0" data-reaction-table></div>
             </details>
@@ -335,18 +345,18 @@
                  section would compete with the controls for a column the rail
                  does not have. Closed by default - it is a question asked once
                  per run, not a standing view. -->
-            <details class="run-diagram" data-run-diagram hidden>
+            <details class="run-diagram" data-drawer-panel="diagram" data-run-diagram hidden>
               <summary data-run-diagram-summary>Run diagram</summary>
               <div class="run-diagram-body" data-run-diagram-body></div>
             </details>
-            <div class="review-findings">
-              <section data-hotspot-list></section>
-              <section data-issue-tools-home>
+            <div class="review-findings" data-drawer-findings>
+              <section data-drawer-panel="hotspots" data-hotspot-list></section>
+              <section data-drawer-panel="issues" data-issue-tools-home>
                 <h2>Issues</h2>
                 <div data-issue-list></div>
               </section>
             </div>
-            <details class="review-diagnostics">
+            <details class="review-diagnostics" data-drawer-panel="diagnostics">
               <summary>Diagnostics &amp; provenance</summary>
               <section hidden data-diagnostic-list></section>
             </details>

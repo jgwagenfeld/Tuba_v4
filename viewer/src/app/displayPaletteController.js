@@ -31,7 +31,6 @@ import {
   getVisualDeformationDisplayScale
 } from "../resultReview.js";
 import { categorizeLayers } from "../sceneLoader.js";
-import { distance } from "../selection.js";
 import { SUPPORT_PART_LABELS, supportPartColors, visibleSupportParts } from "../supportGlyphs.js";
 import { displayUnit, formatQuantity, getUnitSystem, isConvertible, toDisplay, toStored } from "../units.js";
 import { isRangeOverridden, niceBounds } from "../legendScale.js";
@@ -258,6 +257,7 @@ export function createDisplayPaletteController(ctx) {
     const currentState = ctx.getState();
     dom.displayStrip.hidden = currentState.embed;
     // The floating palette reuses the same visibility controls and live scene.
+    renderDisplaySummaryState();
     renderColorBy();
     renderBodyList();
     renderOverlayList();
@@ -268,6 +268,31 @@ export function createDisplayPaletteController(ctx) {
     renderCutViewControls();
     ctx.renderSavedViews();
     renderRailPopover();
+  }
+
+  function renderDisplaySummaryState() {
+    const currentState = ctx.getState();
+    const cutActive = Boolean(currentState.sectionBox);
+    const hiddenCount = (currentState.hiddenObjectIds ?? []).length;
+    const isolatedCount = (currentState.isolatedObjectIds ?? []).length;
+    const parts = [];
+    if (cutActive) parts.push("Cut");
+    if (isolatedCount > 0) parts.push("Isolated");
+    else if (hiddenCount > 0) parts.push(`${hiddenCount} hidden`);
+    const hasOverrides = parts.length > 0 || Boolean(currentState.focusSelection);
+    if (dom.displayLabel) {
+      dom.displayLabel.textContent = ctx.isBuildMode() ? "Display & objects" : "Display";
+    }
+    if (dom.displayBadge) {
+      dom.displayBadge.textContent = parts.join(" · ");
+      dom.displayBadge.hidden = parts.length === 0;
+    }
+    if (dom.displayResetBar) {
+      dom.displayResetBar.hidden = !hasOverrides;
+      if (dom.displayState) {
+        dom.displayState.textContent = parts.length ? parts.join(" · ") : "Focus active";
+      }
+    }
   }
 
   function renderBodyList() {
@@ -587,10 +612,14 @@ export function createDisplayPaletteController(ctx) {
     // asked once per session: what the sub-point grid looks like.
     const heading = document.createElement("button");
     heading.type = "button";
-    heading.className = "strip-heading strip-toggle";
+    heading.className = "strip-heading strip-toggle wall-section-toggle";
     heading.dataset.focusKey = "section:wall";
     heading.setAttribute("aria-expanded", String(wallSectionOpen));
-    heading.textContent = `${wallSectionOpen ? "▾" : "▸"} Wall section`;
+    const arrow = document.createElement("span");
+    arrow.className = "disclosure-arrow";
+    arrow.setAttribute("aria-hidden", "true");
+    arrow.textContent = wallSectionOpen ? "▾" : "▸";
+    heading.append(arrow, "Wall section");
     heading.addEventListener("click", () => {
       wallSectionOpen = !wallSectionOpen;
       ctx.render();
@@ -1077,57 +1106,24 @@ export function createDisplayPaletteController(ctx) {
 
   // View utilities stay available while searching for objects.
   function renderRailUtility(shown = 0, hidden = 0) {
-    const currentState = ctx.getState();
-    const measuring = ctx.getMeasuring();
-    const measurementPoints = ctx.getMeasurementPoints();
     dom.railUtility.replaceChildren();
-    // Selection actions belong to the selected object's inspector. Repeating
-    // them here added three disabled buttons before anything was selected.
-    const measure = document.createElement("button");
-    measure.type = "button";
-    measure.className = "utility-button";
-    measure.dataset.measure = "";
-    measure.textContent = measuring ? "Cancel measure" : "Measure two points";
-    measure.setAttribute("aria-pressed", String(measuring));
-    measure.addEventListener("click", () => {
-      ctx.setMeasuring(!measuring);
-      ctx.clearMeasurementPoints();
-      ctx.render();
-    });
-    dom.railUtility.append(measure);
-    const readout = document.createElement("div");
-    readout.className = "measurement-readout";
-    readout.setAttribute("role", "status");
-    const system = getUnitSystem(currentState);
-    const coordinates = measurementPoints.map(({ point }, index) =>
-      `P${index + 1} (${point.map((value) => formatQuantity(value, "m", system)).join(", ")})`);
-    readout.textContent = measurementPoints.length === 2
-      ? `${coordinates.join(" · ")} · Distance ${formatQuantity(distance(measurementPoints[0].point, measurementPoints[1].point), "m", system)}`
-      : measuring ? `${coordinates.join(" · ")}${coordinates.length ? " · " : ""}Click ${coordinates.length ? "second" : "first"} point on visible geometry.` : "";
-    dom.railUtility.append(readout);
-    {
-      // "All layers" is not here any more - the tree moved into the Display
-      // strip, as the last row of the list whose curated rows it backs up.
-      // Cut view lives in the Display palette; this row keeps the saved views.
-      for (const [id, label] of [["views", "Saved views"]]) {
-        const button = document.createElement("button");
-        button.type = "button";
-        button.className = "utility-button";
-        button.dataset.railTool = id;
-        button.dataset.focusKey = `tool:${id}`;
-        button.setAttribute("aria-expanded", String(openPopoverId === id));
-        button.textContent = label;
-        button.addEventListener("click", () => {
-          openPopoverId = openPopoverId === id ? null : id;
-          ctx.render();
-        });
-        dom.railUtility.append(button);
-      }
+    // Measure moved to the viewport toolbar (with an on-canvas status banner),
+    // so the rail footer stays uncluttered for Saved views.
+    for (const [id, label] of [["views", "Saved views"]]) {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "utility-button";
+      button.dataset.railTool = id;
+      button.dataset.focusKey = `tool:${id}`;
+      button.setAttribute("aria-expanded", String(openPopoverId === id));
+      button.textContent = label;
+      button.addEventListener("click", () => {
+        openPopoverId = openPopoverId === id ? null : id;
+        ctx.render();
+      });
+      dom.railUtility.append(button);
     }
     dom.findTally.textContent = hidden > 0 ? `${shown} drawn / ${hidden} hidden` : `${shown} objects`;
-    // The unit chip used to end this row. It governs every quantity on screen,
-    // including the inspector's in Build mode where this rail does not exist, so
-    // it belongs to the session line at the bottom rather than to the rail.
   }
 
   function renderRailPopover() {
@@ -1140,6 +1136,10 @@ export function createDisplayPaletteController(ctx) {
     globalThis.addEventListener("beforeunload", stopDeformationAnimation);
     dom.bodyLegendToggle.addEventListener("click", () => {
       bodyLegendOpen = !bodyLegendOpen;
+      ctx.render();
+    });
+    dom.displayReset?.addEventListener("click", () => {
+      ctx.dispatch({ type: "restoreVisibility" });
       ctx.render();
     });
   }

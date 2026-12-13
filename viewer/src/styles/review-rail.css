@@ -1,3 +1,43 @@
+.rail-nav {
+  flex: 0 0 auto;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+  padding: 0.45rem 0.65rem;
+  border-bottom: 1px solid var(--graphite-line);
+  background: var(--graphite);
+}
+
+.rail-nav[hidden] {
+  display: none;
+}
+
+.cockpit-rail .rail-nav-pill {
+  width: auto;
+  min-height: 1.5rem;
+  padding: 0.14rem 0.48rem;
+  border: 1px solid var(--graphite-line);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--chrome-text-2);
+  font-size: 0.68rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.cockpit-rail .rail-nav-pill:hover {
+  border-color: var(--focus-on-dark);
+  color: var(--chrome-text);
+}
+
+.cockpit-rail .rail-nav-pill[aria-pressed="true"] {
+  border-color: rgb(94 216 229 / 55%);
+  background: rgb(94 216 229 / 14%);
+  color: var(--accent);
+}
+
 /* The primary panel in the rail: it takes the height that is left and scrolls
    inside it. It was previously capped at 55%, which showed a third of the
    bodies list through a window and made the panel unreadable. */
@@ -511,12 +551,69 @@
 .strip-toggle {
   display: flex;
   align-items: center;
-  gap: 0.3rem;
+  gap: 0.35rem;
   width: 100%;
   border: 0;
   background: transparent;
   cursor: pointer;
   text-align: left;
+}
+
+.cockpit-rail .wall-section-toggle {
+  justify-content: flex-start;
+  border: 0;
+  background: transparent;
+  padding: 0.35rem 0;
+  color: var(--chrome-text-2);
+  font-size: 0.72rem;
+  font-weight: 650;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+}
+
+.cockpit-rail .wall-section-toggle:hover,
+.cockpit-rail .wall-section-toggle[aria-expanded="true"] {
+  border-color: transparent;
+  background: transparent;
+  color: var(--chrome-text);
+}
+
+.disclosure-arrow {
+  font-size: 0.8em;
+  line-height: 1;
+}
+
+.rail-hotspots {
+  margin-top: 0.35rem;
+}
+
+.rail-hotspots[hidden] {
+  display: none;
+}
+
+.rail-hotspots-list {
+  display: grid;
+  gap: 0.1rem;
+  padding-top: 0.25rem;
+}
+
+.cockpit-rail .rail-hotspots-all {
+  width: auto;
+  min-height: 1.35rem;
+  margin-left: 0.35rem;
+  padding: 0.08rem 0.42rem;
+  border: 1px solid rgb(94 216 229 / 35%);
+  border-radius: 0.2rem;
+  background: transparent;
+  color: var(--accent);
+  font-family: var(--font-mono);
+  font-size: 0.64rem;
+  white-space: nowrap;
+}
+
+.cockpit-rail .rail-hotspots-all:hover {
+  border-color: var(--accent);
+  background: rgb(94 216 229 / 14%);
 }
 
 .strip-toggle:hover {
@@ -776,6 +873,12 @@
   padding-inline: 0.75rem;
 }
 
+.cockpit-rail .prow.prow-stacked {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.2rem;
+  padding-block: 0.2rem;
+}
+
 .cockpit-rail .prow:hover {
   background: #232e36;
 }
@@ -889,12 +992,14 @@
   position: absolute;
   display: grid;
   gap: 0.35rem;
-  border: 1px solid rgb(255 255 255 / 9%);
-  border-radius: 0.4rem;
-  background: rgb(12 16 22 / 94%);
+  border: 1px solid var(--hud-border);
+  border-radius: 0.45rem;
+  background: var(--hud-bg);
+  backdrop-filter: blur(10px);
   color: #dbe4ec;
   font-size: 0.7rem;
   padding: 0.5rem 0.6rem;
+  box-shadow: var(--hud-shadow);
 }
 
 .viewport-legend {
@@ -1389,21 +1494,25 @@
   top: 0.6rem;
   right: 0.75rem;
   z-index: 3;
-  display: flex;
+  display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 1.95rem;
+  gap: 0.3rem;
+  width: auto;
+  min-width: 2rem;
   height: 1.95rem;
-  border: 1px solid rgb(255 255 255 / 14%);
-  border-radius: 0.35rem;
-  background: rgb(21 28 34 / 88%);
-  backdrop-filter: blur(8px);
+  padding: 0 0.55rem;
+  border: 1px solid var(--hud-border);
+  border-radius: 0.42rem;
+  background: var(--hud-bg);
+  backdrop-filter: blur(10px);
   color: var(--chrome-text-1);
   cursor: pointer;
-  font-family: var(--font-mono);
-  font-size: 0.8rem;
+  font-family: var(--font-ui);
+  font-size: 0.74rem;
+  font-weight: 600;
   line-height: 1;
-  box-shadow: 0 4px 12px rgb(0 0 0 / 22%);
+  box-shadow: var(--hud-shadow);
   transition: border-color 120ms ease, color 120ms ease, background-color 120ms ease;
 }
 
@@ -1719,23 +1828,31 @@ body[data-rail-open="true"]:not([data-embed="true"]) .viewer-workspace {
      inset when it is collapsed - so a collapsed rail does not park the toggle on
      the window edge with a clipped focus ring. */
   left: max(var(--controls-width), var(--viewport-chrome, 0.75rem));
+  display: grid;
+  place-items: center;
   width: 1.75rem;
-  height: 2.75rem;
+  height: 2.5rem;
   padding: 0;
   border: 1px solid var(--graphite-line);
   /* The right-only radius and border assumed the toggle is always a tab on the
      rail's edge. With the rail collapsed that is a button on the scene, so it
      gets a full border and full radius. */
-  border-radius: 0.15rem;
+  border-radius: 0.3rem;
   background: var(--graphite-raised);
   color: var(--chrome-text);
-  font-size: 1.75rem;
+  font-size: 1.35rem;
+  line-height: 1;
+  text-align: center;
   cursor: pointer;
 }
 
 body[data-rail-open="true"] .rail-toggle {
-  border-right: 0;
+  border-left: 0;
   border-radius: 0 0.4rem 0.4rem 0;
+}
+
+.rail-toggle[hidden] {
+  display: none;
 }
 
 .rail-toggle:hover { background: var(--graphite); }
@@ -1758,7 +1875,58 @@ body[data-rail-open="true"] .rail-toggle {
 .inspector {
   grid-area: inspector;
   overflow: auto;
+  padding: 0 0.85rem 0.85rem;
   border-left: 1px solid var(--graphite-line);
+}
+
+.inspector-sticky {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  margin: 0 -0.85rem 0.75rem;
+  padding: 0.75rem 0.85rem 0.65rem;
+  background: var(--graphite-raised);
+  border-bottom: 1px solid var(--graphite-line);
+}
+
+.inspector .inspector-close {
+  margin-left: auto;
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  width: 1.6rem;
+  height: 1.6rem;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 0.25rem;
+  background: transparent;
+  color: var(--chrome-text-2);
+  font-size: 1.05rem;
+  line-height: 1;
+  text-align: center;
+}
+
+.inspector .inspector-close:hover {
+  border-color: var(--graphite-line);
+  background: var(--graphite-highlight);
+  color: var(--chrome-text);
+}
+
+.inspector .script-jump-review {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-color: rgb(94 216 229 / 45%);
+  background: #142c33;
+  color: var(--accent);
+  font-family: var(--font-mono);
+  font-size: 0.74rem;
+  padding: 0.4rem 0.6rem;
+}
+
+.inspector .script-jump-review:hover {
+  border-color: var(--accent);
+  background: #193942;
 }
 
 .inspector[hidden] {
@@ -1826,16 +1994,19 @@ body[data-rail-open="true"] .rail-toggle {
 .camera-controls {
   position: absolute;
   bottom: 0.6rem;
-  right: 8.5rem;
+  right: 7.4rem;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 0.35rem;
-  padding: 0.22rem 0.32rem;
-  border: 1px solid rgb(255 255 255 / 12%);
-  border-radius: 0.42rem;
-  background: rgb(21 28 34 / 88%);
-  backdrop-filter: blur(8px);
-  box-shadow: 0 6px 18px rgb(0 0 0 / 26%);
+  justify-content: flex-end;
+  gap: 0.24rem;
+  max-width: calc(100% - 8.2rem);
+  padding: 0.18rem 0.26rem;
+  border: 1px solid var(--hud-border);
+  border-radius: 0.45rem;
+  background: var(--hud-bg);
+  backdrop-filter: blur(10px);
+  box-shadow: var(--hud-shadow);
   /* Above the legend, which is the opaque panel the buttons were disappearing
      under. Raised together with the legend so the stacking order is stated
      rather than inherited: the camera row is a control and must be hit-testable
@@ -1850,24 +2021,24 @@ body[data-rail-open="true"] .rail-toggle {
 .camera-group {
   display: flex;
   align-items: center;
-  gap: 0.18rem;
+  gap: 0.14rem;
 }
 
 .camera-group + .camera-group {
-  padding-left: 0.38rem;
+  padding-left: 0.28rem;
   border-left: 1px solid rgb(255 255 255 / 14%);
 }
 
 .camera-controls button {
-  width: 2.15rem;
-  min-height: 1.72rem;
-  padding: 0.1rem 0.2rem;
+  width: 1.92rem;
+  min-height: 1.66rem;
+  padding: 0.1rem 0.16rem;
   border: 1px solid transparent;
   border-radius: 0.25rem;
   background: transparent;
   color: var(--chrome-text-1);
   font-family: var(--font-mono);
-  font-size: 0.67rem;
+  font-size: 0.66rem;
   font-weight: 500;
   line-height: 1;
   text-align: center;
@@ -1888,8 +2059,78 @@ body[data-rail-open="true"] .rail-toggle {
 
 .camera-controls button.camera-tool-wide {
   width: auto;
-  min-width: 2.65rem;
-  padding: 0.1rem 0.42rem;
+  min-width: auto;
+  padding: 0.1rem 0.4rem;
+}
+
+.camera-controls button.camera-backdrop-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.3rem;
+}
+
+.backdrop-swatch {
+  width: 0.55rem;
+  height: 0.55rem;
+  border-radius: 50%;
+  border: 1px solid rgb(255 255 255 / 45%);
+  flex-shrink: 0;
+}
+
+.backdrop-swatch-light { background: #f8fafc; }
+.backdrop-swatch-slate { background: #5a6b7c; }
+.backdrop-swatch-dark { background: #141c24; }
+
+.measure-banner {
+  position: absolute;
+  top: 0.65rem;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 5;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.35rem 0.65rem;
+  border: 1px solid rgb(94 216 229 / 55%);
+  border-radius: 0.45rem;
+  background: var(--hud-bg);
+  backdrop-filter: blur(10px);
+  color: var(--chrome-text);
+  font-size: 0.76rem;
+  box-shadow: var(--hud-shadow);
+  white-space: nowrap;
+}
+
+.measure-banner[hidden] {
+  display: none;
+}
+
+.measure-banner-text::before {
+  content: "";
+  display: inline-block;
+  width: 0.45rem;
+  height: 0.45rem;
+  margin-right: 0.4rem;
+  border-radius: 50%;
+  background: var(--accent);
+  vertical-align: middle;
+}
+
+.measure-banner-cancel {
+  width: auto;
+  min-height: 1.45rem;
+  padding: 0.1rem 0.48rem;
+  border: 1px solid var(--hud-border);
+  border-radius: 0.25rem;
+  background: var(--sidebar-control);
+  color: var(--chrome-text);
+  font-size: 0.7rem;
+}
+
+.measure-banner-cancel:hover {
+  border-color: var(--accent);
+  color: var(--accent);
 }
 
 /* Lives inside .camera-controls now (moved there in renderCameraControls), so
@@ -2280,11 +2521,23 @@ pre {
 }
 
 .property-actions {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 0.45rem;
-  /* The actions moved below the evidence, so the gap belongs above them. */
-  margin-top: 0.9rem;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+  margin-top: 0.55rem;
+}
+
+.inspector .property-actions button {
+  width: auto;
+  min-height: 1.6rem;
+  padding: 0.2rem 0.5rem;
+  border-radius: 0.24rem;
+  font-size: 0.72rem;
+  text-align: center;
+}
+
+.inspector .property-actions button[hidden] {
+  display: none;
 }
 
 /* What was selected, in words, before any number. */

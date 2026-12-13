@@ -401,6 +401,9 @@ export function createStatusAndHeaderController(ctx) {
   function setAnalysisDock(open) {
     const hadFocus = dom.analysisDetails.contains(document.activeElement);
     analysisDockOpen = open;
+    if (open && dom.reviewDrawer?.open) {
+      dom.reviewDrawer.open = false;
+    }
     syncAnalysisDock();
     if (hadFocus) dom.analysisSummary.focus();
   }
@@ -452,6 +455,9 @@ export function createStatusAndHeaderController(ctx) {
   function bindEvents() {
     dom.analysisSummary.addEventListener("click", () => setAnalysisDock(!analysisDockOpen));
     dom.analysisClose.addEventListener("click", () => setAnalysisDock(false));
+    dom.reviewDrawer?.addEventListener("toggle", () => {
+      if (dom.reviewDrawer.open && analysisDockOpen) setAnalysisDock(false);
+    });
     for (const element of [dom.analysisDetails, dom.analysisSummary]) {
       element.addEventListener("keydown", (event) => {
         if (event.key !== "Escape" || !analysisDockOpen) return;

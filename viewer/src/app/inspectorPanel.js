@@ -29,13 +29,15 @@ export function createInspectorPanel(ctx) {
     // The script links below are drawn against this; model.py's input listener redraws when it flips.
     ctx.studio.linesMoved = ctx.scriptLinesMoved();
     const summary = getSelectionSummary(currentState, selectedObjectId);
+    const headHost = ctx.dom.inspectorHead ?? ctx.dom.properties;
+    ctx.dom.inspectorHead?.replaceChildren();
     ctx.dom.propertyActions.replaceChildren();
     ctx.dom.properties.replaceChildren();
     const issueSummary = currentState.activeIssueId ? getIssueSummary(currentState, currentState.activeIssueId) : null;
     ctx.dom.inspector.hidden = !summary && !issueSummary;
     if (!summary) {
       if (issueSummary) {
-        ctx.dom.properties.append(renderEvidenceHead({ title: "Issue" }));
+        headHost.append(renderEvidenceHead({ title: "Issue" }, { closable: true }));
         ctx.dom.properties.append(renderPropertySection({ title: "Details", rows: issueSummary }));
       } else {
         const empty = document.createElement("div");
@@ -47,10 +49,57 @@ export function createInspectorPanel(ctx) {
     }
     const sections = summary.sections;
     const selectedObject = currentState.objects.find((obj) => obj.id === selectedObjectId);
+    const fitButton = document.createElement("button");
+    fitButton.type = "button";
+    fitButton.textContent = "Fit";
+    fitButton.setAttribute("aria-label", "Fit selected");
+    fitButton.title = "Zoom camera to selected object";
+    fitButton.dataset.focusKey = "action:fit";
+    fitButton.addEventListener("click", () => {
+      ctx.dispatch({ type: "fitSelection" });
+      ctx.render();
+    });
+    const isolateButton = document.createElement("button");
+    isolateButton.type = "button";
+    isolateButton.textContent = "Isolate";
+    isolateButton.setAttribute("aria-label", "Isolate selected");
+    isolateButton.title = "Hide everything except selection";
+    isolateButton.dataset.focusKey = "action:isolate";
+    isolateButton.addEventListener("click", () => {
+      ctx.dispatch({ type: "isolateSelection" });
+      ctx.render();
+    });
+    const hideButton = document.createElement("button");
+    hideButton.type = "button";
+    hideButton.textContent = "Hide";
+    hideButton.setAttribute("aria-label", "Hide selected");
+    hideButton.title = "Hide selected objects";
+    hideButton.dataset.focusKey = "action:hide";
+    hideButton.addEventListener("click", () => {
+      ctx.dispatch({ type: "hideSelected" });
+      ctx.render();
+    });
+    const cutButton = document.createElement("button");
+    cutButton.type = "button";
+    cutButton.textContent = "Cut";
+    cutButton.setAttribute("aria-label", "Cut view around selection");
+    cutButton.title = "Clip 3D view tightly around selection";
+    cutButton.dataset.focusKey = "action:cut";
+    cutButton.addEventListener("click", () => ctx.cutAroundSelection?.());
+    const pinButton = document.createElement("button");
+    pinButton.type = "button";
+    pinButton.textContent = "Pin";
+    pinButton.setAttribute("aria-label", "Pin 3D callout");
+    pinButton.title = "Pin a 3D value callout on the canvas";
+    pinButton.dataset.focusKey = "action:pin";
+    pinButton.addEventListener("click", () => ctx.pinSelectionCallout?.());
+    ctx.dom.propertyActions.append(fitButton, isolateButton, hideButton, cutButton, pinButton, appendRestoreViewAction(currentState));
     if (selectedObject?.entity_ref && currentState.selectedObjectIds.length === 1) {
       const copyButton = document.createElement("button");
       copyButton.type = "button";
-      copyButton.textContent = "Copy Entity Ref";
+      copyButton.textContent = "Copy ref";
+      copyButton.setAttribute("aria-label", "Copy Entity Ref");
+      copyButton.title = `Copy ${selectedObject.entity_ref}`;
       copyButton.dataset.focusKey = "action:copy";
       copyButton.addEventListener("click", () => {
         // Announced only once the write resolved. This used to swallow the
@@ -68,31 +117,6 @@ export function createInspectorPanel(ctx) {
       });
       ctx.dom.propertyActions.append(copyButton);
     }
-    const fitButton = document.createElement("button");
-    fitButton.type = "button";
-    fitButton.textContent = "Fit selected";
-    fitButton.dataset.focusKey = "action:fit";
-    fitButton.addEventListener("click", () => {
-      ctx.dispatch({ type: "fitSelection" });
-      ctx.render();
-    });
-    const hideButton = document.createElement("button");
-    hideButton.type = "button";
-    hideButton.textContent = "Hide selected";
-    hideButton.dataset.focusKey = "action:hide";
-    hideButton.addEventListener("click", () => {
-      ctx.dispatch({ type: "hideSelected" });
-      ctx.render();
-    });
-    const isolateButton = document.createElement("button");
-    isolateButton.type = "button";
-    isolateButton.textContent = "Isolate selected";
-    isolateButton.dataset.focusKey = "action:isolate";
-    isolateButton.addEventListener("click", () => {
-      ctx.dispatch({ type: "isolateSelection" });
-      ctx.render();
-    });
-    ctx.dom.propertyActions.append(fitButton, hideButton, isolateButton, appendRestoreViewAction(currentState));
     // Only on a member that belongs to a run of two or more, so the action is not
     // sitting on an inspector that cannot answer it.
     const diagramAction = ctx.runDiagramAction();
@@ -101,18 +125,23 @@ export function createInspectorPanel(ctx) {
     }
     const clearButton = document.createElement("button");
     clearButton.type = "button";
-    clearButton.textContent = "Clear selection";
+    clearButton.textContent = "Clear";
+    clearButton.setAttribute("aria-label", "Clear selection");
+    clearButton.title = "Clear selection (Esc)";
     clearButton.dataset.focusKey = "action:clear";
-    clearButton.addEventListener("click", () => { ctx.dispatch({ type: "selectObjects", objectIds: [] }); ctx.render(); });
+    clearButton.addEventListener("click", () => {
+      ctx.dispatch({ type: "selectObjects", objectIds: [] });
+      ctx.render();
+    });
     ctx.dom.propertyActions.append(clearButton);
     if ((currentState.selectedObjectIds ?? []).length > 1) {
       const objects = currentState.selectedObjectIds.map((id) => currentState.objects.find((o) => o.id === id)).filter(Boolean);
       const groups = [...new Set(objects.flatMap((o) => o.group_ids ?? o.metadata?.groups ?? []))];
-      ctx.dom.properties.append(renderEvidenceHead({
+      headHost.append(renderEvidenceHead({
         title: `${objects.length} objects selected`,
         lede: groups.length ? `Groups: ${groups.join(", ")}` : "Multiple objects",
         meta: "Fit, hide and isolate apply to the whole selection."
-      }));
+      }, { closable: true }));
       for (const object of objects) {
         const button = document.createElement("button");
         button.type = "button";
@@ -122,10 +151,27 @@ export function createInspectorPanel(ctx) {
       }
       return;
     }
-    ctx.dom.properties.append(renderEvidenceHead(summary));
+    headHost.append(renderEvidenceHead(summary, { closable: true }));
     // A load arrow's entity ref names its node, so it is recognised by kind.
-    if (ctx.isBuildMode() && (/^(element|support|component|port|coupling):/.test(selectedObject?.entity_ref ?? "") || selectedObject?.kind === "applied_load")) {
+    const hasScriptTarget = /^(element|support|component|port|coupling):/.test(selectedObject?.entity_ref ?? "")
+      || selectedObject?.kind === "applied_load";
+    if (ctx.isBuildMode() && hasScriptTarget) {
       ctx.dom.properties.append(ctx.renderScriptLink(selectedObject));
+    } else if (!ctx.isBuildMode() && hasScriptTarget && (ctx.studio?.available || ctx.sourceView?.available)) {
+      const sourceLine = Number(selectedObject?.metadata?.source_line);
+      if (Number.isInteger(sourceLine) && sourceLine >= 1) {
+        const jumpSection = document.createElement("section");
+        jumpSection.className = "property-section";
+        const jumpButton = document.createElement("button");
+        jumpButton.type = "button";
+        jumpButton.className = "script-jump-review";
+        jumpButton.dataset.focusKey = `review-code-jump:${sourceLine}`;
+        jumpButton.textContent = `Show in model.py · Ln ${sourceLine}`;
+        jumpButton.title = `Switch to Build and highlight line ${sourceLine} in model.py`;
+        jumpButton.addEventListener("click", () => void ctx.revealObjectInCode?.(sourceLine));
+        jumpSection.append(jumpButton);
+        ctx.dom.properties.append(jumpSection);
+      }
     }
     if (summary.dofs) {
       ctx.dom.properties.append(renderRestraintStrip(summary.dofs, summary.restraintLine));
@@ -230,7 +276,7 @@ export function createInspectorPanel(ctx) {
   // What was selected, in words, before any number. The lede is the panel's one
   // sentence of prose; the meta line carries the name, node and position that
   // used to arrive as four separate id rows.
-  function renderEvidenceHead(summary) {
+  function renderEvidenceHead(summary, { closable = false } = {}) {
     const head = document.createElement("div");
     head.className = "evidence-head";
     const titleRow = document.createElement("div");
@@ -244,6 +290,19 @@ export function createInspectorPanel(ctx) {
       badge.className = "evidence-badge";
       badge.textContent = summary.badge;
       titleRow.append(badge);
+    }
+    if (closable) {
+      const closeBtn = document.createElement("button");
+      closeBtn.type = "button";
+      closeBtn.className = "inspector-close";
+      closeBtn.textContent = "×";
+      closeBtn.setAttribute("aria-label", "Close selection details");
+      closeBtn.title = "Close (Esc)";
+      closeBtn.addEventListener("click", () => {
+        ctx.dispatch({ type: "selectObjects", objectIds: [] });
+        ctx.render();
+      });
+      titleRow.append(closeBtn);
     }
     head.append(titleRow);
     if (summary.lede) {

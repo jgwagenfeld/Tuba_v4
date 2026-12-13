@@ -616,6 +616,10 @@ export function createStudioCodeController(ctx) {
     })[process?.status] ?? "Not evaluated";
     dom.processStatus.textContent = `Hydraulics: ${status}${process?.error && !pendingEdits ? ` · ${process.error}` : ""}`;
     dom.processStatus.dataset.status = process?.status ?? "not_evaluated";
+    if (dom.codeRun) {
+      const updateIsNextStep = !studio.available || pendingEdits || !canSolve || Boolean(studio.error);
+      dom.codeRun.dataset.primary = String(updateIsNextStep);
+    }
     const label = studio.solving ? "Solving…" : project?.solves ? (codePaneCases().length > 1 ? "Solve all" : "Solve") : "Build review";
     for (const button of [dom.solveButton, dom.reviewEmptySolve]) {
       button.hidden = !(canSolve || (process?.available && project?.solves && !currentState.embed));
@@ -1530,6 +1534,7 @@ export function createStudioCodeController(ctx) {
     renderCodeFoot,
     renderScriptSelection,
     renderScriptLink,
+    revealLineInScript,
     scriptLineChip,
     openProfileLibrary: (section) => openProfileLibrary(section)
   };

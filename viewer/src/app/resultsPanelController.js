@@ -115,9 +115,14 @@ export function createResultsPanelController(ctx) {
 
   function renderResultControls() {
     const currentState = ctx.getState();
+    ctx.dom.resultCase?.replaceChildren();
     ctx.dom.resultControls.replaceChildren();
     ctx.dom.resultShape.replaceChildren();
     ctx.dom.hotspotList.replaceChildren();
+    if (ctx.dom.railHotspots) {
+      ctx.dom.railHotspots.replaceChildren();
+      ctx.dom.railHotspots.hidden = true;
+    }
 
     for (const [part, host] of [["table", ctx.dom.contactTable], ["display", ctx.dom.contactDisplay]]) {
       host.replaceChildren();
@@ -146,11 +151,11 @@ export function createResultsPanelController(ctx) {
       return;
     }
 
-    // The field itself is chosen in the pinned "Colour by" control; what is left
-    // here are the refinements that hang off it - the case and the component.
+    // Logical flow: Case (above Colour by) -> Colour by (Field) -> Component -> Step/Load path.
+    const caseHost = ctx.dom.resultCase ?? ctx.dom.resultControls;
     const showComponent = colorChannelOf(currentState) === "results" && fieldOptions.length > 0 && componentIsSelectable(currentState);
     if (loadCases.length > 0) {
-      ctx.dom.resultControls.append(
+      caseHost.append(
         propertyRow(
           "Case",
           plainSelect(currentState.activeLoadCase ?? loadCases[0].id, loadCases, (value) => {
@@ -213,16 +218,16 @@ export function createResultsPanelController(ctx) {
     // A contact review draws its own shape and offers no deformed state. A review
     // that merely lists its shoes keeps the control: the table is not the subject.
     if (!isContactReview(currentState) && geometryStates.length > 1) {
-      ctx.dom.resultShape.append(
-        propertyRow(
-          "Deformed state",
-          plainSelect(currentState.activeGeometryStateId ?? geometryStates[0].id, geometryStates, (value) => {
-            ctx.stopDeformationAnimation();
-            ctx.dispatch({ type: "setActiveGeometryState", geometryStateId: value });
-            ctx.render();
-          })
-        )
+      const row = propertyRow(
+        "Deformed state",
+        plainSelect(currentState.activeGeometryStateId ?? geometryStates[0].id, geometryStates, (value) => {
+          ctx.stopDeformationAnimation();
+          ctx.dispatch({ type: "setActiveGeometryState", geometryStateId: value });
+          ctx.render();
+        })
       );
+      row.classList.add("prow-stacked");
+      ctx.dom.resultShape.append(row);
     }
     if (hasDeformation) {
       const deformation = ctx.deformationControl();
@@ -317,6 +322,67 @@ export function createResultsPanelController(ctx) {
       });
       ctx.dom.hotspotList.append(button);
     }
+    renderRailHotspotsSummary(currentState, hotspots, legend);
+  }
+
+  function renderRailHotspotsSummary(currentState, hotspots, legend) {
+    const host = ctx.dom.railHotspots;
+    if (!host) return;
+    host.replaceChildren();
+    if (colorChannelOf(currentState) !== "results" || hotspots.length === 0) {
+      host.hidden = true;
+      return;
+    }
+    host.hidden = false;
+    const head = railGroup("Peak hotspots", hotspotTally(currentState, hotspots));
+    if (hotspots.length > 5) {
+      const allBtn = document.createElement("button");
+      allBtn.type = "button";
+      allBtn.className = "rail-hotspots-all";
+      allBtn.textContent = "All →";
+      allBtn.title = `Open all ${hotspots.length} hotspots in Tables & issues`;
+      allBtn.dataset.focusKey = "rail-hotspots:all";
+      allBtn.addEventListener("click", () => ctx.openHotspotsDrawer?.());
+      head.append(allBtn);
+    }
+    host.append(head);
+    const list = document.createElement("div");
+    list.className = "rail-hotspots-list";
+    const system = getUnitSystem(currentState);
+    for (const hotspot of hotspots.slice(0, 5)) {
+      const row = document.createElement("button");
+      row.type = "button";
+      row.className = "hotspot-row";
+      if (hotspot.objectId === currentState.activeFindingObjectId) {
+        row.classList.add("hotspot-active");
+        row.setAttribute("aria-current", "true");
+      }
+      row.dataset.focusKey = `rail-hotspot:${hotspot.objectId ?? ""}:${hotspot.elementId ?? ""}`;
+      const dot = document.createElement("span");
+      dot.className = "hotspot-dot";
+      const color = colorForScalarValue(hotspot.value, legend);
+      if (color !== null) dot.style.background = hexColor(color);
+      const name = document.createElement("span");
+      name.className = "hotspot-name";
+      name.textContent = hotspot.objectName;
+      const value = document.createElement("span");
+      value.className = "hotspot-value";
+      value.textContent = formatQuantity(hotspot.value, hotspot.unit, system);
+      row.append(dot, name, value);
+      if (hotspot.utilization !== null) {
+        const util = document.createElement("span");
+        util.className = "hotspot-util";
+        util.textContent = `u=${formatUtilization(hotspot.utilization)}`;
+        row.append(util);
+      }
+      row.addEventListener("click", () => {
+        ctx.setSelectedObjectId(hotspot.objectId);
+        ctx.dispatch({ type: "focusFinding", objectId: hotspot.objectId });
+        ctx.render();
+      });
+      list.append(row);
+    }
+    host.append(list);
   }
 
   // The cut-off is stated on the heading as well as on the control, so folding the

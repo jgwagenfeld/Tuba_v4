@@ -60,11 +60,14 @@ function toggleFeMesh(state) {
 
 export function reduceViewerState(state, action) {
   switch (action.type) {
-    case "selectObjects":
+    case "selectObjects": {
+      const selectedObjectIds = filterExistingObjectIds(state, action.objectIds ?? []);
       return withVisibility({
         ...state,
-        selectedObjectIds: filterExistingObjectIds(state, action.objectIds ?? [])
+        selectedObjectIds,
+        ...(selectedObjectIds.length === 0 ? { activeIssueId: undefined, activeFindingObjectId: undefined, focusSelection: false } : {})
       });
+    }
     case "selectObject":
       return selectObject(state, action.objectId, { additive: action.additive });
     case "setSourceMeshVisible": {
